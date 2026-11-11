@@ -7,10 +7,8 @@
 
 
 // One event file as the views see it, read from its CAL:* and PIM:*
-// attributes (section 3.2), and its identity across daemon rewrites.
-// Stub of package CA-0: CA-2 replaces this file and keeps the names and
-// signatures below (docs/design/calendar-app.md sections 3 to 6).
-// Nothing here has a body yet; no code calls it.
+// attributes (docs/design/calendar-app.md section 3.2), and its identity
+// across daemon rewrites.
 
 
 #include <Entry.h>
@@ -20,15 +18,26 @@
 
 
 // Identity across a daemon rewrite (every rewrite is a new node): the
-// uid plus the recurrence id, or none.
+// uid plus the recurrence id, or none. Ordered by uid, then no recurrence
+// id before any, then the recurrence id.
 struct CalKey {
+								CalKey();
+								CalKey(const char* uid);
+								CalKey(const char* uid, int64 recurrenceId);
+
 	BString		uid;
 	bool		hasRecurrenceId;
-	int64		recurrenceId;
+	int64		recurrenceId;		// 0 when hasRecurrenceId is false
+
+			bool				operator==(const CalKey& other) const;
+			bool				operator!=(const CalKey& other) const;
+			bool				operator<(const CalKey& other) const;
 };
 
 
 struct CalEvent {
+								CalEvent();
+
 	entry_ref	ref;
 	node_ref	node;
 	BString		sourceKey;			// the calendar it was found in
@@ -42,11 +51,19 @@ struct CalEvent {
 	bool		readonly, dirty, synced;	// PIM:readonly, PIM:dirty,
 											// PIM:href present
 
-	bool		IsSeriesMaster() const;		// readonly && !hasRecurrenceId (D5)
-	bool		IsRepeatMember() const;		// hasRecurrenceId
-	bool		IsCancelled() const;		// status == "CANCELLED"
-	bool		IsViewOnly() const;			// readonly || IsSeriesMaster()
-	CalKey		Key() const;
+	// A series master the daemon materialised: PIM:readonly and no
+	// CAL:recurrence_id (D5). Never drawn; its occurrences are files of
+	// their own. A file with CAL:rrule and no PIM:readonly (a CalDAV or
+	// hand-made series) is not a master: it is drawn once (section 3.4).
+			bool				IsSeriesMaster() const;
+			bool				IsRepeatMember() const;		// hasRecurrenceId
+			bool				IsCancelled() const;	// status "CANCELLED"
+			bool				IsViewOnly() const;
+									// readonly || IsSeriesMaster()
+			CalKey				Key() const;
+
+	// The store's order: start, end, summary, then the key.
+	static	bool				Before(const CalEvent& a, const CalEvent& b);
 };
 
 
