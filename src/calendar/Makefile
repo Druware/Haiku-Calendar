@@ -52,6 +52,14 @@ $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp $(BUILD_CONFIG_H)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CALENDAR_CXXFLAGS) -MMD -MP -c -o $@ $<
 
+# Dev builds leave out the lines marked @RELEASE_ONLY@ (the supported file
+# type; see the template).
+ifeq ($(CONFIG),dev)
+    RDEF_FILTER := -e '/@RELEASE_ONLY@/d'
+else
+    RDEF_FILTER :=
+endif
+
 # The signature comes from the generated BuildConfig.h, so dev and release
 # names are defined in one place (the top-level Makefile).
 $(RDEF): $(SRC_DIR)/EnhancedMailCalendar.rdef.in $(BUILD_CONFIG_H) \
@@ -59,16 +67,16 @@ $(RDEF): $(SRC_DIR)/EnhancedMailCalendar.rdef.in $(BUILD_CONFIG_H) \
 	@mkdir -p $(dir $@)
 	@signature=$$(sed -n 's/^static const char\* const kEmCalendarSignature = "\(.*\)";$$/\1/p' $(BUILD_CONFIG_H)); \
 	test -n "$$signature" || { echo "kEmCalendarSignature not found in $(BUILD_CONFIG_H)" >&2; exit 1; }; \
-	sed -e "s|@SIGNATURE@|$$signature|" \
+	sed $(RDEF_FILTER) -e "s|@SIGNATURE@|$$signature|" \
 		-e 's|@MAJOR@|$(word 1,$(VERSION_PARTS))|' \
 		-e 's|@MIDDLE@|$(word 2,$(VERSION_PARTS))|' \
 		-e 's|@MINOR@|$(word 3,$(VERSION_PARTS))|' $< > $@
 
-# No icon yet: CA-13 imports artwork/hvif/Calendar.hvif here as Settings
-# does with its own.
-$(RSRC): $(RDEF)
+# The application icon: the template imports Calendar.hvif from
+# $(ARTWORK_HVIF_DIR); rc fails if it is missing.
+$(RSRC): $(RDEF) $(ARTWORK_HVIF_DIR)/Calendar.hvif
 	@mkdir -p $(dir $@)
-	$(RC) -o $@ $<
+	$(RC) -I $(ARTWORK_HVIF_DIR) -o $@ $<
 
 # As Haiku's ExtractCatalogEntries rule does: preprocess with
 # B_COLLECTING_CATKEYS, then collect. -P: collectcatkeys cannot resolve a

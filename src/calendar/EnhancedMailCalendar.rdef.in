@@ -4,13 +4,28 @@
  *
  * Template: the build replaces @SIGNATURE@ with kEmCalendarSignature from
  * the generated BuildConfig.h and @MAJOR@ @MIDDLE@ @MINOR@ with the parts
- * of EM_VERSION. The icon (artwork/hvif/Calendar.hvif, CA-13) and the
- * supported file types (CA-12) are added by later packages.
+ * of EM_VERSION. The icon is imported from artwork/hvif (rc gets that
+ * directory with -I), so the binary carries the artwork's bytes
+ * (docs/design/calendar-app.md 5.6).
  */
 
 resource app_signature "@SIGNATURE@";
 
 resource app_flags B_SINGLE_LAUNCH;
+
+resource vector_icon import "Calendar.hvif";
+
+/*
+ * The calendar files the application opens, for Tracker's Open With
+ * (docs/design/calendar-app.md 5.5). Release builds only: the Makefile
+ * drops the line marked @RELEASE_ONLY@ from the dev rdef, because mimeset
+ * installs a supported type that is not yet installed and makes the
+ * application its preferred handler, and a dev build must not change the
+ * MIME database unasked. text/calendar is not this project's type and is
+ * a supported type only; making Calendar its preferred application is the
+ * user's opt-in in the application (CA-12).
+ */
+resource file_types message { "types" = "text/calendar" };	/* @RELEASE_ONLY@ */
 
 resource app_version {
 	major  = @MAJOR@,
