@@ -45,6 +45,7 @@
 #include "model/CalTime.h"
 #include "model/CalUndo.h"
 #include "ui/EventWindow.h"
+#include "ui/SearchResultsView.h"
 #include "ui/TimeGridView.h"
 
 
@@ -569,6 +570,13 @@ CalendarApp::MessageReceived(BMessage* message)
 			// Without --test-hook the command is not understood.
 			BApplication::MessageReceived(message);
 			break;
+		case kCalMsgTestDescribe:
+			if (fHook != NULL) {
+				_TestDescribe(message);
+				break;
+			}
+			BApplication::MessageReceived(message);
+			break;
 #endif
 
 		default:
@@ -579,6 +587,42 @@ CalendarApp::MessageReceived(BMessage* message)
 
 
 #ifdef EM_DEV_BUILD
+void
+CalendarApp::_TestDescribe(BMessage* message)
+{
+	static const char* const kViewNames[] = { "day", "week", "month",
+		"year" };
+	BMessage reply(B_REPLY);
+	status_t status = B_NO_INIT;
+	BLooper* looper = NULL;
+	MainWindow* window = NULL;
+	if (fWindow.Target(&looper) != NULL
+		&& (window = dynamic_cast<MainWindow*>(looper)) != NULL)
+		status = window->LockWithTimeout(5000000);
+	if (status == B_OK) {
+		BString text;
+		const char* view = "";
+		if (window->IsSearchShown()) {
+			view = "search";
+			if (window->SearchResults() != NULL)
+				text = window->SearchResults()->DescribeForTest();
+		} else {
+			int32 kind = window->ViewKind();
+			if (kind >= 0 && kind < 4)
+				view = kViewNames[kind];
+			if (window->ActiveView() != NULL)
+				text = window->ActiveView()->DescribeForTest();
+		}
+		window->Unlock();
+		reply.AddString("view", view);
+		reply.AddString("text", text);
+	} else if (status == B_TIMED_OUT || status == B_WOULD_BLOCK)
+		status = B_TIMED_OUT;
+	reply.AddInt32("error", status);
+	message->SendReply(&reply);
+}
+
+
 status_t
 CalendarApp::TestOpen(const BMessage& request)
 {

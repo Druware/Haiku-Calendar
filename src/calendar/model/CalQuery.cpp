@@ -13,6 +13,7 @@
 
 #include <new>
 
+#include <Entry.h>
 #include <Node.h>
 #include <Path.h>
 #include <Query.h>
@@ -43,6 +44,29 @@ starts_before(const entry_ref& ref, int64 to)
 		&& node.ReadAttr(kStartAttribute, B_INT64_TYPE, 0, &start,
 			sizeof(start)) == (ssize_t)sizeof(start)
 		&& start < to;
+}
+
+
+// path normalised ("." and ".." removed, symbolic links resolved), the
+// last component included when it exists; false when it cannot be
+// normalised. BPath's own normalisation does not traverse a link in the
+// last component, so a calendar root that is a link to another volume
+// (~/calendar -> /OtherVolume/calendar) would never compare equal to the
+// paths of the files below it, which entry_refs give on the volume itself.
+bool
+resolved_path(const char* path, BString* resolved)
+{
+	BEntry entry(path, true);
+	BPath result;
+	if (entry.InitCheck() == B_OK && entry.Exists()
+		&& entry.GetPath(&result) == B_OK) {
+		*resolved = result.Path();
+		return true;
+	}
+	if (result.SetTo(path, NULL, true) != B_OK)
+		return false;
+	*resolved = result.Path();
+	return true;
 }
 
 
@@ -229,10 +253,7 @@ CalHitFilter::CalHitFilter(const char* root,
 void
 CalHitFilter::SetRoot(const char* root)
 {
-	BPath path;
-	if (root != NULL && path.SetTo(root, NULL, true) == B_OK)
-		fRoot = path.Path();
-	else
+	if (root == NULL || !resolved_path(root, &fRoot))
 		fRoot = root;
 	if (fRoot == "/")
 		fRoot = "";
@@ -244,9 +265,9 @@ CalHitFilter::SetTrashDirectories(const std::vector<BString>& trash)
 {
 	fTrash.clear();
 	for (size_t i = 0; i < trash.size(); i++) {
-		BPath path;
-		if (path.SetTo(trash[i].String(), NULL, true) == B_OK)
-			fTrash.push_back(path.Path());
+		BString path;
+		if (resolved_path(trash[i].String(), &path))
+			fTrash.push_back(path);
 		else
 			fTrash.push_back(trash[i]);
 	}
