@@ -11,7 +11,7 @@
 // rows, the event bars and timed rows in their lanes, and the "N more"
 // rows. Pure code; the first weekday comes from the injected locale
 // through the caller, the zone is injected. Frames are inclusive, on whole
-// pixels (see GridLayout.h).
+// pixels (see CalGridLayout.h).
 
 
 #include <vector>

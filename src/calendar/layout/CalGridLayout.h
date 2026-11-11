@@ -2,8 +2,8 @@
  * Copyright 2026, Druware.
  * Distributed under the terms of the MIT License.
  */
-#ifndef GRID_LAYOUT_H
-#define GRID_LAYOUT_H
+#ifndef CAL_GRID_LAYOUT_H
+#define CAL_GRID_LAYOUT_H
 
 
 // The geometry of the day and week views (section 2.2 of
@@ -130,4 +130,4 @@ void				CalSplitEdges(float origin, float length, int32 index,
 bool				CalFrameContains(const BRect& frame, BPoint where);
 
 
-#endif	// GRID_LAYOUT_H
+#endif	// CAL_GRID_LAYOUT_H

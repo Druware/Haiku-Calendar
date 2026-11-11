@@ -12,7 +12,7 @@
 
 #include <math.h>
 
-#include "../../../src/calendar/layout/GridLayout.h"
+#include "../../../src/calendar/layout/CalGridLayout.h"
 #include "LayoutTestSupport.h"
 
 

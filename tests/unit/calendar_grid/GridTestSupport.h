@@ -38,7 +38,7 @@
 #include <Window.h>
 
 #include "../../../src/calendar/ViewInterface.h"
-#include "../../../src/calendar/layout/GridLayout.h"
+#include "../../../src/calendar/layout/CalGridLayout.h"
 #include "../../../src/calendar/model/CalClock.h"
 #include "../../../src/calendar/model/CalEvent.h"
 #include "../../../src/calendar/model/CalEventStore.h"
