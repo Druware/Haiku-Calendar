@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="64" height="64" viewBox="0 0 64 64">
+<title>Calendar</title>
+<defs>
+  <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+    <stop offset="0" stop-color="#000" stop-opacity="0.35"/>
+    <stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="paper" x1="12" y1="14" x2="50" y2="54" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#fffdf7"/>
+    <stop offset="1" stop-color="#e9e4d4"/>
+  </linearGradient>
+  <linearGradient id="band" x1="0" y1="12" x2="0" y2="23" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#2aa6a0"/>
+    <stop offset="1" stop-color="#16807b"/>
+  </linearGradient>
+  <linearGradient id="ring" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#f2f4f6"/>
+    <stop offset="1" stop-color="#9aa3ab"/>
+  </linearGradient>
+  <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f7bb3f"/>
+    <stop offset="1" stop-color="#f2a516"/>
+  </linearGradient>
+</defs>
+<ellipse cx="32" cy="57" rx="22" ry="4" fill="url(#shadow)"/>
+<rect x="9" y="12" width="46" height="42" rx="5" fill="url(#paper)" stroke="#7d7766" stroke-width="1"/>
+<path d="M9.00,23.00 L9.00,17.00 A5.00,5.00 0 0 1 14.00,12.00 L50.00,12.00 A5.00,5.00 0 0 1 55.00,17.00 L55.00,23.00 Z" fill="url(#band)" stroke="#0f5e5a" stroke-width="1" stroke-linejoin="round"/>
+<path d="M11.00,16.50 A3.00,3.00 0 0 1 14.00,13.50 L50.00,13.50" fill="none" stroke="#ffffff" stroke-width="1" stroke-opacity="0.45" stroke-linecap="round"/>
+<ellipse cx="21.50" cy="17.50" rx="3" ry="1.5" fill="#0b4744" fill-opacity="0.6"/>
+<ellipse cx="42.50" cy="17.50" rx="3" ry="1.5" fill="#0b4744" fill-opacity="0.6"/>
+<rect x="19" y="7" width="5" height="11" rx="2.5" fill="url(#ring)" stroke="#5f666c" stroke-width="1"/>
+<rect x="40" y="7" width="5" height="11" rx="2.5" fill="url(#ring)" stroke="#5f666c" stroke-width="1"/>
+<rect x="13" y="28" width="6" height="5" rx="1" fill="#cfd3d6"/>
+<rect x="21" y="28" width="6" height="5" rx="1" fill="#cfd3d6"/>
+<rect x="29" y="28" width="6" height="5" rx="1" fill="#cfd3d6"/>
+<rect x="37" y="28" width="6" height="5" rx="1" fill="#cfd3d6"/>
+<rect x="45" y="28" width="6" height="5" rx="1" fill="#cfd3d6"/>
+<rect x="13" y="35" width="6" height="5" rx="1" fill="#cfd3d6"/>
+<rect x="21" y="35" width="6" height="5" rx="1" fill="#cfd3d6"/>
+<rect x="29" y="35" width="6" height="5" rx="1" fill="#cfd3d6"/>
+<rect x="37" y="35" width="6" height="5" rx="1" fill="url(#amber)" stroke="#b97a08" stroke-width="1"/>
+<rect x="45" y="35" width="6" height="5" rx="1" fill="#cfd3d6"/>
+<rect x="13" y="42" width="6" height="5" rx="1" fill="#cfd3d6"/>
+<rect x="21" y="42" width="6" height="5" rx="1" fill="#cfd3d6"/>
+<rect x="29" y="42" width="6" height="5" rx="1" fill="#cfd3d6"/>
+<rect x="37" y="42" width="6" height="5" rx="1" fill="#cfd3d6"/>
+<rect x="45" y="42" width="6" height="5" rx="1" fill="#cfd3d6"/>
+</svg>
