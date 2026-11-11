@@ -49,10 +49,23 @@
 // CalSettings when the window is built and written back, and saved to its
 // directory, when it closes.
 //
-// Search (CA-10). The field kUiMainToolbarSearch exists and Alt+F focuses
-// it; its message reaches _SearchRequested(), which CA-10 fills in, and a
-// results view can be added as one more card of ViewCards().
+// Search (CA-10, section 3.6). The field kUiMainToolbarSearch ("Search:";
+// Alt+F focuses it) runs a search on Return over the enabled calendars, on
+// the window's CalSearchWorker ("cal:search", made at the first search):
+// the window thread never queries. The results are SearchResultsView, one
+// more card of ViewCards(), shown in place of the view while a search is
+// shown; a newer search replaces an older one (its late answer is
+// dropped). An empty field shows the view again. Selecting a row moves the
+// cursor to the event's first day and selects the event in the view (the
+// status line gives its title); Return or a double click on a row opens
+// it through kCalMsgOpenEvent with its "ref", the same path as a view's
+// request. Escape in the field or the list clears the search and shows
+// the view again, and so does choosing a view; Down in the field moves to
+// the list. Unticking or ticking a calendar runs the search shown again.
+// The status line says when the rows were cut at kCalSearchMaxRows.
 
+
+#include <set>
 
 #include <Messenger.h>
 #include <String.h>
@@ -73,7 +86,9 @@ class BSplitView;
 class BStringView;
 class BTextControl;
 class CalNudgeSink;
+class CalSearchWorker;
 class CalSettings;
+class SearchResultsView;
 class SegmentedControl;
 class SidebarView;
 
@@ -137,6 +152,9 @@ public:
 			bool				HasSelection() const { return fHasSelection; }
 			const CalKey&		Selection() const { return fSelection; }
 			BCardLayout*		ViewCards() const { return fViewCards; }
+			SearchResultsView*	SearchResults() const { return fResults; }
+	// Whether the search card is the one shown.
+			bool				IsSearchShown() const;
 
 	// The actions of the menus and the toolbar, with the window locked.
 			void				SetCursor(const CalDate& date);
@@ -186,8 +204,16 @@ private:
 			void				_ForwardToApplication(BMessage* message);
 			void				_AddRef(BMessage* message);
 
-	// The search field's hook (CA-10).
+	// The search (CA-10).
 			void				_SearchRequested();
+			void				_RunSearch(const BString& text);
+			void				_SearchResults(BMessage* message);
+			void				_SearchSelected(BMessage* message);
+			void				_SearchOpen(BMessage* message);
+			void				_ClearSearch();
+			void				_ShowViewCard();
+			void				_SearchCalendars(
+									std::set<BString>* calendars) const;
 
 			MainWindowContext	fContext;
 			CalDate				fCursor;
@@ -215,6 +241,13 @@ private:
 			BCardLayout*		fViewCards;
 			BStringView*		fStatus;
 			BMessageRunner*		fPulse;
+
+			SearchResultsView*	fResults;
+			CalSearchWorker*	fSearchWorker;
+			int32				fSearchGeneration;	// 0: none pending
+			BString				fSearchText;	// of the search shown
+			std::set<BString>	fSearchCalendars;	// that it searched
+			bool				fSearchTruncated;
 };
 
 

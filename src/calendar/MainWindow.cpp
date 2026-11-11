@@ -19,6 +19,7 @@
 #include <CardLayout.h>
 #include <Catalog.h>
 #include <LayoutBuilder.h>
+#include <ListView.h>
 #include <Menu.h>
 #include <MenuBar.h>
 #include <MenuItem.h>
@@ -33,10 +34,12 @@
 #include "model/CalEventStore.h"
 #include "model/CalLocale.h"
 #include "model/CalClock.h"
+#include "model/CalSearch.h"
 #include "model/CalSettings.h"
 #include "model/CalSources.h"
 #include "model/CalSyncNudge.h"
 #include "ui/MiniMonthView.h"
+#include "ui/SearchResultsView.h"
 #include "ui/SegmentedControl.h"
 #include "ui/SidebarView.h"
 #include "ui/TimeGridView.h"
@@ -139,7 +142,11 @@ MainWindow::MainWindow(const MainWindowContext& context)
 	fSidebarVisible(true),
 	fSidebarItem(NULL),
 	fSyncItem(NULL),
-	fPulse(NULL)
+	fPulse(NULL),
+	fResults(NULL),
+	fSearchWorker(NULL),
+	fSearchGeneration(0),
+	fSearchTruncated(false)
 {
 	SetName(kUiWindowMain);
 	if (!fContext.application.IsValid())
@@ -194,6 +201,15 @@ MainWindow::MainWindow(const MainWindowContext& context)
 	fViewCards = new BCardLayout();
 	fViewArea->SetLayout(fViewCards);
 	_BuildViews();
+	// The search results: the last card, shown only while a search is.
+	fResults = new SearchResultsView(kUiMainViewsSearch);
+	fResults->SetContext(fContext.calendar->zone, fContext.calendar->locale,
+		fContext.calendar->sources);
+	fResults->SetTarget(BMessenger(this));
+	fViewCards->AddView(fResults);
+	if (fViewCards->VisibleItem() == fViewCards->ItemAt(
+			fViewCards->IndexOfView(fResults)))
+		fViewCards->SetVisibleItem((int32)-1);
 
 	fSplit = new BSplitView(B_HORIZONTAL, 0);
 	fSplit->SetName(kUiMainSplit);
@@ -245,6 +261,12 @@ MainWindow::MainWindow(const MainWindowContext& context)
 MainWindow::~MainWindow()
 {
 	delete fPulse;
+	if (fSearchWorker != NULL) {
+		// Stops an unfinished search at its next file, then waits for it.
+		fSearchWorker->Cancel();
+		if (fSearchWorker->Lock())
+			fSearchWorker->Quit();
+	}
 	if (fContext.calendar->store != NULL)
 		fContext.calendar->store->RemoveListener(BMessenger(this));
 }
@@ -293,6 +315,18 @@ MainWindow::MessageReceived(BMessage* message)
 			break;
 		case kMsgSearch:
 			_SearchRequested();
+			break;
+		case kCalMsgSearchResults:
+			_SearchResults(message);
+			break;
+		case kSearchResultsMsgSelected:
+			_SearchSelected(message);
+			break;
+		case kSearchResultsMsgOpen:
+			_SearchOpen(message);
+			break;
+		case kSearchResultsMsgDismiss:
+			_ClearSearch();
 			break;
 		case kMsgQuit:
 			fContext.application.SendMessage(B_QUIT_REQUESTED);
@@ -387,6 +421,27 @@ MainWindow::MessageReceived(BMessage* message)
 void
 MainWindow::DispatchMessage(BMessage* message, BHandler* handler)
 {
+	// In the search field: Escape clears the search, Down moves to the
+	// results (section 2.6).
+	if (message->what == B_KEY_DOWN && CurrentFocus() == fSearch->TextView()
+			&& (message->GetInt32("modifiers", 0)
+				& (B_COMMAND_KEY | B_CONTROL_KEY | B_OPTION_KEY)) == 0) {
+		const char* bytes = NULL;
+		int32 key = message->FindString("bytes", &bytes) == B_OK
+			&& bytes != NULL ? (uint8)bytes[0] : 0;
+		if (key == B_ESCAPE && (IsSearchShown()
+				|| fSearch->TextView()->TextLength() > 0)) {
+			_ClearSearch();
+			return;
+		}
+		if (key == B_DOWN_ARROW && IsSearchShown()
+				&& fResults->CountRows() > 0) {
+			fResults->List()->MakeFocus(true);
+			if (fResults->CurrentRow() < 0)
+				fResults->SelectRow(0);
+			return;
+		}
+	}
 	// Home, Page Up and Page Down (section 2.6), unless a text field has
 	// the focus.
 	if (message->what == B_KEY_DOWN
@@ -428,6 +483,14 @@ MainWindow::ViewFor(CalViewKind kind) const
 	if (kind < CAL_VIEW_DAY || kind > CAL_VIEW_YEAR)
 		return NULL;
 	return fViews[kind];
+}
+
+
+bool
+MainWindow::IsSearchShown() const
+{
+	return fResults != NULL && fViewCards->VisibleIndex() >= 0
+		&& fViewCards->VisibleIndex() == fViewCards->IndexOfView(fResults);
 }
 
 
@@ -856,6 +919,14 @@ MainWindow::_UpdateStatus()
 	if (anySynced && from > now + kSyncAheadSeconds)
 		parts.push_back(B_TRANSLATE("Events this far ahead are not synced "
 			"yet"));
+	if (fSearchTruncated && IsSearchShown()) {
+		BString text(B_TRANSLATE("Showing the first %count% search "
+			"results"));
+		BString count;
+		count << kCalSearchMaxRows;
+		text.ReplaceFirst("%count%", count);
+		parts.push_back(text);
+	}
 
 	BString text;
 	for (size_t i = 0; i < parts.size(); i++) {
@@ -901,6 +972,14 @@ MainWindow::_ReloadSources()
 void
 MainWindow::_UpdateHidden()
 {
+	// The search shown covers the enabled calendars.
+	if (IsSearchShown() && !fSearchText.IsEmpty()) {
+		std::set<BString> calendars;
+		_SearchCalendars(&calendars);
+		if (calendars != fSearchCalendars)
+			_RunSearch(BString(fSearchText));
+	}
+
 	CalEventStore* store = fContext.calendar->store;
 	if (store == NULL)
 		return;
@@ -1088,6 +1167,152 @@ MainWindow::_ForwardToApplication(BMessage* message)
 void
 MainWindow::_SearchRequested()
 {
-	// CA-10 runs the search of fSearch->Text() here (section 3.6) and
-	// shows its results as a card of fViewCards.
+	BString text(fSearch->Text());
+	text.Trim();
+	if (text.IsEmpty()) {
+		if (IsSearchShown() || fSearchGeneration != 0)
+			_ClearSearch();
+		return;
+	}
+	// The field also reports when it loses the focus.
+	if (IsSearchShown() && text == fSearchText)
+		return;
+	_RunSearch(text);
+}
+
+
+void
+MainWindow::_RunSearch(const BString& text)
+{
+	fSearchText = text;
+	fSearchTruncated = false;
+	_SearchCalendars(&fSearchCalendars);
+	fViewCards->SetVisibleItem(fViewCards->IndexOfView(fResults));
+
+	BString pattern;
+	if (CalSearch::BuildPattern(text.String(), &pattern) != B_OK) {
+		// Only spaces and wildcards: nothing is queried.
+		if (fSearchWorker != NULL)
+			fSearchWorker->Cancel();
+		fSearchGeneration = 0;
+		fResults->SetRefused(text.String());
+		_UpdateStatus();
+		return;
+	}
+	if (fSearchWorker == NULL) {
+		const char* root = fContext.calendar->sources->Root();
+		fSearchWorker = new CalSearchWorker(new CalBQuerySearchFinder(root),
+			root, fContext.calendar->zone);
+		fSearchWorker->Run();
+	}
+	fSearchGeneration = fSearchWorker->Search(text.String(),
+		fSearchCalendars, fContext.calendar->clock->Now(), BMessenger(this));
+	fResults->SetSearching(text.String());
+	_UpdateStatus();
+}
+
+
+void
+MainWindow::_SearchResults(BMessage* message)
+{
+	int32 generation = message->GetInt32(kCalFieldGeneration, 0);
+	// An answer to a search a newer one replaced, or one cleared.
+	if (fSearchWorker == NULL || generation == 0
+		|| generation != fSearchGeneration)
+		return;
+	CalSearchOutcome outcome;
+	if (!fSearchWorker->GetResult(generation, &outcome))
+		return;
+	fSearchGeneration = 0;
+	fResults->SetResult(fSearchText.String(), outcome);
+	fSearchTruncated = outcome.status == B_OK && outcome.result.truncated;
+	_UpdateStatus();
+}
+
+
+void
+MainWindow::_SearchSelected(BMessage* message)
+{
+	const char* uid = NULL;
+	int64 start;
+	int64 end;
+	if (message->FindString(kCalFieldUid, &uid) != B_OK
+		|| message->FindInt64(kCalFieldStart, &start) != B_OK
+		|| message->FindInt64(kCalFieldEnd, &end) != B_OK)
+		return;
+	int64 recurrenceId;
+	CalKey key = message->FindInt64(kCalFieldRecurrenceId, &recurrenceId)
+		== B_OK ? CalKey(uid, recurrenceId) : CalKey(uid);
+	CalDate first;
+	CalDate last;
+	CalEventDays(*fContext.calendar->zone, start, end,
+		message->GetBool(kCalFieldAllDay, false), &first, &last);
+	SetCursor(first);
+	fSelection = key;
+	fHasSelection = true;
+	if (ActiveView() != NULL)
+		ActiveView()->SelectEvent(&key);
+	const char* summary = message->GetString(kCalFieldSummary, "");
+	_SetHint(summary[0] != '\0' ? BString(summary)
+		: BString(B_TRANSLATE("Untitled")));
+}
+
+
+void
+MainWindow::_SearchOpen(BMessage* message)
+{
+	const char* uid = NULL;
+	entry_ref ref;
+	if (message->FindString(kCalFieldUid, &uid) != B_OK
+		|| message->FindRef("ref", &ref) != B_OK)
+		return;
+	BMessage request(kCalMsgOpenEvent);
+	request.AddString(kCalFieldUid, uid);
+	int64 recurrenceId;
+	if (message->FindInt64(kCalFieldRecurrenceId, &recurrenceId) == B_OK)
+		request.AddInt64(kCalFieldRecurrenceId, recurrenceId);
+	request.AddRef("ref", &ref);
+	_OpenEvent(&request);
+}
+
+
+void
+MainWindow::_ClearSearch()
+{
+	if (fSearchWorker != NULL)
+		fSearchWorker->Cancel();
+	fSearchGeneration = 0;
+	fSearchText = "";
+	fSearchCalendars.clear();
+	fSearchTruncated = false;
+	fSearch->SetText("");
+	fResults->Clear();
+	_ShowViewCard();
+	_UpdateStatus();
+}
+
+
+void
+MainWindow::_ShowViewCard()
+{
+	CalView* view = ActiveView();
+	if (view == NULL) {
+		fViewCards->SetVisibleItem((int32)-1);
+		return;
+	}
+	fViewCards->SetVisibleItem(fViewCards->IndexOfView(view));
+	view->MakeFocus(true);
+}
+
+
+void
+MainWindow::_SearchCalendars(std::set<BString>* calendars) const
+{
+	calendars->clear();
+	std::vector<CalSource> sources;
+	fContext.calendar->sources->GetSources(&sources);
+	for (size_t i = 0; i < sources.size(); i++) {
+		if (sources[i].enabled)
+			calendars->insert(sources[i].key);
+	}
 }
