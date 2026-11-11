@@ -217,8 +217,8 @@ RecordingWindow::MessageReceived(BMessage* message)
 		case kCalMsgMoveEvent:
 		case kCalMsgShowDate:
 		case kCalMsgSelection:
-		case MonthView::kMsgDeleteEvent:
-		case MonthView::kMsgStatusNote:
+		case kCalMsgDeleteEvent:
+		case kCalMsgStatusNote:
 		{
 			std::lock_guard<std::mutex> lock(fLock);
 			fRequests.push_back(*message);

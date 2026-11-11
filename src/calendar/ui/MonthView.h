@@ -53,15 +53,6 @@ class BMessageRunner;
 
 class MonthView : public CalView {
 public:
-	// Requests of the month view that ViewInterface.h does not have yet;
-	// posted to the window like the kCalMsg* ones.
-	enum {
-		kMsgDeleteEvent		= 'CaMd',	// key: move the event to the Trash
-		kMsgStatusNote		= 'CaMn'	// kFieldNote: a note for the
-										// status line
-	};
-	static constexpr const char* kFieldNote = "note";	// string
-
 								MonthView(const char* name);
 	virtual						~MonthView();
 

@@ -74,44 +74,42 @@ last_move(GridRig& rig, BMessage* message)
 TEST(GridColoursFollowTheFormula)
 {
 	// hsv(0, 0.55, 0.85) and hsv(0, 0.70, 0.60).
-	rgb_color fill = TimeGridView::CalendarColour(0, false);
+	rgb_color fill = CalCalendarFillColour(0);
 	CHECK_EQ((int32)fill.red, (int32)217);
 	CHECK_EQ((int32)fill.green, (int32)98);
 	CHECK_EQ((int32)fill.blue, (int32)98);
-	rgb_color stripe = TimeGridView::CalendarColour(0, true);
+	rgb_color stripe = CalCalendarStripeColour(0);
 	CHECK_EQ((int32)stripe.red, (int32)153);
 	CHECK_EQ((int32)stripe.green, (int32)46);
 	CHECK_EQ((int32)stripe.blue, (int32)46);
 	// A third of the way round: green.
 	int32 third = CalSettings::kColourCount / 3;
-	rgb_color green = TimeGridView::CalendarColour(third, false);
+	rgb_color green = CalCalendarFillColour(third);
 	CHECK_EQ((int32)green.red, (int32)98);
 	CHECK_EQ((int32)green.green, (int32)217);
 	CHECK_EQ((int32)green.blue, (int32)98);
 	// Indices wrap.
-	rgb_color wrapped = TimeGridView::CalendarColour(
-		CalSettings::kColourCount, false);
+	rgb_color wrapped = CalCalendarFillColour(CalSettings::kColourCount);
 	CHECK(wrapped == fill);
-	rgb_color before = TimeGridView::CalendarColour(-1, false);
-	CHECK(before == TimeGridView::CalendarColour(
-		CalSettings::kColourCount - 1, false));
+	rgb_color before = CalCalendarFillColour(-1);
+	CHECK(before == CalCalendarFillColour(CalSettings::kColourCount - 1));
 
 	// A light tint on a light panel, a darker one on a dark panel.
 	rgb_color light = make_color(216, 216, 216);
 	rgb_color dark = make_color(40, 40, 40);
-	rgb_color onLight = TimeGridView::ChipFillColour(fill, light);
-	rgb_color onDark = TimeGridView::ChipFillColour(fill, dark);
+	rgb_color onLight = CalChipFillColour(fill, light);
+	rgb_color onDark = CalChipFillColour(fill, dark);
 	CHECK(onLight.red >= fill.red && onLight.green > fill.green);
 	CHECK(onDark.red < fill.red && onDark.green < fill.green);
 
 	// The document text when it stands out, else the extreme tint.
 	rgb_color black = make_color(0, 0, 0);
 	rgb_color white = make_color(255, 255, 255);
-	CHECK(TimeGridView::ChipTextColour(onLight, black) == black);
-	rgb_color forced = TimeGridView::ChipTextColour(onLight, white);
+	CHECK(CalChipTextColour(onLight, black) == black);
+	rgb_color forced = CalChipTextColour(onLight, white);
 	CHECK(forced.red < 40 && forced.green < 40 && forced.blue < 40);
-	CHECK(TimeGridView::ChipTextColour(onDark, white) == white);
-	rgb_color lifted = TimeGridView::ChipTextColour(onDark, black);
+	CHECK(CalChipTextColour(onDark, white) == white);
+	rgb_color lifted = CalChipTextColour(onDark, black);
 	CHECK(lifted.red > 215 && lifted.green > 215 && lifted.blue > 215);
 }
 
@@ -451,7 +449,7 @@ TEST(GridDragMovesAnEvent)
 	CHECK_EQ(grid_start(message), grid_utc(wednesday, 10, 30));
 	CHECK_EQ(grid_end(message), grid_utc(wednesday, 11, 30));
 	CHECK(!message.GetBool(kCalFieldAllDay, true));
-	CHECK(!message.HasBool(TimeGridView::kFieldCancelled));
+	CHECK(!message.HasBool(kCalFieldCancelled));
 	// The committed ghost stays until the store reports the write.
 	CHECK_EQ(rig.Rows("ghost").size(), (size_t)1);
 
@@ -627,20 +625,20 @@ TEST(GridViewOnlyEventsRefuseToLift)
 	rig.Move(to);
 	rig.Move(rig.GridPoint(4, 13 * 60));
 	rig.Up(to);
-	CHECK(rig.recorder->WaitFor(TimeGridView::kMsgStatusNote, 1));
-	CHECK(rig.recorder->Last(TimeGridView::kMsgStatusNote, &message));
-	CHECK_EQ(BString(message.GetString(TimeGridView::kFieldText, "")),
+	CHECK(rig.recorder->WaitFor(kCalMsgStatusNote, 1));
+	CHECK(rig.recorder->Last(kCalMsgStatusNote, &message));
+	CHECK_EQ(BString(message.GetString(kCalFieldNote, "")),
 		BString("Repeating events cannot be changed yet"));
 	rig.Settle();
-	CHECK_EQ(rig.recorder->Count(TimeGridView::kMsgStatusNote), (int32)1);
+	CHECK_EQ(rig.recorder->Count(kCalMsgStatusNote), (int32)1);
 	CHECK_EQ(rig.recorder->Count(kCalMsgMoveEvent), (int32)0);
 	CHECK(rig.Rows("ghost").empty());
 
 	// Delete is refused the same way; it is still selected.
 	rig.Key(B_DELETE);
-	CHECK(rig.recorder->WaitFor(TimeGridView::kMsgStatusNote, 2));
+	CHECK(rig.recorder->WaitFor(kCalMsgStatusNote, 2));
 	rig.Settle();
-	CHECK_EQ(rig.recorder->Count(TimeGridView::kMsgDeleteEvent), (int32)0);
+	CHECK_EQ(rig.recorder->Count(kCalMsgDeleteEvent), (int32)0);
 	// It still opens (view-only in the event window).
 	rig.Key(B_RETURN);
 	CHECK(rig.recorder->WaitFor(kCalMsgOpenEvent, 1));
@@ -661,7 +659,7 @@ TEST(GridEscapeCancelsADrag)
 	CHECK(rig.recorder->WaitFor(kCalMsgMoveEvent, 2));
 	BMessage message;
 	CHECK(last_move(rig, &message));
-	CHECK(message.GetBool(TimeGridView::kFieldCancelled, false));
+	CHECK(message.GetBool(kCalFieldCancelled, false));
 	CHECK(!message.GetBool(kCalFieldCommit, true));
 	CHECK_EQ(grid_start(message), grid_utc(kTuesday, 9));
 	CHECK_EQ(grid_end(message), grid_utc(kTuesday, 10));
@@ -733,8 +731,8 @@ TEST(GridKeyboard)
 	CHECK(rig.recorder->Last(kCalMsgOpenEvent, &message));
 	CHECK_EQ(grid_uid(message), BString("k3"));
 	rig.Key(B_DELETE);
-	CHECK(rig.recorder->WaitFor(TimeGridView::kMsgDeleteEvent, 1));
-	CHECK(rig.recorder->Last(TimeGridView::kMsgDeleteEvent, &message));
+	CHECK(rig.recorder->WaitFor(kCalMsgDeleteEvent, 1));
+	CHECK(rig.recorder->Last(kCalMsgDeleteEvent, &message));
 	CHECK_EQ(grid_uid(message), BString("k3"));
 	rig.Key(B_ESCAPE);
 	CHECK(rig.recorder->WaitFor(kCalMsgSelection, 5));
@@ -745,7 +743,7 @@ TEST(GridKeyboard)
 	rig.Key(B_DELETE);
 	rig.Settle();
 	CHECK_EQ(rig.recorder->Count(kCalMsgOpenEvent), (int32)1);
-	CHECK_EQ(rig.recorder->Count(TimeGridView::kMsgDeleteEvent), (int32)1);
+	CHECK_EQ(rig.recorder->Count(kCalMsgDeleteEvent), (int32)1);
 
 	// Up and Down scroll the hour grid by an hour.
 	GridGeometry geometry;
@@ -939,9 +937,9 @@ TEST(GridDrawsChipsInTheCalendarColour)
 
 	int32 colour = CalSettings::DefaultColourIndex("acct/cal");
 	rgb_color panel = ui_color(B_PANEL_BACKGROUND_COLOR);
-	rgb_color fill = TimeGridView::ChipFillColour(
-		TimeGridView::CalendarColour(colour, false), panel);
-	rgb_color stripe = TimeGridView::CalendarColour(colour, true);
+	rgb_color fill = CalChipFillColour(
+		CalCalendarFillColour(colour), panel);
+	rgb_color stripe = CalCalendarStripeColour(colour);
 	auto pixel = [&](int32 x, int32 y) {
 		const uint8* bits = (const uint8*)bitmap.Bits()
 			+ y * bitmap.BytesPerRow() + x * 4;

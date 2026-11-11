@@ -6,19 +6,64 @@
 #define CALENDAR_LIST_ITEM_H
 
 
-// A calendar row of the sidebar: check box, colour dot and name (section
-// 2.1).
-// Stub of package CA-0: CA-6 replaces this file and keeps the names and
-// signatures below (docs/design/calendar-app.md sections 3 to 6).
-// Nothing here has a body yet; no code calls it.
+// A calendar row of the sidebar: a check box, the calendar's colour dot
+// (model/CalColour.h) and its name (section 2.1 of docs/design/
+// calendar-app.md, package CA-6). The row is a SettingsTestRow, so
+// the test hook reads its name and check box and sets the check box as a
+// click on it would (through the SidebarView that holds the list).
 
 
+#include <GraphicsDefs.h>
 #include <ListItem.h>
+#include <Rect.h>
+#include <String.h>
+
+#include "../../preferences/SettingsTestHook.h"
+#include "../model/CalColour.h"
+#include "../model/CalSources.h"
 
 
-class CalendarListItem : public BListItem {
+class BView;
+
+
+class CalendarListItem : public BListItem, public SettingsTestRow {
 public:
-								CalendarListItem();
+								CalendarListItem(const CalSource& source);
+	virtual						~CalendarListItem();
+
+			const CalSource&	Source() const { return fSource; }
+			const BString&		Key() const { return fSource.key; }
+	// Replaces the source (after a rescan); the check box follows its
+	// enabled flag.
+			void				SetSource(const CalSource& source);
+
+			bool				IsOn() const { return fSource.enabled; }
+			void				SetOn(bool on) { fSource.enabled = on; }
+
+	// The colour index in effect: the source's override, or the automatic
+	// one of its key (CalColourIndex).
+			int32				ColourIndex() const;
+
+	// Where the check box is drawn inside the row frame given to DrawItem.
+			BRect				CheckBoxFrame(BRect itemFrame) const;
+	// The frame of the last DrawItem (the outline list indents it); not
+	// valid before the row was drawn.
+			BRect				LastFrame() const { return fLastFrame; }
+
+	virtual	void				DrawItem(BView* owner, BRect frame,
+									bool complete = false);
+	virtual	void				Update(BView* owner, const BFont* font);
+
+	// SettingsTestRow
+	virtual	BString				TestRowText() const;
+	virtual	bool				TestRowIsOn() const;
+	virtual	status_t			TestRowSetOn(BListView* list, int32 index,
+									bool on);
+
+private:
+			CalSource			fSource;
+			float				fBoxSize;
+			BRect				fLastFrame;
 };
 
 

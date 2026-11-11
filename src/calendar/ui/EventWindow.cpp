@@ -36,6 +36,7 @@
 #include "../model/CalSettings.h"
 #include "../model/CalSyncNudge.h"
 #include "../model/CalTime.h"
+#include "../model/CalColour.h"
 #include "../model/CalUndo.h"
 
 
@@ -142,41 +143,6 @@ with_error(const char* text, status_t status, const BString& detail)
 	if (!detail.IsEmpty())
 		result << "\n" << detail;
 	return result;
-}
-
-
-// A calendar's dot colour: hsv(hue, 0.55, 0.85) with the hue of its colour
-// index (section 2.7).
-rgb_color
-calendar_colour(const CalSource& source)
-{
-	int32 count = CalSettings::kColourCount;
-	int32 index = source.colourIndex >= 0 ? source.colourIndex
-		: CalSettings::DefaultColourIndex(source.key.String());
-	float hue = 360.0f * (float)(index % count) / (float)count;
-	float saturation = 0.55f;
-	float value = 0.85f;
-	float chroma = value * saturation;
-	float sector = hue / 60.0f;
-	float x = chroma * (1.0f - fabsf(fmodf(sector, 2.0f) - 1.0f));
-	float red = 0;
-	float green = 0;
-	float blue = 0;
-	switch ((int)sector) {
-		case 0: red = chroma; green = x; break;
-		case 1: red = x; green = chroma; break;
-		case 2: green = chroma; blue = x; break;
-		case 3: green = x; blue = chroma; break;
-		case 4: red = x; blue = chroma; break;
-		default: red = chroma; blue = x; break;
-	}
-	float base = value - chroma;
-	rgb_color colour;
-	colour.red = (uint8)roundf((red + base) * 255);
-	colour.green = (uint8)roundf((green + base) * 255);
-	colour.blue = (uint8)roundf((blue + base) * 255);
-	colour.alpha = 255;
-	return colour;
 }
 
 
@@ -1342,7 +1308,8 @@ EventWindow::_BuildCalendarMenu()
 		message->AddInt32(kFieldIndex, (int32)i);
 		message->AddString(kFieldKey, fCalendars[i].key);
 		fCalendarMenu->AddItem(new CalendarMenuItem(label.String(), message,
-			calendar_colour(fCalendars[i])));
+			CalCalendarStripeColour(CalColourIndex(fCalendars[i].key.String(),
+				fCalendars[i].colourIndex))));
 		if (fCalendars[i].key == chosen)
 			marked = (int32)i;
 	}

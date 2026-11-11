@@ -32,8 +32,10 @@
 // with commit false while its ghost moves and once with commit true on
 // release (the window hands that to CalGridMoveWriter on cal:io). Escape
 // cancels a drag (a last kCalMsgMoveEvent with commit false, the original
-// times and kFieldCancelled true). Series members and every other
-// view-only event are never lifted: the view posts kMsgStatusNote instead.
+// times and kCalFieldCancelled true). Delete on the selected event posts
+// kCalMsgDeleteEvent. Series members and every other view-only event are
+// never lifted nor deleted: the view posts kCalMsgStatusNote instead. The
+// colours are model/CalColour.h's.
 //
 // Every method is called with the window locked. The input methods
 // (PointerDown, PointerMoved, PointerUp, KeyPressed) take points in this
@@ -67,20 +69,6 @@ struct CalWriteResult;
 
 class TimeGridView : public CalView {
 public:
-	// Requests of this view besides those of ViewInterface.h.
-	enum {
-		kMsgDeleteEvent	= 'CgDe',	// key: Delete on the selected event
-									// (never sent for a view-only one)
-		kMsgStatusNote	= 'CgSn'	// kFieldText: a line for the status
-									// line ("Repeating events cannot be
-									// changed yet")
-	};
-
-	static const char* const	kFieldText;			// string
-	static const char* const	kFieldCancelled;	// bool, in the last
-													// kCalMsgMoveEvent of a
-													// cancelled drag
-
 								TimeGridView(const char* name,
 									CalViewKind kind = CAL_VIEW_WEEK);
 	virtual						~TimeGridView();
@@ -134,19 +122,6 @@ public:
 			void				PointerUp(BPoint where, uint32 modifiers);
 			void				KeyPressed(const char* bytes, int32 numBytes,
 									uint32 modifiers);
-
-	// The calendar colours (section 2.7): hsv(hue, 0.55, 0.85) for fills
-	// and hsv(hue, 0.70, 0.60) for stripes, hue = 360 x index /
-	// CalSettings::kColourCount.
-	static	rgb_color			CalendarColour(int32 index, bool stripe);
-	// The chip fill made from a calendar colour: a light tint on a light
-	// panel, a darker one on a dark panel (brightness below 100).
-	static	rgb_color			ChipFillColour(rgb_color base,
-									rgb_color panel);
-	// text when it stands out against fill (a brightness difference of at
-	// least 100), else the darkest or lightest tint of fill.
-	static	rgb_color			ChipTextColour(rgb_color fill,
-									rgb_color text);
 
 	virtual	void				AttachedToWindow();
 	virtual	void				DetachedFromWindow();

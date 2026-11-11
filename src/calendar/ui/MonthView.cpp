@@ -21,8 +21,10 @@
 #include "../layout/CalGridLayout.h"
 #include "../layout/HitTest.h"
 #include "../model/CalClock.h"
+#include "../model/CalColour.h"
 #include "../model/CalEventStore.h"
 #include "../model/CalLocale.h"
+#include "../model/CalSources.h"
 
 
 #undef B_TRANSLATION_CONTEXT
@@ -53,7 +55,7 @@ const CalFixedZone kUtc(0);
 bool
 dark_scheme()
 {
-	return ui_color(B_DOCUMENT_BACKGROUND_COLOR).IsDark();
+	return CalIsDark(ui_color(B_DOCUMENT_BACKGROUND_COLOR));
 }
 
 
@@ -68,15 +70,12 @@ shade(rgb_color colour, float tint)
 }
 
 
-// The document text or the document background, whichever stands out
-// more against fill.
+// The text on fill: the document text, or a tint of fill when that does
+// not stand out (CalChipTextColour, the one contrast rule).
 rgb_color
 contrast_text(rgb_color fill)
 {
-	rgb_color text = ui_color(B_DOCUMENT_TEXT_COLOR);
-	rgb_color background = ui_color(B_DOCUMENT_BACKGROUND_COLOR);
-	return rgb_color::Contrast(fill, text)
-		>= rgb_color::Contrast(fill, background) ? text : background;
+	return CalChipTextColour(fill, ui_color(B_DOCUMENT_TEXT_COLOR));
 }
 
 
@@ -88,17 +87,29 @@ dimmed(rgb_color text)
 }
 
 
-// An event's fill, its stripe and its text, from the system highlight.
-void
-event_colours(bool selected, rgb_color* fill, rgb_color* stripe,
-	rgb_color* text)
+// The colour index of an event's calendar (its source's choice, else the
+// automatic one of its key).
+int32
+event_colour_index(const CalContext* context, const CalEvent& event)
 {
-	rgb_color highlight = ui_color(B_CONTROL_HIGHLIGHT_COLOR);
-	bool dark = dark_scheme();
-	*stripe = tint_color(highlight, dark ? B_LIGHTEN_1_TINT
-		: B_DARKEN_1_TINT);
-	*fill = selected ? highlight
-		: tint_color(highlight, dark ? B_DARKEN_2_TINT : B_LIGHTEN_2_TINT);
+	CalSource source;
+	if (context != NULL && context->sources != NULL
+		&& context->sources->FindSource(event.sourceKey.String(), &source))
+		return CalColourIndex(source.key.String(), source.colourIndex);
+	return CalColourIndex(event.sourceKey.String(), -1);
+}
+
+
+// An event's fill, its stripe and its text, from its calendar's colour
+// (model/CalColour.h); a selected event is filled with its stripe colour.
+void
+event_colours(int32 colourIndex, bool selected, rgb_color* fill,
+	rgb_color* stripe, rgb_color* text)
+{
+	*stripe = CalCalendarStripeColour(colourIndex);
+	*fill = selected ? *stripe : CalChipFillColour(
+		CalCalendarFillColour(colourIndex),
+		ui_color(B_DOCUMENT_BACKGROUND_COLOR));
 	*text = contrast_text(*fill);
 }
 
@@ -587,7 +598,7 @@ MonthView::KeyDown(const char* bytes, int32 numBytes)
 					"Repeating events cannot be changed yet"));
 				break;
 			}
-			_PostKey(kMsgDeleteEvent, fSelected);
+			_PostKey(kCalMsgDeleteEvent, fSelected);
 			break;
 		}
 		case B_ESCAPE:
@@ -838,8 +849,8 @@ MonthView::_PostSelection(const CalKey* key)
 void
 MonthView::_PostNote(const char* text)
 {
-	BMessage message(kMsgStatusNote);
-	message.AddString(kFieldNote, text);
+	BMessage message(kCalMsgStatusNote);
+	message.AddString(kCalFieldNote, text);
 	_Post(&message);
 }
 
@@ -1032,7 +1043,8 @@ MonthView::_DrawItem(const CalMonthItem& item, const Metrics& metrics)
 	rgb_color fill;
 	rgb_color stripe;
 	rgb_color text;
-	event_colours(selected, &fill, &stripe, &text);
+	event_colours(event_colour_index(fContext, event), selected, &fill,
+		&stripe, &text);
 
 	BRect frame = item.frame;
 	float middle = floorf((frame.top + frame.bottom) / 2);

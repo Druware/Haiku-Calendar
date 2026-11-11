@@ -25,11 +25,14 @@
 #include <StringList.h>
 #include <SupportDefs.h>
 
+#include "CalColour.h"
+
 
 class CalSettings {
 public:
 	static	const char* const	kFileName;			// "calendar.settings"
-	static constexpr int32	kColourCount = 12;	// colour indices 0 .. 11
+	// The palette of CalColour.h: colour indices 0 .. kCalColourCount - 1.
+	static constexpr int32	kColourCount = kCalColourCount;
 	static constexpr off_t	kMaxFileSize = 1024 * 1024;
 
 								CalSettings();

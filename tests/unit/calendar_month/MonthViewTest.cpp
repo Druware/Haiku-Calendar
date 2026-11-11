@@ -499,9 +499,9 @@ TEST(MonthViewOnlyEventRefusesToLift)
 	rig.MouseUp(target);
 	CHECK(rig.window->Requests(kCalMsgMoveEvent).empty());
 	std::vector<BMessage> notes
-		= rig.window->Requests(MonthView::kMsgStatusNote);
+		= rig.window->Requests(kCalMsgStatusNote);
 	CHECK_EQ(notes.size(), (size_t)1);
-	CHECK_STR_EQ(notes[0].GetString(MonthView::kFieldNote, ""),
+	CHECK_STR_EQ(notes[0].GetString(kCalFieldNote, ""),
 		"Repeating events cannot be changed yet");
 	CHECK(mo_rows(rig.Describe(), "ghost ").empty());
 }
@@ -600,7 +600,7 @@ TEST(MonthKeyboard)
 
 	rig.Key(B_DELETE);
 	std::vector<BMessage> deletes
-		= rig.window->Requests(MonthView::kMsgDeleteEvent);
+		= rig.window->Requests(kCalMsgDeleteEvent);
 	CHECK_EQ(deletes.size(), (size_t)1);
 	CHECK_STR_EQ(mo_uid(deletes[0]).String(), "alpha");
 
@@ -610,8 +610,8 @@ TEST(MonthKeyboard)
 	CHECK(contains(rig.Describe(), "selected zeta\n"));
 	rig.window->ClearRequests();
 	rig.Key(B_DELETE);
-	CHECK(rig.window->Requests(MonthView::kMsgDeleteEvent).empty());
-	CHECK_EQ(rig.window->Requests(MonthView::kMsgStatusNote).size(),
+	CHECK(rig.window->Requests(kCalMsgDeleteEvent).empty());
+	CHECK_EQ(rig.window->Requests(kCalMsgStatusNote).size(),
 		(size_t)1);
 
 	// Tab wraps to the first event; Escape clears the selection.

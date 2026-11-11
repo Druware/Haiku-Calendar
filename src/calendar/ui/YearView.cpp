@@ -20,6 +20,7 @@
 
 #include "../layout/HitTest.h"
 #include "../model/CalClock.h"
+#include "../model/CalColour.h"
 #include "../model/CalEventStore.h"
 #include "../model/CalLocale.h"
 
@@ -40,10 +41,7 @@ const float kClickSlop = 4;
 rgb_color
 contrast_text(rgb_color fill)
 {
-	rgb_color text = ui_color(B_DOCUMENT_TEXT_COLOR);
-	rgb_color background = ui_color(B_DOCUMENT_BACKGROUND_COLOR);
-	return rgb_color::Contrast(fill, text)
-		>= rgb_color::Contrast(fill, background) ? text : background;
+	return CalChipTextColour(fill, ui_color(B_DOCUMENT_TEXT_COLOR));
 }
 
 
