@@ -1,0 +1,25 @@
+/*
+ * Copyright 2026, Druware.
+ * Distributed under the terms of the MIT License.
+ *
+ * Template: the build replaces @SIGNATURE@ with kEmCalendarSignature from
+ * the generated BuildConfig.h and @MAJOR@ @MIDDLE@ @MINOR@ with the parts
+ * of EM_VERSION. The icon (artwork/hvif/Calendar.hvif, CA-13) and the
+ * supported file types (CA-12) are added by later packages.
+ */
+
+resource app_signature "@SIGNATURE@";
+
+resource app_flags B_SINGLE_LAUNCH;
+
+resource app_version {
+	major  = @MAJOR@,
+	middle = @MIDDLE@,
+	minor  = @MINOR@,
+
+	variety = B_APPV_DEVELOPMENT,
+	internal = 0,
+
+	short_info = "Calendar",
+	long_info = "EnhancedMailCalendar, the calendar of the Enhanced Mail Daemon ©2026 Druware"
+};

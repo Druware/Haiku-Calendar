@@ -1,0 +1,87 @@
+# Copyright 2026, Druware.
+# Distributed under the terms of the MIT License.
+#
+# EnhancedMailCalendar, the Calendar application (docs/design/
+# calendar-app.md section 5). Built by the top-level "apps" target after the
+# kit. Every *.cpp in this directory, model/, layout/ and ui/ is part of it;
+# the test areas tests/unit/calendar_* compile the same sources into their
+# runners.
+#
+#   make -C src/calendar catkeys
+#       collects the B_TRANSLATE keys of every source into
+#       locales/en.catkeys (CATKEYS_OUT=<file> writes elsewhere); nothing
+#       else is generated and no catalog is installed.
+
+TOP ?= $(abspath ../..)
+include $(TOP)/config.mk
+
+SRC_DIR := $(TOP)/src/calendar
+OBJ_DIR := $(BUILD_DIR)/obj/calendar
+APP := $(BIN_DIR)/EnhancedMailCalendar
+
+SOURCES := $(sort $(patsubst $(SRC_DIR)/%,%,$(wildcard $(SRC_DIR)/*.cpp \
+	$(SRC_DIR)/model/*.cpp $(SRC_DIR)/layout/*.cpp $(SRC_DIR)/ui/*.cpp)))
+OBJECTS := $(addprefix $(OBJ_DIR)/, $(SOURCES:.cpp=.o))
+
+CALENDAR_CXXFLAGS := $(CXXFLAGS) -I$(SRC_DIR) -I$(SRC_DIR)/model \
+	-I$(SRC_DIR)/layout -I$(SRC_DIR)/ui
+
+RDEF := $(OBJ_DIR)/EnhancedMailCalendar.rdef
+RSRC := $(OBJ_DIR)/EnhancedMailCalendar.rsrc
+VERSION_PARTS := $(subst ., ,$(EM_VERSION))
+
+LIBS := $(LINK_KIT) -lbe -ltracker -llocalestub -lroot
+
+COLLECTCATKEYS ?= collectcatkeys
+CATKEYS_OUT ?= $(SRC_DIR)/locales/en.catkeys
+# The catalog signature is the release application signature without the
+# "application/" prefix, so dev and release builds share one key file.
+CATALOG_SIGNATURE := x-vnd.Druware-EnhancedMailCalendar
+CATKEYS_PRE := $(OBJ_DIR)/catkeys.pre
+
+.PHONY: all catkeys
+all: $(APP)
+
+$(APP): $(OBJECTS) $(RSRC) $(KIT_LIB)
+	@mkdir -p $(dir $@)
+	$(CXX) -o $@ $(OBJECTS) $(LIBS)
+	$(XRES) -o $@ $(RSRC)
+	$(MIMESET) -f $@
+
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp $(BUILD_CONFIG_H)
+	@mkdir -p $(dir $@)
+	$(CXX) $(CALENDAR_CXXFLAGS) -MMD -MP -c -o $@ $<
+
+# The signature comes from the generated BuildConfig.h, so dev and release
+# names are defined in one place (the top-level Makefile).
+$(RDEF): $(SRC_DIR)/EnhancedMailCalendar.rdef.in $(BUILD_CONFIG_H) \
+		$(TOP)/config.mk
+	@mkdir -p $(dir $@)
+	@signature=$$(sed -n 's/^static const char\* const kEmCalendarSignature = "\(.*\)";$$/\1/p' $(BUILD_CONFIG_H)); \
+	test -n "$$signature" || { echo "kEmCalendarSignature not found in $(BUILD_CONFIG_H)" >&2; exit 1; }; \
+	sed -e "s|@SIGNATURE@|$$signature|" \
+		-e 's|@MAJOR@|$(word 1,$(VERSION_PARTS))|' \
+		-e 's|@MIDDLE@|$(word 2,$(VERSION_PARTS))|' \
+		-e 's|@MINOR@|$(word 3,$(VERSION_PARTS))|' $< > $@
+
+# No icon yet: CA-13 imports artwork/hvif/Calendar.hvif here as Settings
+# does with its own.
+$(RSRC): $(RDEF)
+	@mkdir -p $(dir $@)
+	$(RC) -o $@ $<
+
+# As Haiku's ExtractCatalogEntries rule does: preprocess with
+# B_COLLECTING_CATKEYS, then collect. -P: collectcatkeys cannot resolve a
+# B_TRANSLATE call that a line marker splits (calls over several lines).
+catkeys: $(BUILD_CONFIG_H)
+	@mkdir -p $(OBJ_DIR) $(dir $(CATKEYS_OUT))
+	@rm -f $(CATKEYS_PRE)
+	@set -e; for source in $(SOURCES); do \
+		$(CXX) $(CALENDAR_CXXFLAGS) -E -P -DB_COLLECTING_CATKEYS \
+			$(SRC_DIR)/$$source >> $(CATKEYS_PRE); \
+	done
+	$(COLLECTCATKEYS) -s $(CATALOG_SIGNATURE) -w -o $(CATKEYS_OUT) \
+		$(CATKEYS_PRE)
+	@rm -f $(CATKEYS_PRE)
+
+-include $(OBJECTS:.o=.d)
