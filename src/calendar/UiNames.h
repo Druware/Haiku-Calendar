@@ -23,6 +23,7 @@ static const char* const kUiNameField = "ui:name";
 // Windows
 static const char* const kUiWindowMain = "main";
 static const char* const kUiWindowEvent = "event";
+static const char* const kUiWindowImport = "import";
 
 
 // main: the main window (MainWindow, CA-6; section 2.1)
@@ -30,6 +31,8 @@ static const char* const kUiWindowEvent = "event";
 static const char* const kUiMainMenuBar = "main.menubar";
 static const char* const kUiMainCalendarNew = "main.calendar.new";
 static const char* const kUiMainCalendarSync = "main.calendar.sync";
+// "Use Calendar for calendar files" (CA-12, section 5.5).
+static const char* const kUiMainCalendarFiles = "main.calendar.files";
 static const char* const kUiMainCalendarQuit = "main.calendar.quit";
 static const char* const kUiMainViewDay = "main.view.day";
 static const char* const kUiMainViewWeek = "main.view.week";
@@ -87,6 +90,15 @@ static const char* const kUiEventStaleKeep = "event.stale.keep";
 static const char* const kUiEventError = "event.error";
 static const char* const kUiEventRepeat = "event.repeat";
 static const char* const kUiEventPeople = "event.people";
+
+
+// import: the preview of a calendar file (ImportWindow, CA-12; section 5.5)
+static const char* const kUiImportNote = "import.note";
+static const char* const kUiImportEvents = "import.events";
+static const char* const kUiImportCalendar = "import.calendar";
+static const char* const kUiImportError = "import.error";
+static const char* const kUiImportCancel = "import.cancel";
+static const char* const kUiImportAdd = "import.add";
 
 
 #endif	// UI_NAMES_H

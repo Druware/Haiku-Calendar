@@ -644,6 +644,9 @@ MainWindow::_BuildMenus(BView** _menuBar)
 	fSyncItem = _AddItem(calendar, B_TRANSLATE("Sync now"), kMsgSync,
 		kUiMainCalendarSync, 'R');
 	fSyncItem->SetEnabled(fContext.sync != NULL);
+	_AddItem(calendar, B_TRANSLATE("Use Calendar for calendar files"),
+		kCalMsgCalendarFiles, kUiMainCalendarFiles)->SetTarget(
+			fContext.application);
 	calendar->AddSeparatorItem();
 	_AddItem(calendar, B_TRANSLATE("Quit"), kMsgQuit, kUiMainCalendarQuit,
 		'Q');

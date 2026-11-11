@@ -32,6 +32,22 @@
 // session) and, with "ask_again" false, for good. Both are written to the
 // settings and saved at once. The settings are shared with the main window
 // under one lock.
+//
+// Opening files (CA-12, section 5.5). Files come as B_REFS_RECEIVED
+// (Tracker, Open With, a launch by entry_ref) or as the arguments of the
+// command line, also those of a later launch of the running application;
+// those that arrive before the application is set up wait for it. A file
+// below the calendar root is an event: the main window shows its day and
+// selects it, and its event window opens. Any other file opens an
+// ImportWindow previewing its events. Symbolic links are followed; a
+// folder or a missing file is named in the status line.
+//
+// The menu item kUiMainCalendarFiles sends kCalMsgCalendarFiles here: after
+// a confirmation it makes the Calendar the preferred application of
+// text/calendar (CalPreferredApp::Use, the previous one kept in the
+// settings), and while that is in effect the same item reads "Stop using
+// Calendar for calendar files" and gives the type back. Nothing else
+// changes the MIME database: not the build, not a start, not a test.
 
 
 #include <map>
@@ -42,8 +58,12 @@
 #include <Messenger.h>
 #include <Path.h>
 #include <String.h>
+#include <StringList.h>
+
+#include <vector>
 
 #include "ViewInterface.h"
+#include "model/CalImport.h"
 #include "model/CalSettings.h"
 #include "../preferences/SettingsTestHook.h"
 
@@ -55,6 +75,7 @@ class CalEventWriter;
 class CalGridMoveWriter;
 class CalSyncNudge;
 class CalUndoStack;
+struct CalEvent;
 struct EventWindowContext;
 class CalEventStore;
 class CalLocale;
@@ -76,10 +97,12 @@ class CalZone;
 //   --zone <name|+hh:mm|-hh:mm>   the display zone: a fixed offset, or a
 //                           zone of the kit's table (CalKitZone)
 //   --test-hook             enables the SettingsTestHook
-// Arguments that do not start with "--" are left for opening files
-// (CA-12).
+// Arguments that do not start with "--" (and are no option's value) are
+// files to open, in every build.
 struct CalendarOptions {
 								CalendarOptions();
+
+	BStringList					files;
 
 	BString						calendarRoot;
 	BString						settingsDir;
@@ -107,7 +130,8 @@ public:
 
 	// Parses argv (argv[0] is the program). B_BAD_VALUE for an unknown
 	// option, a missing or empty argument, a relative directory, a time or
-	// a zone that does not parse.
+	// a zone that does not parse. The files are collected in every build
+	// (up to a failing option), as given (relative paths too).
 	static	status_t			ParseOptions(int32 argc,
 									const char* const* argv,
 									CalendarOptions* options);
@@ -118,7 +142,12 @@ public:
 	// table knows. B_BAD_VALUE for anything else (*zone untouched).
 	static	status_t			MakeZone(const char* spec, CalZone** zone);
 
+	// The label of the menu item kUiMainCalendarFiles while the choice is
+	// in effect or not.
+	static	BString				CalendarFilesLabel(bool inEffect);
+
 	virtual	void				ArgvReceived(int32 argc, char** argv);
+	virtual	void				RefsReceived(BMessage* message);
 	virtual	void				ReadyToRun();
 	virtual	void				MessageReceived(BMessage* message);
 
@@ -140,7 +169,16 @@ private:
 			void				_Hint(const BString& text);
 			void				_CalendarUsed(BMessage* message);
 			void				_DeleteConfirmed(BMessage* message);
-			void				_SaveSettings();
+			status_t			_SaveSettings();
+
+			void				_OpenFile(const entry_ref& ref);
+			void				_OpenOwnEvent(const entry_ref& ref);
+			void				_ShowInMainWindow(const CalEvent* event,
+									int64 start, bool allDay);
+			void				_Imported(BMessage* message);
+			void				_CalendarFiles();
+			void				_CalendarFilesAnswered(BMessage* message);
+			void				_UpdateCalendarFilesItem();
 
 			CalViewFactory*		fViewFactory;
 			CalendarOptions		fOptions;
@@ -171,6 +209,9 @@ private:
 			int32				fEventWindows;		// opened, for cascading
 			CalContext			fContext;
 			BMessenger			fWindow;
+			bool				fReady;			// set up: files open at once
+			std::vector<entry_ref> fPendingFiles;
+			CalSystemMimeDatabase fMime;
 #ifdef EM_DEV_BUILD
 			SettingsTestHook*	fHook;
 #endif

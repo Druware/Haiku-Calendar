@@ -38,6 +38,13 @@
 // kEventWindowMsgDeleteConfirmed after the delete question was answered
 // with a delete, so that the application keeps the default calendar and
 // the "ask before deleting" choice (CalSettings).
+//
+// ImportWindow (window "import", package CA-12, section 5.5) previews the
+// events of a calendar file from outside the calendar root, read only, and
+// "Add to calendar" writes every event that can be added into the calendar
+// of its menu as a new event (CalImport). It reads the file and writes the
+// events through the same CalEventIo, so every added event is a create on
+// the undo stack and is followed by the sync nudge.
 
 
 #include <functional>
@@ -55,6 +62,7 @@
 
 #include "../model/CalEventDraft.h"
 #include "../model/CalEventWriter.h"
+#include "../model/CalImport.h"
 #include "../model/CalSources.h"
 
 
@@ -66,6 +74,8 @@ class BPopUpMenu;
 class BStringView;
 class BTextControl;
 class BTextView;
+class BListView;
+class CalClock;
 class CalEventStore;
 class CalLocale;
 class CalSyncNudge;
@@ -92,6 +102,11 @@ enum {
 	kCalIoCheck			= 'CiCk',
 	// The sync nudge's timer (the handler's own).
 	kCalIoPulse			= 'CiPu',
+	// ref -> kCalIoFileRead
+	kCalIoReadFile		= 'CiRf',
+	// content (the file's text), int32 "index" (the items to add, any
+	// number), calendar -> kCalIoImported
+	kCalIoImport		= 'CiIm',
 
 	// status; on B_OK the loaded fields (see CalEventIo::AddLoaded)
 	kCalIoLoaded		= 'CiLr',
@@ -100,7 +115,12 @@ enum {
 	kCalIoWritten		= 'CiWr',
 	// bool "changed" (the version differs); when changed, bool
 	// "same_content" and the loaded fields
-	kCalIoChecked		= 'CiCh'
+	kCalIoChecked		= 'CiCh',
+	// status; on B_OK content
+	kCalIoFileRead		= 'CiFr',
+	// status, error (of the item that failed), int32 "index" and ref
+	// "ref" for every item added (in order; also before a failure)
+	kCalIoImported		= 'CiId'
 };
 
 
@@ -116,6 +136,7 @@ static const char* const kCalIoFieldContent = "content";		// string
 static const char* const kCalIoFieldCalendarName = "calendar_name";
 static const char* const kCalIoFieldCalendarKey = "calendar_key";
 static const char* const kCalIoFieldCalendarPath = "calendar_path";
+static const char* const kCalIoFieldIndex = "index";			// int32
 
 
 // The file work of the event windows. Add it to the cal:io looper (the
@@ -123,13 +144,15 @@ static const char* const kCalIoFieldCalendarPath = "calendar_path";
 // the requests are read with it). nudge and undo may be NULL; nothing is
 // owned. After every successful write the result is recorded in
 // undo and nudge->Wrote() is called; a folded nudge is sent by Pulse() on
-// a one-shot timer of this handler.
+// a one-shot timer of this handler. clock gives the DTSTAMP of imported
+// events (the writer's own clock); NULL is the system's clock.
 class CalEventIo : public BHandler {
 public:
 								CalEventIo(CalEventWriter& writer,
 									const CalZone& zone,
 									CalSyncNudge* nudge = NULL,
-									CalUndoStack* undo = NULL);
+									CalUndoStack* undo = NULL,
+									const CalClock* clock = NULL);
 	virtual						~CalEventIo();
 
 	virtual	void				MessageReceived(BMessage* message);
@@ -161,6 +184,8 @@ private:
 			void				_Create(BMessage* message);
 			void				_Delete(BMessage* message);
 			void				_Check(BMessage* message);
+			void				_ReadFile(BMessage* message);
+			void				_Import(BMessage* message);
 			void				_Pulse();
 			void				_Wrote(const CalWriteResult& result);
 			void				_SchedulePulse(int64 seconds);
@@ -172,6 +197,7 @@ private:
 			const CalZone&		fZone;
 			CalSyncNudge*		fNudge;
 			CalUndoStack*		fUndo;
+			const CalClock*		fClock;
 			BMessageRunner*		fPulseRunner;
 };
 
@@ -220,7 +246,11 @@ enum {
 	kEventWindowMsgCalendarUsed		= 'EwCu',
 	// bool "ask_again": a delete was confirmed; false when the user chose
 	// not to be asked again.
-	kEventWindowMsgDeleteConfirmed	= 'EwDc'
+	kEventWindowMsgDeleteConfirmed	= 'EwDc',
+	// From ImportWindow, after its events were added: int32 "count", the
+	// first added event's int64 kCalFieldStart and bool kCalFieldAllDay
+	// (ViewInterface.h), string "calendar" (its calendar's name).
+	kImportWindowMsgImported		= 'IwIm'
 };
 
 
@@ -365,6 +395,73 @@ private:
 			BButton*			fDeleteButton;
 			BButton*			fCancelButton;
 			BButton*			fSaveButton;
+};
+
+
+// #pragma mark - ImportWindow
+
+
+enum ImportWindowState {
+	kImportWindowLoading = 0,		// waiting for the file
+	kImportWindowReady,
+	kImportWindowBusy,				// adding
+	kImportWindowFailed				// the file could not be read or parsed
+};
+
+
+class ImportWindow : public BWindow {
+public:
+	// The events of the file at ref (read through context.io), to be
+	// added to context.defaultCalendar or the first enabled calendar.
+								ImportWindow(const EventWindowContext& context,
+									BRect frame, const entry_ref& ref);
+
+	virtual	void				MessageReceived(BMessage* message);
+
+	// For tests (lock the window first).
+			ImportWindowState	State() const { return fState; }
+			const entry_ref&	Ref() const { return fRef; }
+			const std::vector<CalImportItem>& Items() const { return fItems; }
+	// Items added so far (a failed add keeps the window open with the
+	// rest).
+			int32				CountAdded() const { return fAddedCount; }
+
+	// The preview line of an item ("Lunch, <date> <time> - <time>", with
+	// the reason when it cannot be added).
+	static	BString				DescribeItem(const CalImportItem& item,
+									const CalZone& zone,
+									const CalLocale& locale);
+
+private:
+			void				_Build();
+			void				_BuildCalendarMenu();
+			void				_FileRead(BMessage* reply);
+			void				_FillList();
+			void				_Add();
+			void				_Imported(BMessage* reply);
+			void				_UpdateControls();
+			void				_SetError(const BString& text);
+			const CalSource*	_ChosenCalendar() const;
+
+			EventWindowContext	fContext;
+			ImportWindowState	fState;
+			entry_ref			fRef;
+			BString				fContent;
+			std::vector<CalImportItem> fItems;
+			std::vector<bool>	fAdded;
+			int32				fAddedCount;
+			bool				fHasFirst;
+			int64				fFirstStart;
+			bool				fFirstAllDay;
+			std::vector<CalSource> fCalendars;
+
+			BTextView*			fNote;
+			BListView*			fList;
+			BPopUpMenu*			fCalendarMenu;
+			BMenuField*			fCalendarField;
+			BTextView*			fError;
+			BButton*			fCancelButton;
+			BButton*			fAddButton;
 };
 
 
