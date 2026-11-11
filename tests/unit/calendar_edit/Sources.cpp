@@ -4,15 +4,17 @@
  */
 
 
-// The Calendar's edit model (package CA-4) and the time model it uses
-// (CA-1), compiled into this runner as they are, plus the scratch and
-// attribute helpers of the mailstore tests (the test runner Makefile builds
-// only the files of this directory). CalEvent (CA-2) is used only for its
-// fields, so none of its code is needed here.
+// The Calendar's edit model (package CA-4), the time model it uses (CA-1)
+// and the event and calendar source models it reads (CA-2), compiled into
+// this runner as they are, plus the scratch and attribute helpers of the
+// mailstore tests (the test runner Makefile builds only the files of this
+// directory).
 
 
 #include "../../../src/calendar/model/CalTime.cpp"
 #include "../../../src/calendar/model/CalClock.cpp"
+#include "../../../src/calendar/model/CalEvent.cpp"
+#include "../../../src/calendar/model/CalSources.cpp"
 #include "../../../src/calendar/model/CalEventDraft.cpp"
 #include "../../../src/calendar/model/CalEventWriter.cpp"
 #include "../../../src/calendar/model/CalMove.cpp"
