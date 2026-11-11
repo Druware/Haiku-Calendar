@@ -26,6 +26,7 @@
 #include "../model/CalEventWriter.h"
 #include "../model/CalLocale.h"
 #include "../model/CalClock.h"
+#include "../model/CalColour.h"
 #include "../model/CalSettings.h"
 #include "../model/CalSources.h"
 #include "../model/CalSyncNudge.h"
@@ -36,8 +37,6 @@
 #define B_TRANSLATION_CONTEXT "TimeGridView"
 
 
-const char* const TimeGridView::kFieldText = "text";
-const char* const TimeGridView::kFieldCancelled = "cancelled";
 
 
 namespace {
@@ -57,14 +56,6 @@ const pattern kHatch = { { 0x11, 0x22, 0x44, 0x88, 0x11, 0x22, 0x44,
 	0x88 } };
 
 
-int32
-brightness(rgb_color colour)
-{
-	return (colour.red * 299 + colour.green * 587 + colour.blue * 114)
-		/ 1000;
-}
-
-
 // base made a little darker on a light background and a little lighter on
 // a dark one, steps times.
 rgb_color
@@ -72,36 +63,10 @@ shade(rgb_color base, int32 steps)
 {
 	rgb_color result = base;
 	for (int32 i = 0; i < steps; i++) {
-		result = tint_color(result, brightness(base) >= 128 ? 1.08f
+		result = tint_color(result, CalBrightness(base) >= 128 ? 1.08f
 			: 0.88f);
 	}
 	return result;
-}
-
-
-rgb_color
-hsv_colour(float hue, float saturation, float value)
-{
-	float chroma = value * saturation;
-	float sector = fmodf(hue / 60.0f, 6.0f);
-	if (sector < 0)
-		sector += 6;
-	float second = chroma * (1 - fabsf(fmodf(sector, 2.0f) - 1));
-	float red = 0;
-	float green = 0;
-	float blue = 0;
-	switch ((int)sector) {
-		case 0: red = chroma; green = second; break;
-		case 1: red = second; green = chroma; break;
-		case 2: green = chroma; blue = second; break;
-		case 3: green = second; blue = chroma; break;
-		case 4: red = second; blue = chroma; break;
-		default: red = chroma; blue = second; break;
-	}
-	float base = value - chroma;
-	return make_color((uint8)roundf((red + base) * 255),
-		(uint8)roundf((green + base) * 255),
-		(uint8)roundf((blue + base) * 255));
 }
 
 
@@ -557,9 +522,7 @@ TimeGridView::Reload()
 			&& fContext->sources->FindSource(event.sourceKey.String(),
 				&source))
 			colour = source.colourIndex;
-		if (colour < 0)
-			colour = CalSettings::DefaultColourIndex(event.sourceKey.String());
-		fColours.push_back(colour);
+		fColours.push_back(CalColourIndex(event.sourceKey.String(), colour));
 	}
 
 	if (fShowCommitted) {
@@ -824,7 +787,7 @@ TimeGridView::KeyPressed(const char* bytes, int32 numBytes,
 					"yet"));
 				break;
 			}
-			BMessage message(kMsgDeleteEvent);
+			BMessage message(kCalMsgDeleteEvent);
 			_AddKey(&message, fSelection);
 			_Post(&message);
 			break;
@@ -920,36 +883,6 @@ TimeGridView::KeyDown(const char* bytes, int32 numBytes)
 
 
 // #pragma mark - Colours
-
-
-/*static*/ rgb_color
-TimeGridView::CalendarColour(int32 index, bool stripe)
-{
-	int32 count = CalSettings::kColourCount;
-	index = ((index % count) + count) % count;
-	float hue = 360.0f * index / count;
-	return stripe ? hsv_colour(hue, 0.70f, 0.60f)
-		: hsv_colour(hue, 0.55f, 0.85f);
-}
-
-
-/*static*/ rgb_color
-TimeGridView::ChipFillColour(rgb_color base, rgb_color panel)
-{
-	if (brightness(panel) < 100)
-		return tint_color(base, B_DARKEN_3_TINT);
-	return tint_color(base, B_LIGHTEN_1_TINT);
-}
-
-
-/*static*/ rgb_color
-TimeGridView::ChipTextColour(rgb_color fill, rgb_color text)
-{
-	if (abs(brightness(text) - brightness(fill)) >= 100)
-		return text;
-	return tint_color(fill, brightness(fill) > 127 ? B_DARKEN_MAX_TINT
-		: B_LIGHTEN_MAX_TINT);
-}
 
 
 // #pragma mark - Layout
@@ -1474,7 +1407,7 @@ TimeGridView::_PostMove(const CalMoveTimes& times, bool commit,
 	message.AddBool(kCalFieldAllDay, times.allDay);
 	message.AddBool(kCalFieldCommit, commit);
 	if (cancelled)
-		message.AddBool(kFieldCancelled, true);
+		message.AddBool(kCalFieldCancelled, true);
 	_Post(&message);
 }
 
@@ -1482,8 +1415,8 @@ TimeGridView::_PostMove(const CalMoveTimes& times, bool commit,
 void
 TimeGridView::_PostNote(const char* text)
 {
-	BMessage message(kMsgStatusNote);
-	message.AddString(kFieldText, text);
+	BMessage message(kCalMsgStatusNote);
+	message.AddString(kCalFieldNote, text);
 	_Post(&message);
 }
 
@@ -1554,7 +1487,8 @@ TimeGridView::_LocalText(int64 utc, bool allDay) const
 rgb_color
 TimeGridView::_EventColour(int32 eventIndex, bool stripe) const
 {
-	return CalendarColour(fColours[eventIndex], stripe);
+	return stripe ? CalCalendarStripeColour(fColours[eventIndex])
+		: CalCalendarFillColour(fColours[eventIndex]);
 }
 
 
@@ -1599,7 +1533,7 @@ TimeGridView::_DrawHeader(BView* view, BRect update)
 		if (column.date == fToday) {
 			view->SetHighColor(highlight);
 			view->FillEllipse(centre, radius, radius);
-			view->SetHighColor(ChipTextColour(highlight, text));
+			view->SetHighColor(CalChipTextColour(highlight, text));
 		}
 		view->DrawString(number.String(),
 			BPoint(centre.x - numberWidth / 2, baseline));
@@ -1679,7 +1613,7 @@ TimeGridView::_DrawBody(BView* view, BRect update)
 	view->GetFontHeight(&height);
 	rgb_color hourRule = shade(document, 3);
 	rgb_color halfRule = shade(document, 1);
-	rgb_color label = tint_color(text, brightness(text) < 128
+	rgb_color label = tint_color(text, CalBrightness(text) < 128
 		? B_LIGHTEN_1_TINT : B_DARKEN_1_TINT);
 	for (int32 hour = 0; hour < 24; hour++) {
 		float y = floorf(fLayout.YForMinute(hour * 60));
@@ -1773,15 +1707,15 @@ TimeGridView::_DrawChip(BView* view, BRect frame, int32 eventIndex,
 	const CalEvent& event = fEvents[eventIndex];
 	rgb_color panel = ui_color(B_PANEL_BACKGROUND_COLOR);
 	rgb_color documentText = ui_color(B_DOCUMENT_TEXT_COLOR);
-	rgb_color fill = ChipFillColour(_EventColour(eventIndex, false), panel);
+	rgb_color fill = CalChipFillColour(_EventColour(eventIndex, false), panel);
 	rgb_color stripe = _EventColour(eventIndex, true);
-	rgb_color text = ChipTextColour(fill, documentText);
+	rgb_color text = CalChipTextColour(fill, documentText);
 	bool cancelled = event.IsCancelled();
 	if (cancelled) {
 		fill = shade(ui_color(B_DOCUMENT_BACKGROUND_COLOR), 2);
 		stripe = shade(fill, 4);
-		text = ChipTextColour(fill, documentText);
-		text = tint_color(text, brightness(text) < 128 ? B_LIGHTEN_1_TINT
+		text = CalChipTextColour(fill, documentText);
+		text = tint_color(text, CalBrightness(text) < 128 ? B_LIGHTEN_1_TINT
 			: B_DARKEN_1_TINT);
 	}
 

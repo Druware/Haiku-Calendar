@@ -62,7 +62,11 @@ enum {
 	kCalMsgMoveEvent	= 'CaMe',	// key, start, end, allday, commit (false
 									// while the live ghost moves)
 	kCalMsgShowDate		= 'CaSd',	// date, view
-	kCalMsgSelection	= 'CaSl'	// key, or none for a cleared selection
+	kCalMsgSelection	= 'CaSl',	// key, or none for a cleared selection
+	kCalMsgDeleteEvent	= 'CaMd',	// key: move the event to the Trash (the
+									// window asks first, section 4.5)
+	kCalMsgStatusNote	= 'CaMn'	// kCalFieldNote: a note for the status
+									// line ("" clears it)
 };
 
 
@@ -77,6 +81,10 @@ static const char* const kCalFieldYear = "year";				// int32
 static const char* const kCalFieldMonth = "month";				// int32, 1-12
 static const char* const kCalFieldDay = "day";					// int32, 1-31
 static const char* const kCalFieldView = "view";				// int32
+static const char* const kCalFieldNote = "note";				// string
+static const char* const kCalFieldCancelled = "cancelled";		// bool, in the
+								// last kCalMsgMoveEvent of a cancelled drag
+								// (commit false, the original times)
 
 
 class CalView : public BView {

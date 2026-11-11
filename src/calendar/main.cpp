@@ -9,12 +9,44 @@
 
 
 #include "CalendarApp.h"
+#include "MainWindow.h"
+#include "ui/MonthView.h"
+#include "ui/TimeGridView.h"
+#include "ui/YearView.h"
+
+
+namespace {
+
+
+// The views of the main window: the day and the week view are each a
+// TimeGridView of that kind (section 2.2), the month and the year view
+// their own classes.
+class StandardViewFactory : public CalViewFactory {
+public:
+	virtual CalView* CreateView(CalViewKind kind, const char* name)
+	{
+		switch (kind) {
+			case CAL_VIEW_DAY:
+			case CAL_VIEW_WEEK:
+				return new TimeGridView(name, kind);
+			case CAL_VIEW_MONTH:
+				return new MonthView(name);
+			case CAL_VIEW_YEAR:
+				return new YearView(name);
+		}
+		return NULL;
+	}
+};
+
+
+}	// namespace
 
 
 int
 main()
 {
-	CalendarApp application;
+	StandardViewFactory views;
+	CalendarApp application(&views);
 	application.Run();
-	return 0;
+	return application.ExitStatus();
 }

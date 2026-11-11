@@ -25,6 +25,44 @@ static const char* const kUiWindowMain = "main";
 static const char* const kUiWindowEvent = "event";
 
 
+// main: the main window (MainWindow, CA-6; section 2.1)
+// The menu bar; its items carry their names in kUiNameField.
+static const char* const kUiMainMenuBar = "main.menubar";
+static const char* const kUiMainCalendarNew = "main.calendar.new";
+static const char* const kUiMainCalendarSync = "main.calendar.sync";
+static const char* const kUiMainCalendarQuit = "main.calendar.quit";
+static const char* const kUiMainViewDay = "main.view.day";
+static const char* const kUiMainViewWeek = "main.view.week";
+static const char* const kUiMainViewMonth = "main.view.month";
+static const char* const kUiMainViewYear = "main.view.year";
+static const char* const kUiMainViewToday = "main.view.today";
+static const char* const kUiMainViewPrevious = "main.view.previous";
+static const char* const kUiMainViewNext = "main.view.next";
+static const char* const kUiMainViewSidebar = "main.view.sidebar";
+static const char* const kUiMainViewFind = "main.view.find";
+// The toolbar.
+static const char* const kUiMainToolbarSidebar = "main.toolbar.sidebar";
+static const char* const kUiMainToolbarPrevious = "main.toolbar.previous";
+static const char* const kUiMainToolbarNext = "main.toolbar.next";
+static const char* const kUiMainToolbarToday = "main.toolbar.today";
+static const char* const kUiMainToolbarTitle = "main.toolbar.title";
+static const char* const kUiMainToolbarViews = "main.toolbar.views";
+static const char* const kUiMainToolbarNew = "main.toolbar.new";
+static const char* const kUiMainToolbarSearch = "main.toolbar.search";
+// The sidebar and the view area, split by kUiMainSplit.
+static const char* const kUiMainSplit = "main.split";
+static const char* const kUiMainSidebar = "main.sidebar";
+static const char* const kUiMainSidebarCalendars = "main.sidebar.calendars";
+static const char* const kUiMainSidebarMiniMonth = "main.sidebar.minimonth";
+static const char* const kUiMainViews = "main.views";
+static const char* const kUiMainViewsDay = "main.views.day";
+static const char* const kUiMainViewsWeek = "main.views.week";
+static const char* const kUiMainViewsMonth = "main.views.month";
+static const char* const kUiMainViewsYear = "main.views.year";
+// The status line.
+static const char* const kUiMainStatus = "main.status";
+
+
 // event: the event window (EventWindow, CA-9; section 4.2)
 static const char* const kUiEventTitle = "event.title";
 static const char* const kUiEventCalendar = "event.calendar";
@@ -42,6 +80,13 @@ static const char* const kUiEventDelete = "event.delete";
 static const char* const kUiEventZone = "event.zone";
 static const char* const kUiEventSync = "event.sync";
 static const char* const kUiEventNote = "event.note";
+static const char* const kUiEventStale = "event.stale";
+static const char* const kUiEventStaleText = "event.stale.text";
+static const char* const kUiEventStaleReload = "event.stale.reload";
+static const char* const kUiEventStaleKeep = "event.stale.keep";
+static const char* const kUiEventError = "event.error";
+static const char* const kUiEventRepeat = "event.repeat";
+static const char* const kUiEventPeople = "event.people";
 
 
 #endif	// UI_NAMES_H

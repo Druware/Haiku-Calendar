@@ -73,17 +73,6 @@ class CalUndoStack;
 class CalZone;
 
 
-// Names of the parts of the event window that UiNames.h does not list yet
-// (they belong in its "event" block).
-static const char* const kUiEventStale = "event.stale";
-static const char* const kUiEventStaleText = "event.stale.text";
-static const char* const kUiEventStaleReload = "event.stale.reload";
-static const char* const kUiEventStaleKeep = "event.stale.keep";
-static const char* const kUiEventError = "event.error";
-static const char* const kUiEventRepeat = "event.repeat";
-static const char* const kUiEventPeople = "event.people";
-
-
 // #pragma mark - CalEventIo
 
 

@@ -305,14 +305,7 @@ CalSettings::HasColourOverride(const char* key) const
 /*static*/ int32
 CalSettings::DefaultColourIndex(const char* key)
 {
-	uint32 hash = 2166136261u;
-	if (key != NULL) {
-		for (const uint8* byte = (const uint8*)key; *byte != 0; byte++) {
-			hash ^= *byte;
-			hash *= 16777619u;
-		}
-	}
-	return (int32)(hash % (uint32)kColourCount);
+	return CalDefaultColourIndex(key);
 }
 
 
