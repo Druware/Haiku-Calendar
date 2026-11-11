@@ -109,6 +109,10 @@ enum {
 	// To the application, once the window has saved the settings and is
 	// about to close (no fields).
 	kCalMsgMainWindowClosed		= 'CaMw',
+	// To the application, from the menu item kUiMainCalendarFiles (CA-12):
+	// make the Calendar the preferred application of text/calendar, or
+	// stop. The application keeps the item's label.
+	kCalMsgCalendarFiles		= 'CaCf',
 	// To the window: string "text" for the status line (the outcome of a
 	// write the window asked for; "" clears it).
 	kCalMsgStatusHint			= 'CaSh'

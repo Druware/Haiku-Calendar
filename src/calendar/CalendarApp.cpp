@@ -18,16 +18,24 @@
 #include <Catalog.h>
 #include <Font.h>
 #include <Looper.h>
+#include <Menu.h>
+#include <MenuBar.h>
+#include <MenuItem.h>
 #include <MessageRunner.h>
+#include <StringFormat.h>
 #include <Window.h>
 
 #include <EnhancedMail/BuildConfig.h>
 #include <EnhancedMail/Logger.h>
 #include <EnhancedMail/Paths.h>
+#include <EnhancedMail/PimFiles.h>
 
 #include "MainWindow.h"
+#include "UiNames.h"
 #include "model/CalClock.h"
+#include "model/CalEvent.h"
 #include "model/CalEventDraft.h"
+#include "model/CalEventReader.h"
 #include "model/CalEventStore.h"
 #include "model/CalEventWriter.h"
 #include "model/CalLocale.h"
@@ -50,8 +58,37 @@ namespace {
 enum {
 	kMsgActivate		= 'CaAw',
 	kMsgMovePulse		= 'CaMp',
-	kMsgDeleteAnswer	= 'CaDa'	// int32 "token", int32 "which"
+	kMsgDeleteAnswer	= 'CaDa',	// int32 "token", int32 "which"
+	kMsgFilesAnswer		= 'CaFa'	// int32 "which"
 };
+
+
+// The buttons of the calendar files question.
+enum {
+	kFilesCancel = 0,
+	kFilesUse
+};
+
+
+// The menu item of menu (or of a submenu) whose message names it.
+BMenuItem*
+find_named_item(BMenu* menu, const char* name)
+{
+	for (int32 i = 0; BMenuItem* item = menu->ItemAt(i); i++) {
+		BMessage* message = item->Message();
+		const char* itemName = NULL;
+		if (message != NULL
+			&& message->FindString(kUiNameField, &itemName) == B_OK
+			&& strcmp(itemName, name) == 0)
+			return item;
+		if (item->Submenu() != NULL) {
+			BMenuItem* found = find_named_item(item->Submenu(), name);
+			if (found != NULL)
+				return found;
+		}
+	}
+	return NULL;
+}
 
 
 // The buttons of the delete question, as EventWindow's (kEventAlertDelete).
@@ -206,7 +243,8 @@ CalendarApp::CalendarApp(CalViewFactory* views)
 	fSettingsLock("calendar settings"),
 	fAskBeforeDelete(true),
 	fNextDelete(1),
-	fEventWindows(0)
+	fEventWindows(0),
+	fReady(false)
 #ifdef EM_DEV_BUILD
 	, fHook(NULL)
 #endif
@@ -264,8 +302,11 @@ CalendarApp::ParseOptions(int32 argc, const char* const* argv,
 #ifdef EM_DEV_BUILD
 	for (int32 i = 1; i < argc; i++) {
 		const char* option = argv[i];
-		if (strncmp(option, "--", 2) != 0)
+		if (strncmp(option, "--", 2) != 0) {
+			if (option[0] != '\0')
+				options->files.Add(option);
 			continue;
+		}
 		if (strcmp(option, "--test-hook") == 0) {
 			options->testHook = true;
 			continue;
@@ -298,9 +339,11 @@ CalendarApp::ParseOptions(int32 argc, const char* const* argv,
 		return B_BAD_VALUE;
 	return B_OK;
 #else
-	(void)argc;
-	(void)argv;
-	(void)options;
+	// No options: an argument starting with "--" is ignored.
+	for (int32 i = 1; i < argc; i++) {
+		if (argv[i][0] != '\0' && strncmp(argv[i], "--", 2) != 0)
+			options->files.Add(argv[i]);
+	}
 	return B_OK;
 #endif
 }
@@ -363,14 +406,67 @@ CalendarApp::MakeZone(const char* spec, CalZone** _zone)
 }
 
 
+/*static*/ BString
+CalendarApp::CalendarFilesLabel(bool inEffect)
+{
+	return inEffect
+		? BString(B_TRANSLATE("Stop using Calendar for calendar files"))
+		: BString(B_TRANSLATE("Use Calendar for calendar files"));
+}
+
+
 void
 CalendarApp::ArgvReceived(int32 argc, char** argv)
 {
 	// Options count only for the first start; a later launch of the
-	// running application (B_SINGLE_LAUNCH) only brings it to the front.
-	if (fArgvSeen)
-		return;
-	fOptionsStatus = ParseOptions(argc, argv, &fOptions);
+	// running application (B_SINGLE_LAUNCH) only brings it to the front
+	// and opens its files.
+	CalendarOptions later;
+	CalendarOptions* options = fArgvSeen ? &later : &fOptions;
+	status_t status = ParseOptions(argc, argv, options);
+	if (!fArgvSeen)
+		fOptionsStatus = status;
+
+	const char* cwd = NULL;
+	BMessage* message = CurrentMessage();
+	if (message == NULL || message->FindString("cwd", &cwd) != B_OK)
+		cwd = NULL;
+	for (int32 i = 0; i < options->files.CountStrings(); i++) {
+		BString name = options->files.StringAt(i);
+		BPath path;
+		status = name[0] == '/' || cwd == NULL
+			? path.SetTo(name.String()) : path.SetTo(cwd, name.String());
+		entry_ref ref;
+		if (status == B_OK)
+			status = get_ref_for_path(path.Path(), &ref);
+		if (status != B_OK) {
+			BString text(B_TRANSLATE("%file% cannot be opened: %error%"));
+			text.ReplaceFirst("%file%", name);
+			text.ReplaceFirst("%error%", strerror(status));
+			if (fReady)
+				_Hint(text);
+			EmLogger::Write(kEmLogWarning, NULL, NULL, "calendar.app",
+				status, NULL, 0, "cannot open an argument");
+			continue;
+		}
+		if (fReady)
+			_OpenFile(ref);
+		else
+			fPendingFiles.push_back(ref);
+	}
+}
+
+
+void
+CalendarApp::RefsReceived(BMessage* message)
+{
+	entry_ref ref;
+	for (int32 i = 0; message->FindRef("refs", i, &ref) == B_OK; i++) {
+		if (fReady)
+			_OpenFile(ref);
+		else
+			fPendingFiles.push_back(ref);
+	}
 }
 
 
@@ -391,7 +487,13 @@ CalendarApp::ReadyToRun()
 			NULL, 0, "cannot start");
 		fExitStatus = 1;
 		PostMessage(B_QUIT_REQUESTED);
+		return;
 	}
+	fReady = true;
+	std::vector<entry_ref> files;
+	files.swap(fPendingFiles);
+	for (size_t i = 0; i < files.size(); i++)
+		_OpenFile(files[i]);
 }
 
 
@@ -443,6 +545,15 @@ CalendarApp::MessageReceived(BMessage* message)
 			break;
 		case kEventWindowMsgDeleteConfirmed:
 			_DeleteConfirmed(message);
+			break;
+		case kImportWindowMsgImported:
+			_Imported(message);
+			break;
+		case kCalMsgCalendarFiles:
+			_CalendarFiles();
+			break;
+		case kMsgFilesAnswer:
+			_CalendarFilesAnswered(message);
 			break;
 
 		case B_REPLY:
@@ -538,7 +649,7 @@ CalendarApp::_Setup()
 	fWriter = new CalEventWriter(*fZone, *fClock);
 	fNudge = new CalSyncNudge(*fClock, *fSyncSink);
 	fUndo = new CalUndoStack(*fWriter);
-	fEventIo = new CalEventIo(*fWriter, *fZone, fNudge, fUndo);
+	fEventIo = new CalEventIo(*fWriter, *fZone, fNudge, fUndo, fClock);
 	fIo->AddHandler(fEventIo);
 	fMoveWriter = new CalGridMoveWriter(*fWriter, *fUndo, *fNudge, *fZone);
 	fMoves = new MoveHandler(*fMoveWriter, *fNudge, *fStore);
@@ -564,6 +675,7 @@ CalendarApp::_Setup()
 	static_cast<MoveHandler*>(fMoves)->SetWindow(fWindow);
 
 	fSources->StartMonitoring(fWindow);
+	_UpdateCalendarFilesItem();
 
 #ifdef EM_DEV_BUILD
 	if (fOptions.testHook)
@@ -800,7 +912,7 @@ CalendarApp::_DeleteConfirmed(BMessage* message)
 }
 
 
-void
+status_t
 CalendarApp::_SaveSettings()
 {
 	BAutolock lock(fSettingsLock);
@@ -809,4 +921,228 @@ CalendarApp::_SaveSettings()
 		EmLogger::Write(kEmLogWarning, NULL, NULL, "calendar.app", status,
 			NULL, 0, "cannot save the settings");
 	}
+	return status;
+}
+
+
+void
+CalendarApp::_OpenFile(const entry_ref& ref)
+{
+	BEntry entry(&ref, true);
+	entry_ref target;
+	BPath path;
+	status_t status = entry.InitCheck();
+	if (status == B_OK && !entry.Exists())
+		status = B_ENTRY_NOT_FOUND;
+	if (status == B_OK)
+		status = entry.GetRef(&target);
+	if (status == B_OK)
+		status = entry.GetPath(&path);
+	if (status != B_OK) {
+		BString text(B_TRANSLATE("%file% cannot be opened: %error%"));
+		text.ReplaceFirst("%file%", ref.name != NULL ? ref.name : "");
+		text.ReplaceFirst("%error%", strerror(status));
+		_Hint(text);
+		return;
+	}
+	if (entry.IsDirectory()) {
+		BString text(B_TRANSLATE("%file% is a folder, not a calendar file"));
+		text.ReplaceFirst("%file%", target.name);
+		_Hint(text);
+		return;
+	}
+	if (CalImport::IsBelow(fRoot.Path(), path.Path())) {
+		_OpenOwnEvent(target);
+		return;
+	}
+
+	// The preview of that file, when one is open, comes forward.
+	for (int32 i = 0; BWindow* window = WindowAt(i); i++) {
+		ImportWindow* preview = dynamic_cast<ImportWindow*>(window);
+		if (preview == NULL || !preview->Lock())
+			continue;
+		bool same = preview->Ref() == target;
+		if (same)
+			preview->Activate();
+		preview->Unlock();
+		if (same)
+			return;
+	}
+	ImportWindow* window = new ImportWindow(_EventWindowContext(),
+		_EventWindowFrame(), target);
+	window->Show();
+}
+
+
+// A file of the calendar root: its day in the main window, selected, and
+// its event window (which says so when the file is not an event).
+void
+CalendarApp::_OpenOwnEvent(const entry_ref& ref)
+{
+	CalEvent event;
+	if (CalEventReader::Read(ref, &event) == B_OK)
+		_ShowInMainWindow(&event, event.start, event.allDay);
+	BMessage open(kCalMsgOpenEvent);
+	open.AddRef("ref", &ref);
+	_OpenEventWindow(&open);
+}
+
+
+// The main window's cursor to the local day of start (all-day: its UTC
+// day), and event (when not NULL) selected in the view shown.
+void
+CalendarApp::_ShowInMainWindow(const CalEvent* event, int64 start,
+	bool allDay)
+{
+	CalDate date = allDay ? CalUtcFields(start).date
+		: fZone->ToLocal(start).date;
+	BLooper* looper = NULL;
+	MainWindow* window = NULL;
+	if (fWindow.Target(&looper) == NULL
+		|| (window = dynamic_cast<MainWindow*>(looper)) == NULL
+		|| !window->Lock())
+		return;
+	window->SetCursor(date);
+	if (event != NULL) {
+		CalKey key = event->Key();
+		if (window->ActiveView() != NULL)
+			window->ActiveView()->SelectEvent(&key);
+		// The window's own record of the selection (and its status line).
+		BMessage selection(kCalMsgSelection);
+		selection.AddString(kCalFieldUid, event->uid);
+		if (event->hasRecurrenceId)
+			selection.AddInt64(kCalFieldRecurrenceId, event->recurrenceId);
+		window->PostMessage(&selection);
+	}
+	window->Unlock();
+}
+
+
+void
+CalendarApp::_Imported(BMessage* message)
+{
+	int32 count = message->GetInt32("count", 0);
+	if (count <= 0)
+		return;
+	int64 start;
+	if (message->FindInt64(kCalFieldStart, &start) == B_OK)
+		_ShowInMainWindow(NULL, start,
+			message->GetBool(kCalFieldAllDay, false));
+	BString text;
+	BStringFormat format(B_TRANSLATE("{0, plural, one{Added # event to "
+		"%calendar%} other{Added # events to %calendar%}}"));
+	format.Format(text, count);
+	text.ReplaceFirst("%calendar%", message->GetString("calendar", ""));
+	_Hint(text);
+}
+
+
+void
+CalendarApp::_CalendarFiles()
+{
+	bool inEffect;
+	{
+		BAutolock lock(fSettingsLock);
+		inEffect = CalPreferredApp::InEffect(fSettings);
+	}
+	if (!inEffect) {
+		BAlert* alert = new BAlert(B_TRANSLATE("Calendar files"),
+			B_TRANSLATE("Calendar files (.ics) will open in Calendar when "
+				"you double-click them. The application that opens them now "
+				"is remembered: \"Stop using Calendar for calendar files\" "
+				"in the same menu gives them back to it."),
+			B_TRANSLATE("Cancel"), B_TRANSLATE("Use Calendar"), NULL,
+			B_WIDTH_AS_USUAL, B_IDEA_ALERT);
+		alert->SetShortcut(kFilesCancel, B_ESCAPE);
+		alert->Go(new BInvoker(new BMessage(kMsgFilesAnswer), this));
+		return;
+	}
+
+	CalSettings before;
+	bool restored = false;
+	status_t status;
+	{
+		BAutolock lock(fSettingsLock);
+		before = fSettings;
+		status = CalPreferredApp::StopUsing(fMime, EM_PIM_EVENT_TYPE,
+			kEmCalendarSignature, &fSettings, &restored);
+	}
+	if (status == B_OK && _SaveSettings() != B_OK) {
+		// Not remembered on disk: the settings keep the choice in effect,
+		// so that the next start still offers to stop.
+		BAutolock lock(fSettingsLock);
+		fSettings = before;
+	}
+	if (status != B_OK) {
+		BString text(B_TRANSLATE("Calendar files could not be changed: "
+			"%error%"));
+		text.ReplaceFirst("%error%", strerror(status));
+		_Hint(text);
+	} else if (restored) {
+		_Hint(B_TRANSLATE("Calendar files open with the application they "
+			"opened with before"));
+	} else {
+		_Hint(B_TRANSLATE("Calendar files were already given to another "
+			"application; that choice is kept"));
+	}
+	_UpdateCalendarFilesItem();
+}
+
+
+void
+CalendarApp::_CalendarFilesAnswered(BMessage* message)
+{
+	if (message->GetInt32("which", kFilesCancel) != kFilesUse)
+		return;
+	CalSettings before;
+	status_t status;
+	{
+		BAutolock lock(fSettingsLock);
+		before = fSettings;
+		status = CalPreferredApp::Use(fMime, EM_PIM_EVENT_TYPE,
+			kEmCalendarSignature, &fSettings);
+	}
+	if (status == B_OK) {
+		status = _SaveSettings();
+		if (status != B_OK) {
+			// The previous application could not be remembered: give the
+			// type back now rather than lose it.
+			BAutolock lock(fSettingsLock);
+			if (fMime.SetPreferredApp(EM_PIM_EVENT_TYPE,
+					fSettings.PreviousCalendarApp().String()) == B_OK)
+				fSettings = before;
+		}
+	}
+	if (status != B_OK) {
+		BString text(B_TRANSLATE("Calendar files could not be changed: "
+			"%error%"));
+		text.ReplaceFirst("%error%", strerror(status));
+		_Hint(text);
+	} else
+		_Hint(B_TRANSLATE("Calendar files now open in Calendar"));
+	_UpdateCalendarFilesItem();
+}
+
+
+void
+CalendarApp::_UpdateCalendarFilesItem()
+{
+	bool inEffect;
+	{
+		BAutolock lock(fSettingsLock);
+		inEffect = CalPreferredApp::InEffect(fSettings);
+	}
+	BLooper* looper = NULL;
+	BWindow* window = NULL;
+	if (fWindow.Target(&looper) == NULL
+		|| (window = dynamic_cast<BWindow*>(looper)) == NULL
+		|| !window->Lock())
+		return;
+	BMenuBar* menuBar = dynamic_cast<BMenuBar*>(
+		window->FindView(kUiMainMenuBar));
+	BMenuItem* item = menuBar != NULL
+		? find_named_item(menuBar, kUiMainCalendarFiles) : NULL;
+	if (item != NULL)
+		item->SetLabel(CalendarFilesLabel(inEffect).String());
+	window->Unlock();
 }

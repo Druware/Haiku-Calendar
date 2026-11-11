@@ -15,6 +15,8 @@
 #include <Application.h>
 #include <Button.h>
 #include <Catalog.h>
+#include <ListItem.h>
+#include <ListView.h>
 #include <CheckBox.h>
 #include <ControlLook.h>
 #include <LayoutBuilder.h>
@@ -30,6 +32,8 @@
 #include <EnhancedMail/EventAttributes.h>
 
 #include "../UiNames.h"
+#include "../ViewInterface.h"
+#include "../model/CalClock.h"
 #include "../model/CalEvent.h"
 #include "../model/CalEventStore.h"
 #include "../model/CalLocale.h"
@@ -56,7 +60,12 @@ enum {
 	kMsgReload		= 'EwRl',
 	kMsgKeep		= 'EwKp',
 	kMsgCalendar	= 'EwCa',
-	kMsgAlert		= 'EwAl'
+	kMsgAlert		= 'EwAl',
+
+	// ImportWindow's.
+	kMsgImportAdd		= 'IwAd',
+	kMsgImportCancel	= 'IwCn',
+	kMsgImportCalendar	= 'IwCa'
 };
 
 
@@ -575,13 +584,14 @@ CalDraftProblemText(CalDraftProblem problem)
 
 
 CalEventIo::CalEventIo(CalEventWriter& writer, const CalZone& zone,
-	CalSyncNudge* nudge, CalUndoStack* undo)
+	CalSyncNudge* nudge, CalUndoStack* undo, const CalClock* clock)
 	:
 	BHandler("cal:io events"),
 	fWriter(writer),
 	fZone(zone),
 	fNudge(nudge),
 	fUndo(undo),
+	fClock(clock),
 	fPulseRunner(NULL)
 {
 }
@@ -611,6 +621,12 @@ CalEventIo::MessageReceived(BMessage* message)
 			break;
 		case kCalIoCheck:
 			_Check(message);
+			break;
+		case kCalIoReadFile:
+			_ReadFile(message);
+			break;
+		case kCalIoImport:
+			_Import(message);
 			break;
 		case kCalIoPulse:
 			_Pulse();
@@ -877,6 +893,68 @@ CalEventIo::_Check(BMessage* message)
 	}
 	reply.AddInt32(kCalIoFieldStatus, status);
 	reply.AddBool(kCalIoFieldChanged, changed);
+	message->SendReply(&reply, (BHandler*)NULL, kPostTimeout);
+}
+
+
+void
+CalEventIo::_ReadFile(BMessage* message)
+{
+	BMessage reply(kCalIoFileRead);
+	entry_ref ref;
+	BString content;
+	status_t status = message->FindRef(kCalIoFieldRef, &ref);
+	if (status == B_OK)
+		status = CalImport::ReadFile(ref, &content);
+	reply.AddInt32(kCalIoFieldStatus, status);
+	if (status == B_OK)
+		reply.AddString(kCalIoFieldContent, content);
+	message->SendReply(&reply, (BHandler*)NULL, kPostTimeout);
+}
+
+
+// The items are parsed again from the text the window previewed, so what
+// is added is what was shown even if the file changed since.
+void
+CalEventIo::_Import(BMessage* message)
+{
+	BMessage reply(kCalIoImported);
+	CalSource calendar;
+	BString content;
+	status_t status = message->FindString(kCalIoFieldCalendarPath,
+		&calendar.path);
+	calendar.key = message->GetString(kCalIoFieldCalendarKey, "");
+	calendar.calendarName = message->GetString(kCalIoFieldCalendarName, "");
+	if (status == B_OK)
+		status = message->FindString(kCalIoFieldContent, &content);
+	std::vector<CalImportItem> items;
+	BString error;
+	if (status == B_OK) {
+		status = CalImport::Parse(content.String(), content.Length(), fZone,
+			&items, &error);
+	}
+	CalSystemClock systemClock;
+	int64 now = fClock != NULL ? fClock->Now() : systemClock.Now();
+	int32 index;
+	for (int32 i = 0; status == B_OK
+			&& message->FindInt32(kCalIoFieldIndex, i, &index) == B_OK;
+			i++) {
+		if (index < 0 || index >= (int32)items.size()) {
+			status = B_BAD_INDEX;
+			break;
+		}
+		CalWriteResult result;
+		status = CalImport::Add(items[index], calendar, now, &result);
+		if (status != B_OK) {
+			error = result.error;
+			break;
+		}
+		reply.AddInt32(kCalIoFieldIndex, index);
+		reply.AddRef(kCalIoFieldRef, &result.ref);
+		_Wrote(result);
+	}
+	reply.AddInt32(kCalIoFieldStatus, status);
+	reply.AddString(kCalIoFieldError, error);
 	message->SendReply(&reply, (BHandler*)NULL, kPostTimeout);
 }
 
@@ -1901,4 +1979,412 @@ EventWindow::_PostToApplication(BMessage* message)
 {
 	fContext.application.SendMessage(message, (BHandler*)NULL,
 		kPostTimeout);
+}
+
+
+// #pragma mark - ImportWindow
+
+
+ImportWindow::ImportWindow(const EventWindowContext& context, BRect frame,
+	const entry_ref& ref)
+	:
+	BWindow(frame, B_TRANSLATE("Calendar file"), B_TITLED_WINDOW,
+		B_AUTO_UPDATE_SIZE_LIMITS | B_ASYNCHRONOUS_CONTROLS
+			| B_CLOSE_ON_ESCAPE),
+	fContext(context),
+	fState(kImportWindowLoading),
+	fRef(ref),
+	fAddedCount(0),
+	fHasFirst(false),
+	fFirstStart(0),
+	fFirstAllDay(false)
+{
+	if (ref.name != NULL)
+		SetTitle(ref.name);
+	_Build();
+	_BuildCalendarMenu();
+	_UpdateControls();
+
+	BMessage request(kCalIoReadFile);
+	request.AddRef(kCalIoFieldRef, &fRef);
+	status_t status = fContext.io.SendMessage(&request, this, kPostTimeout);
+	if (status != B_OK) {
+		fState = kImportWindowFailed;
+		_SetError(with_error(B_TRANSLATE(
+			"Could not reach the calendar files: %error%"), status,
+			BString()));
+		_UpdateControls();
+	}
+}
+
+
+void
+ImportWindow::MessageReceived(BMessage* message)
+{
+	switch (message->what) {
+		case kMsgImportAdd:
+			_Add();
+			break;
+		case kMsgImportCancel:
+			PostMessage(B_QUIT_REQUESTED);
+			break;
+		case kMsgImportCalendar:
+			_UpdateControls();
+			break;
+		case kCalIoFileRead:
+			_FileRead(message);
+			break;
+		case kCalIoImported:
+			_Imported(message);
+			break;
+		default:
+			BWindow::MessageReceived(message);
+			break;
+	}
+}
+
+
+/*static*/ BString
+ImportWindow::DescribeItem(const CalImportItem& item, const CalZone& zone,
+	const CalLocale& locale)
+{
+	BString line(item.summary.IsEmpty() ? BString(B_TRANSLATE("Untitled"))
+		: item.summary);
+	if (item.hasTimes) {
+		BString when;
+		if (item.allDay) {
+			CalDate first = CalUtcFields(item.start).date;
+			CalDate last = CalUtcFields(item.end).date.AddDays(-1);
+			if (last < first)
+				last = first;
+			if (last == first) {
+				when = B_TRANSLATE("%date%, all day");
+				when.ReplaceFirst("%date%", CalFormatDateField(locale, first));
+			} else {
+				when = B_TRANSLATE("%first% to %last%, all day");
+				when.ReplaceFirst("%first%",
+					CalFormatDateField(locale, first));
+				when.ReplaceFirst("%last%", CalFormatDateField(locale, last));
+			}
+		} else {
+			CalDateTime start = zone.ToLocal(item.start);
+			CalDateTime end = zone.ToLocal(item.end);
+			if (start.date == end.date) {
+				when = B_TRANSLATE("%date% %start% to %end%");
+				when.ReplaceFirst("%date%",
+					CalFormatDateField(locale, start.date));
+			} else {
+				when = B_TRANSLATE("%startdate% %start% to %enddate% %end%");
+				when.ReplaceFirst("%startdate%",
+					CalFormatDateField(locale, start.date));
+				when.ReplaceFirst("%enddate%",
+					CalFormatDateField(locale, end.date));
+			}
+			when.ReplaceFirst("%start%",
+				CalFormatTimeField(locale, start.hour, start.minute));
+			when.ReplaceFirst("%end%",
+				CalFormatTimeField(locale, end.hour, end.minute));
+		}
+		BString both(B_TRANSLATE("%title%, %when%"));
+		both.ReplaceFirst("%title%", line);
+		both.ReplaceFirst("%when%", when);
+		line = both;
+	}
+	BString text;
+	switch (item.problem) {
+		case CAL_IMPORT_REPEATING:
+			text = B_TRANSLATE("%event% (repeats: repeating events cannot "
+				"be added yet)");
+			break;
+		case CAL_IMPORT_UNUSABLE:
+			text = item.error.IsEmpty()
+				? BString(B_TRANSLATE("%event% (cannot be added)"))
+				: BString(B_TRANSLATE("%event% (cannot be added: "
+					"%reason%)"));
+			text.ReplaceFirst("%reason%", item.error);
+			break;
+		default:
+			text = "%event%";
+			break;
+	}
+	text.ReplaceFirst("%event%", line);
+	return text;
+}
+
+
+void
+ImportWindow::_Build()
+{
+	SetName(kUiWindowImport);
+	if (!fContext.application.IsValid())
+		fContext.application = be_app_messenger;
+
+	fNote = info_text(kUiImportNote, false, B_PANEL_TEXT_COLOR);
+	fNote->SetText(B_TRANSLATE("Reading the file…"));
+	fList = new BListView(kUiImportEvents, B_SINGLE_SELECTION_LIST);
+	BScrollView* scroll = new BScrollView(NULL, fList, 0, false, true);
+	font_height metrics;
+	be_plain_font->GetHeight(&metrics);
+	float line = ceilf(metrics.ascent + metrics.descent + metrics.leading);
+	scroll->SetExplicitMinSize(BSize(line * 20, line * 6));
+
+	fCalendarMenu = new BPopUpMenu(kUiImportCalendar);
+	fCalendarField = new BMenuField(kUiImportCalendar,
+		B_TRANSLATE("Add to:"), fCalendarMenu);
+	fError = info_text(kUiImportError, false, B_FAILURE_COLOR);
+	fCancelButton = new BButton(kUiImportCancel, B_TRANSLATE("Cancel"),
+		new BMessage(kMsgImportCancel));
+	fAddButton = new BButton(kUiImportAdd, B_TRANSLATE("Add to calendar"),
+		new BMessage(kMsgImportAdd));
+
+	BLayoutBuilder::Group<>(this, B_VERTICAL, B_USE_DEFAULT_SPACING)
+		.SetInsets(B_USE_WINDOW_SPACING)
+		.Add(fNote)
+		.Add(scroll, 1.0f)
+		.Add(fCalendarField)
+		.Add(fError)
+		.AddGroup(B_HORIZONTAL)
+			.AddGlue()
+			.Add(fCancelButton)
+			.Add(fAddButton)
+		.End();
+
+	SetDefaultButton(fAddButton);
+	set_visible(fError, false);
+}
+
+
+// The enabled calendars, as for a new event; the default calendar (else
+// the first) is marked.
+void
+ImportWindow::_BuildCalendarMenu()
+{
+	BMenuItem* item;
+	while ((item = fCalendarMenu->RemoveItem((int32)0)) != NULL)
+		delete item;
+	fCalendars.clear();
+	std::vector<CalSource> sources;
+	if (fContext.sources != NULL)
+		fContext.sources->GetSources(&sources);
+	for (size_t i = 0; i < sources.size(); i++) {
+		if (sources[i].enabled)
+			fCalendars.push_back(sources[i]);
+	}
+	bool manyAccounts = false;
+	for (size_t i = 1; i < fCalendars.size(); i++) {
+		if (fCalendars[i].accountName != fCalendars[0].accountName)
+			manyAccounts = true;
+	}
+	int32 marked = fCalendars.empty() ? -1 : 0;
+	for (size_t i = 0; i < fCalendars.size(); i++) {
+		BString label(fCalendars[i].calendarName);
+		if (manyAccounts) {
+			label = B_TRANSLATE("%calendar% (%account%)");
+			label.ReplaceFirst("%calendar%", fCalendars[i].calendarName);
+			label.ReplaceFirst("%account%", fCalendars[i].accountName);
+		}
+		BMessage* message = new BMessage(kMsgImportCalendar);
+		message->AddInt32(kFieldIndex, (int32)i);
+		message->AddString(kFieldKey, fCalendars[i].key);
+		fCalendarMenu->AddItem(new CalendarMenuItem(label.String(), message,
+			CalCalendarStripeColour(CalColourIndex(fCalendars[i].key.String(),
+				fCalendars[i].colourIndex))));
+		if (fCalendars[i].key == fContext.defaultCalendar)
+			marked = (int32)i;
+	}
+	if (marked >= 0)
+		fCalendarMenu->ItemAt(marked)->SetMarked(true);
+}
+
+
+const CalSource*
+ImportWindow::_ChosenCalendar() const
+{
+	BMenuItem* marked = fCalendarMenu->FindMarked();
+	if (marked == NULL || marked->Message() == NULL)
+		return NULL;
+	int32 index = marked->Message()->GetInt32(kFieldIndex, -1);
+	if (index < 0 || index >= (int32)fCalendars.size())
+		return NULL;
+	return &fCalendars[index];
+}
+
+
+void
+ImportWindow::_FileRead(BMessage* reply)
+{
+	status_t status = reply->GetInt32(kCalIoFieldStatus, B_ERROR);
+	if (status == B_OK)
+		status = reply->FindString(kCalIoFieldContent, &fContent);
+	if (status != B_OK) {
+		fState = kImportWindowFailed;
+		if (status == B_BAD_VALUE)
+			fNote->SetText(B_TRANSLATE("This is not a file."));
+		else if (status == B_BUFFER_OVERFLOW) {
+			fNote->SetText(B_TRANSLATE("The file is too large to be a "
+				"calendar file."));
+		} else {
+			fNote->SetText(with_error(B_TRANSLATE(
+				"The file could not be read: %error%"), status,
+				BString()).String());
+		}
+		_UpdateControls();
+		return;
+	}
+
+	BString error;
+	status = CalImport::Parse(fContent.String(), fContent.Length(),
+		*fContext.zone, &fItems, &error);
+	if (status != B_OK) {
+		fState = kImportWindowFailed;
+		BString text(B_TRANSLATE("This is not a calendar file the Calendar "
+			"can read."));
+		if (!error.IsEmpty())
+			text << "\n" << error;
+		fNote->SetText(text.String());
+		_UpdateControls();
+		return;
+	}
+	fAdded.assign(fItems.size(), false);
+	fState = kImportWindowReady;
+	if (fItems.empty())
+		fNote->SetText(B_TRANSLATE("This file has no events."));
+	else if (CalImport::CountAddable(fItems) == 0) {
+		fNote->SetText(B_TRANSLATE("None of the events of this file can be "
+			"added."));
+	} else {
+		fNote->SetText(B_TRANSLATE("Add to calendar copies the events of "
+			"this file into the calendar below as new events."));
+	}
+	_FillList();
+	_UpdateControls();
+}
+
+
+void
+ImportWindow::_FillList()
+{
+	while (fList->CountItems() > 0)
+		delete fList->RemoveItem((int32)0);
+	for (size_t i = 0; i < fItems.size(); i++) {
+		BString line = DescribeItem(fItems[i], *fContext.zone,
+			*fContext.locale);
+		if (fAdded[i]) {
+			BString added(B_TRANSLATE("%event% (added)"));
+			added.ReplaceFirst("%event%", line);
+			line = added;
+		}
+		fList->AddItem(new BStringItem(line.String()));
+	}
+}
+
+
+void
+ImportWindow::_Add()
+{
+	if (fState != kImportWindowReady)
+		return;
+	const CalSource* calendar = _ChosenCalendar();
+	if (calendar == NULL)
+		return;
+	BMessage request(kCalIoImport);
+	request.AddString(kCalIoFieldContent, fContent);
+	request.AddString(kCalIoFieldCalendarPath, calendar->path);
+	request.AddString(kCalIoFieldCalendarKey, calendar->key);
+	request.AddString(kCalIoFieldCalendarName, calendar->calendarName);
+	int32 count = 0;
+	for (size_t i = 0; i < fItems.size(); i++) {
+		if (fItems[i].problem == CAL_IMPORT_OK && !fAdded[i]) {
+			request.AddInt32(kCalIoFieldIndex, (int32)i);
+			count++;
+		}
+	}
+	if (count == 0)
+		return;
+	_SetError(BString());
+	status_t status = fContext.io.SendMessage(&request, this, kPostTimeout);
+	if (status != B_OK) {
+		_SetError(with_error(B_TRANSLATE(
+			"Could not reach the calendar files: %error%"), status,
+			BString()));
+		return;
+	}
+	fState = kImportWindowBusy;
+	_UpdateControls();
+}
+
+
+void
+ImportWindow::_Imported(BMessage* reply)
+{
+	status_t status = reply->GetInt32(kCalIoFieldStatus, B_ERROR);
+	int32 added = 0;
+	int32 index;
+	for (int32 i = 0; reply->FindInt32(kCalIoFieldIndex, i, &index) == B_OK;
+			i++) {
+		if (index < 0 || index >= (int32)fItems.size() || fAdded[index])
+			continue;
+		fAdded[index] = true;
+		added++;
+		if (!fHasFirst && fItems[index].hasTimes) {
+			fHasFirst = true;
+			fFirstStart = fItems[index].start;
+			fFirstAllDay = fItems[index].allDay;
+		}
+	}
+	fAddedCount += added;
+	fState = kImportWindowReady;
+
+	const CalSource* calendar = _ChosenCalendar();
+	if (added > 0) {
+		BMessage used(kEventWindowMsgCalendarUsed);
+		used.AddString(kFieldKey, calendar != NULL ? calendar->key
+			: BString());
+		fContext.application.SendMessage(&used, (BHandler*)NULL,
+			kPostTimeout);
+		BMessage imported(kImportWindowMsgImported);
+		imported.AddInt32("count", added);
+		if (fHasFirst) {
+			imported.AddInt64(kCalFieldStart, fFirstStart);
+			imported.AddBool(kCalFieldAllDay, fFirstAllDay);
+		}
+		imported.AddString("calendar", calendar != NULL
+			? calendar->calendarName : BString());
+		fContext.application.SendMessage(&imported, (BHandler*)NULL,
+			kPostTimeout);
+	}
+
+	if (status == B_OK) {
+		PostMessage(B_QUIT_REQUESTED);
+		_UpdateControls();
+		return;
+	}
+	_FillList();
+	_SetError(with_error(B_TRANSLATE(
+		"Not every event could be added: %error%"), status,
+		reply->GetString(kCalIoFieldError, "")));
+	_UpdateControls();
+}
+
+
+void
+ImportWindow::_UpdateControls()
+{
+	int32 pending = 0;
+	for (size_t i = 0; i < fItems.size() && i < fAdded.size(); i++) {
+		if (fItems[i].problem == CAL_IMPORT_OK && !fAdded[i])
+			pending++;
+	}
+	bool ready = fState == kImportWindowReady;
+	fAddButton->SetEnabled(ready && pending > 0
+		&& _ChosenCalendar() != NULL);
+	fCalendarField->SetEnabled(ready && pending > 0);
+}
+
+
+void
+ImportWindow::_SetError(const BString& text)
+{
+	fError->SetText(text.String());
+	set_visible(fError, !text.IsEmpty());
 }
