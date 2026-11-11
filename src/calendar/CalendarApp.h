@@ -99,6 +99,18 @@ class CalZone;
 //   --test-hook             enables the SettingsTestHook
 // Arguments that do not start with "--" (and are no option's value) are
 // files to open, in every build.
+//
+// With --test-hook the application also answers kCalMsgTestDescribe, the
+// hook's companion for what the views draw (design D18; the hook itself
+// sees named controls only): the reply (B_REPLY) has int32 "error", string
+// "view" (day, week, month, year, or search while the search results are
+// shown) and string "text", the DescribeForTest() of the view shown in the
+// main window. Dev builds only; without --test-hook it is not understood.
+#ifdef EM_DEV_BUILD
+enum {
+	kCalMsgTestDescribe		= 'CaTd'
+};
+#endif
 struct CalendarOptions {
 								CalendarOptions();
 
@@ -156,6 +168,9 @@ public:
 #endif
 
 private:
+#ifdef EM_DEV_BUILD
+			void				_TestDescribe(BMessage* message);
+#endif
 			status_t			_Setup();
 			EventWindowContext	_EventWindowContext();
 			BRect				_EventWindowFrame();

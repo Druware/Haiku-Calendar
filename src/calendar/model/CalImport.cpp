@@ -27,6 +27,29 @@
 namespace {
 
 
+// path normalised ("." and ".." removed, symbolic links resolved), the
+// last component included when it exists; false when it cannot be
+// normalised. BPath's own normalisation does not traverse a link in the
+// last component, so a calendar root that is a link to another volume
+// (~/calendar -> /OtherVolume/calendar) would never compare equal to the
+// paths of the files below it, which entry_refs give on the volume itself.
+bool
+resolved_import_path(const char* path, BString* resolved)
+{
+	BEntry entry(path, true);
+	BPath result;
+	if (entry.InitCheck() == B_OK && entry.Exists()
+		&& entry.GetPath(&result) == B_OK) {
+		*resolved = result.Path();
+		return true;
+	}
+	if (result.SetTo(path, NULL, true) != B_OK)
+		return false;
+	*resolved = result.Path();
+	return true;
+}
+
+
 // The properties that make a VEVENT a series or a part of one.
 const char* const kRepeatProperties[] = {
 	"RRULE", "RDATE", "EXRULE", "RECURRENCE-ID"
@@ -338,14 +361,12 @@ CalImport::IsBelow(const char* root, const char* path)
 {
 	if (root == NULL || path == NULL || root[0] == '\0' || path[0] == '\0')
 		return false;
-	BString rootText(root);
-	BPath rootPath;
-	if (rootPath.SetTo(root, NULL, true) == B_OK)
-		rootText = rootPath.Path();
-	BString pathText(path);
-	BPath filePath;
-	if (filePath.SetTo(path, NULL, true) == B_OK)
-		pathText = filePath.Path();
+	BString rootText;
+	if (!resolved_import_path(root, &rootText))
+		rootText = root;
+	BString pathText;
+	if (!resolved_import_path(path, &pathText))
+		pathText = path;
 	while (rootText.Length() > 1 && rootText.EndsWith("/"))
 		rootText.Truncate(rootText.Length() - 1);
 	if (rootText != "/")
