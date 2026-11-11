@@ -18,7 +18,7 @@
 #include <MessageRunner.h>
 #include <Window.h>
 
-#include "../layout/GridLayout.h"
+#include "../layout/CalGridLayout.h"
 #include "../layout/HitTest.h"
 #include "../model/CalClock.h"
 #include "../model/CalEventStore.h"

@@ -49,7 +49,7 @@
 #include <String.h>
 
 #include "../ViewInterface.h"
-#include "../layout/GridLayout.h"
+#include "../layout/CalGridLayout.h"
 #include "../model/CalEvent.h"
 #include "../model/CalMove.h"
 #include "../model/CalTime.h"

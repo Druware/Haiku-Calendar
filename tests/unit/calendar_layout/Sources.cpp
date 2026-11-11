@@ -13,7 +13,7 @@
 #include "../../../src/calendar/model/CalTime.cpp"
 #include "../../../src/calendar/model/CalEvent.cpp"
 #include "../../../src/calendar/layout/EventPacking.cpp"
-#include "../../../src/calendar/layout/GridLayout.cpp"
+#include "../../../src/calendar/layout/CalGridLayout.cpp"
 #include "../../../src/calendar/layout/MonthLayout.cpp"
 #include "../../../src/calendar/layout/MiniMonthLayout.cpp"
 #include "../../../src/calendar/layout/YearLayout.cpp"

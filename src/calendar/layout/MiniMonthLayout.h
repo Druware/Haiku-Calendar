@@ -12,7 +12,7 @@
 // and next month arrows in the mini month), a row of weekday initials and
 // always six rows of days, starting on the day CalMonthGridStart gives, so
 // that the grid never changes height. Pure code; frames are inclusive, on
-// whole pixels (see GridLayout.h).
+// whole pixels (see CalGridLayout.h).
 
 
 #include <set>

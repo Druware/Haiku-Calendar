@@ -15,7 +15,7 @@
 #include <Point.h>
 #include <SupportDefs.h>
 
-#include "GridLayout.h"
+#include "CalGridLayout.h"
 #include "MiniMonthLayout.h"
 #include "MonthLayout.h"
 #include "YearLayout.h"

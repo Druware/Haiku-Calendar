@@ -10,7 +10,7 @@
 // docs/design/calendar-app.md, package CA-3): twelve small month grids,
 // four columns by three rows, fewer columns when the view is narrow (the
 // view then scrolls). Each month is a CalMiniMonthLayout without arrows.
-// Pure code; frames are inclusive, on whole pixels (see GridLayout.h).
+// Pure code; frames are inclusive, on whole pixels (see CalGridLayout.h).
 
 
 #include <SupportDefs.h>

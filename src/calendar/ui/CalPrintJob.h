@@ -2,8 +2,8 @@
  * Copyright 2026, Druware.
  * Distributed under the terms of the MIT License.
  */
-#ifndef PRINT_JOB_H
-#define PRINT_JOB_H
+#ifndef CAL_PRINT_JOB_H
+#define CAL_PRINT_JOB_H
 
 
 // Printing the current view with BPrintJob (D19, optional package).
@@ -15,4 +15,4 @@
 class PrintJob;
 
 
-#endif	// PRINT_JOB_H
+#endif	// CAL_PRINT_JOB_H
