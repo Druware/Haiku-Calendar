@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="64" height="64" viewBox="0 0 64 64">
+<title>Calendar: Next</title>
+<path d="M24.00,10.00 L46.00,32.00 L24.00,54.00" fill="none" stroke="#1f4f4c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M24.00,10.00 L46.00,32.00 L24.00,54.00" fill="none" stroke="#2aa6a0" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

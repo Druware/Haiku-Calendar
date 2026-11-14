@@ -38,6 +38,7 @@
 #include "model/CalSettings.h"
 #include "model/CalSources.h"
 #include "model/CalSyncNudge.h"
+#include "ui/CalIcons.h"
 #include "ui/MiniMonthView.h"
 #include "ui/SearchResultsView.h"
 #include "ui/SegmentedControl.h"
@@ -177,8 +178,6 @@ MainWindow::MainWindow(const MainWindowContext& context)
 		new BMessage(kMsgPrevious));
 	fNextButton = new BButton(kUiMainToolbarNext, B_TRANSLATE(">"),
 		new BMessage(kMsgNext));
-	make_square(fPreviousButton);
-	make_square(fNextButton);
 	fTodayButton = new BButton(kUiMainToolbarToday, B_TRANSLATE("Today"),
 		new BMessage(kMsgToday));
 	fTitle = new BStringView(kUiMainToolbarTitle, "");
@@ -196,6 +195,15 @@ MainWindow::MainWindow(const MainWindowContext& context)
 	fNewButton = new BButton(kUiMainToolbarNew, B_TRANSLATE("+"),
 		new BMessage(kMsgNewEvent));
 	fNewButton->SetToolTip(B_TRANSLATE("New event"));
+	// Icons (docs/design/note-event-apps.md 3.1); the tooltips name the
+	// icon-only buttons (Previous and Next get theirs in _UpdateToolbar).
+	CalSetButtonIcon(fSidebarButton, kCalIconSidebar, false);
+	CalSetButtonIcon(fPreviousButton, kCalIconPrevious, true);
+	CalSetButtonIcon(fNextButton, kCalIconNext, true);
+	CalSetButtonIcon(fNewButton, kCalIconNewEvent, true);
+	// Square once the icon sets the preferred height.
+	make_square(fPreviousButton);
+	make_square(fNextButton);
 	make_square(fNewButton);
 	// The Interface Kit has no placeholder text: the field is labelled.
 	fSearch = new BTextControl(kUiMainToolbarSearch, B_TRANSLATE("Search:"),

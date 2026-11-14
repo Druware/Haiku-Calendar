@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="64" height="64" viewBox="0 0 64 64">
+<title>Calendar: New Event</title>
+<rect x="5" y="9" width="44" height="42" rx="5" fill="#f6f5f0" stroke="#4a5258" stroke-width="3"/>
+<path d="M5.00,22.00 L5.00,14.00 A5.00,5.00 0 0 1 10.00,9.00 L44.00,9.00 A5.00,5.00 0 0 1 49.00,14.00 L49.00,22.00 Z" fill="#2aa6a0" stroke="#4a5258" stroke-width="3" stroke-linejoin="round"/>
+<rect x="12" y="28" width="8" height="6" fill="#a9b0b5"/>
+<rect x="24" y="28" width="8" height="6" fill="#a9b0b5"/>
+<rect x="12" y="39" width="8" height="6" fill="#a9b0b5"/>
+<circle cx="45" cy="45" r="16" fill="#2f9a4c" stroke="#1d5e2f" stroke-width="3"/>
+<rect x="42" y="35" width="6" height="20" fill="#ffffff"/>
+<rect x="35" y="42" width="20" height="6" fill="#ffffff"/>
+</svg>
