@@ -42,6 +42,7 @@
 #include "../model/CalTime.h"
 #include "../model/CalColour.h"
 #include "../model/CalUndo.h"
+#include "CalIcons.h"
 
 
 #undef B_TRANSLATION_CONTEXT
@@ -1280,6 +1281,9 @@ EventWindow::_Build()
 		new BMessage(kMsgCancel));
 	fSaveButton = new BButton(kUiEventSave, B_TRANSLATE("Save"),
 		new BMessage(kMsgSave));
+	CalSetButtonIcon(fDeleteButton, kCalIconDelete, false);
+	CalSetButtonIcon(fCancelButton, kCalIconCancel, false);
+	CalSetButtonIcon(fSaveButton, kCalIconSave, false);
 
 	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
 		.Add(fNote)
@@ -2134,6 +2138,7 @@ ImportWindow::_Build()
 	fError = info_text(kUiImportError, false, B_FAILURE_COLOR);
 	fCancelButton = new BButton(kUiImportCancel, B_TRANSLATE("Cancel"),
 		new BMessage(kMsgImportCancel));
+	CalSetButtonIcon(fCancelButton, kCalIconCancel, false);
 	fAddButton = new BButton(kUiImportAdd, B_TRANSLATE("Add to calendar"),
 		new BMessage(kMsgImportAdd));
 

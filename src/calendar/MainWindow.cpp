@@ -38,6 +38,7 @@
 #include "model/CalSettings.h"
 #include "model/CalSources.h"
 #include "model/CalSyncNudge.h"
+#include "ui/CalIcons.h"
 #include "ui/MiniMonthView.h"
 #include "ui/SearchResultsView.h"
 #include "ui/SegmentedControl.h"
@@ -184,6 +185,12 @@ MainWindow::MainWindow(const MainWindowContext& context)
 	fNewButton = new BButton(kUiMainToolbarNew, B_TRANSLATE("+"),
 		new BMessage(kMsgNewEvent));
 	fNewButton->SetToolTip(B_TRANSLATE("New event"));
+	// Icons (docs/design/note-event-apps.md 3.1); the tooltips name the
+	// icon-only buttons (Previous and Next get theirs in _UpdateToolbar).
+	CalSetButtonIcon(fSidebarButton, kCalIconSidebar, false);
+	CalSetButtonIcon(fPreviousButton, kCalIconPrevious, true);
+	CalSetButtonIcon(fNextButton, kCalIconNext, true);
+	CalSetButtonIcon(fNewButton, kCalIconNewEvent, true);
 	// The Interface Kit has no placeholder text: the field is labelled.
 	fSearch = new BTextControl(kUiMainToolbarSearch, B_TRANSLATE("Search:"),
 		"", new BMessage(kMsgSearch));

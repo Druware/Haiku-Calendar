@@ -12,7 +12,7 @@
 CAL_OPEN_SRC := $(TOP)/src/calendar
 CAL_OPEN_OUT := $(FIXTURE_OUT_DIR)
 CAL_OPEN_SOURCES := $(sort $(patsubst $(CAL_OPEN_SRC)/%,%,\
-	$(wildcard $(CAL_OPEN_SRC)/model/*.cpp)) ui/EventWindow.cpp)
+	$(wildcard $(CAL_OPEN_SRC)/model/*.cpp)) ui/EventWindow.cpp ui/CalIcons.cpp)
 CAL_OPEN_OBJECTS := $(addprefix $(CAL_OPEN_OUT)/obj/,\
 	$(CAL_OPEN_SOURCES:.cpp=.o))
 
