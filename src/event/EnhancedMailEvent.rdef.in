@@ -1,0 +1,49 @@
+/*
+ * Copyright 2026, Druware.
+ * Distributed under the terms of the MIT License.
+ *
+ * Template: the build replaces @SIGNATURE@ with kEmEventSignature from the
+ * generated BuildConfig.h and @MAJOR@ @MIDDLE@ @MINOR@ with the parts of
+ * EM_VERSION. The icons are imported from artwork/hvif (rc gets that
+ * directory with -I).
+ */
+
+resource app_signature "@SIGNATURE@";
+
+resource app_flags B_SINGLE_LAUNCH;
+
+resource vector_icon import "Event.hvif";
+
+/*
+ * The button icons of the event and import windows, by the names
+ * src/calendar/ui/CalIcons.cpp loads (the Calendar's rdef has the same).
+ */
+resource(301, "cal:previous") #'VICN' import "CalPrevious.hvif";
+resource(302, "cal:next") #'VICN' import "CalNext.hvif";
+resource(303, "cal:new_event") #'VICN' import "CalNewEvent.hvif";
+resource(304, "cal:sidebar") #'VICN' import "CalSidebar.hvif";
+resource(305, "cal:save") #'VICN' import "CalSave.hvif";
+resource(306, "cal:cancel") #'VICN' import "CalCancel.hvif";
+resource(307, "cal:delete") #'VICN' import "CalDelete.hvif";
+
+/*
+ * The calendar files the application opens, for Tracker's Open With.
+ * Release builds only: the Makefile drops the line marked @RELEASE_ONLY@
+ * from the dev rdef, because mimeset would make a dev build a handler of
+ * the type. A supported type only: the application never makes itself the
+ * preferred application of text/calendar (that stays the Calendar's
+ * explicit opt-in, docs/design/calendar-app.md 5.5).
+ */
+resource file_types message { "types" = "text/calendar" };	/* @RELEASE_ONLY@ */
+
+resource app_version {
+	major  = @MAJOR@,
+	middle = @MIDDLE@,
+	minor  = @MINOR@,
+
+	variety = B_APPV_DEVELOPMENT,
+	internal = 0,
+
+	short_info = "Event",
+	long_info = "EnhancedMailEvent, the event editor of the Enhanced Mail Daemon ©2026 Druware"
+};

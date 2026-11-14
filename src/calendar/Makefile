@@ -72,9 +72,12 @@ $(RDEF): $(SRC_DIR)/EnhancedMailCalendar.rdef.in $(BUILD_CONFIG_H) \
 		-e 's|@MIDDLE@|$(word 2,$(VERSION_PARTS))|' \
 		-e 's|@MINOR@|$(word 3,$(VERSION_PARTS))|' $< > $@
 
-# The application icon: the template imports Calendar.hvif from
-# $(ARTWORK_HVIF_DIR); rc fails if it is missing.
-$(RSRC): $(RDEF) $(ARTWORK_HVIF_DIR)/Calendar.hvif
+# The application icon and the button icons: the template imports them from
+# $(ARTWORK_HVIF_DIR); rc fails if one is missing.
+CAL_ICON_HVIFS := $(addprefix $(ARTWORK_HVIF_DIR)/,CalPrevious.hvif \
+	CalNext.hvif CalNewEvent.hvif CalSidebar.hvif CalSave.hvif \
+	CalCancel.hvif CalDelete.hvif)
+$(RSRC): $(RDEF) $(ARTWORK_HVIF_DIR)/Calendar.hvif $(CAL_ICON_HVIFS)
 	@mkdir -p $(dir $@)
 	$(RC) -I $(ARTWORK_HVIF_DIR) -o $@ $<
 

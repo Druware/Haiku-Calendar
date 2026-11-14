@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="64" height="64" viewBox="0 0 64 64">
+<title>Event</title>
+<defs>
+  <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+    <stop offset="0" stop-color="#000" stop-opacity="0.35"/>
+    <stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="leaf" x1="14" y1="12" x2="48" y2="56" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#ffffff"/>
+    <stop offset="1" stop-color="#e6e9ec"/>
+  </linearGradient>
+  <linearGradient id="top" x1="0" y1="12" x2="0" y2="24" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#ef7b5f"/>
+    <stop offset="1" stop-color="#c9503a"/>
+  </linearGradient>
+  <linearGradient id="mark" x1="0" y1="30" x2="0" y2="50" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#47c0b9"/>
+    <stop offset="1" stop-color="#1b8a84"/>
+  </linearGradient>
+</defs>
+<ellipse cx="32" cy="58" rx="20" ry="3.5" fill="url(#shadow)"/>
+<rect x="13" y="12" width="38" height="44" rx="4" fill="url(#leaf)" stroke="#6b737a" stroke-width="1"/>
+<path d="M13.00,24.00 L13.00,16.00 A4.00,4.00 0 0 1 17.00,12.00 L47.00,12.00 A4.00,4.00 0 0 1 51.00,16.00 L51.00,24.00 Z" fill="url(#top)" stroke="#8a2f1f" stroke-width="1" stroke-linejoin="round"/>
+<circle cx="23" cy="18" r="2.5" fill="#5a1c11" fill-opacity="0.6"/>
+<circle cx="41" cy="18" r="2.5" fill="#5a1c11" fill-opacity="0.6"/>
+<rect x="21" y="7" width="4" height="12" rx="2" fill="#d5dade" stroke="#5f666c" stroke-width="1"/>
+<rect x="39" y="7" width="4" height="12" rx="2" fill="#d5dade" stroke="#5f666c" stroke-width="1"/>
+<rect x="18" y="29" width="28" height="21" rx="3" fill="url(#mark)" stroke="#11605c" stroke-width="1"/>
+<rect x="22" y="34" width="20" height="3" rx="1.5" fill="#ffffff"/>
+<rect x="22" y="40" width="14" height="3" rx="1.5" fill="#ffffff" fill-opacity="0.8"/>
+</svg>
