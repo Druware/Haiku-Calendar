@@ -112,6 +112,16 @@ plain_font_height()
 }
 
 
+// A button showing a single symbol: as wide as it is tall, not the Interface
+// Kit's minimum width for a labelled button.
+void
+make_square(BButton* button)
+{
+	float side = button->PreferredSize().height;
+	button->SetExplicitSize(BSize(side, B_SIZE_UNSET));
+}
+
+
 }	// namespace
 
 
@@ -133,7 +143,8 @@ MainWindowContext::MainWindowContext()
 
 MainWindow::MainWindow(const MainWindowContext& context)
 	:
-	BWindow(BRect(100, 100, 999, 699), B_TRANSLATE("Calendar"),
+	// 1100 wide: the toolbar holds a week title across two years in full.
+	BWindow(BRect(100, 100, 1199, 699), B_TRANSLATE("Calendar"),
 		B_TITLED_WINDOW, B_ASYNCHRONOUS_CONTROLS
 			| B_AUTO_UPDATE_SIZE_LIMITS),
 	fContext(context),
@@ -166,6 +177,8 @@ MainWindow::MainWindow(const MainWindowContext& context)
 		new BMessage(kMsgPrevious));
 	fNextButton = new BButton(kUiMainToolbarNext, B_TRANSLATE(">"),
 		new BMessage(kMsgNext));
+	make_square(fPreviousButton);
+	make_square(fNextButton);
 	fTodayButton = new BButton(kUiMainToolbarToday, B_TRANSLATE("Today"),
 		new BMessage(kMsgToday));
 	fTitle = new BStringView(kUiMainToolbarTitle, "");
@@ -173,7 +186,6 @@ MainWindow::MainWindow(const MainWindowContext& context)
 	titleFont.SetSize(be_plain_font->Size() * 1.6f);
 	fTitle->SetFont(&titleFont);
 	fTitle->SetTruncation(B_TRUNCATE_MIDDLE);
-	fTitle->SetExplicitMinSize(BSize(plain_font_height() * 4, B_SIZE_UNSET));
 	fTitle->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
 	fSegments = new SegmentedControl(kUiMainToolbarViews,
 		new BMessage(kMsgSegment));
@@ -184,6 +196,7 @@ MainWindow::MainWindow(const MainWindowContext& context)
 	fNewButton = new BButton(kUiMainToolbarNew, B_TRANSLATE("+"),
 		new BMessage(kMsgNewEvent));
 	fNewButton->SetToolTip(B_TRANSLATE("New event"));
+	make_square(fNewButton);
 	// The Interface Kit has no placeholder text: the field is labelled.
 	fSearch = new BTextControl(kUiMainToolbarSearch, B_TRANSLATE("Search:"),
 		"", new BMessage(kMsgSearch));
@@ -806,6 +819,10 @@ MainWindow::_UpdateToolbar()
 {
 	fTitle->SetText(CalPeriodTitle(*fContext.calendar->locale,
 		(CalPeriod)fKind, fCursor).String());
+	// The whole title is the minimum: it truncates only below the window's
+	// minimum width. Setting it invalidates the layout.
+	fTitle->SetExplicitMinSize(BSize(ceilf(fTitle->StringWidth(
+		fTitle->Text())) + 2, B_SIZE_UNSET));
 	const char* previous = NULL;
 	const char* next = NULL;
 	switch (fKind) {

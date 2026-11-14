@@ -392,6 +392,40 @@ TEST(MainWindowStepsPeriodsAndGoesToToday)
 }
 
 
+// At the default frame the toolbar title is shown whole in English: weeks
+// that span two months or two years, and the longest month name.
+TEST(MainWindowTitleFitsAtTheDefaultSize)
+{
+	CalSystemLocale english("en", "en_US");
+	ShellRig rig;
+	CHECK(rig.Make("title"));
+	rig.context.locale = &english;
+	CHECK(rig.Open());
+	const struct {
+		CalDate		date;
+		const char*	item;
+	} cases[] = {
+		{ CalDate(2026, 12, 2), kUiMainViewWeek },
+		{ CalDate(2026, 12, 30), kUiMainViewWeek },
+		{ CalDate(2026, 9, 15), kUiMainViewMonth }
+	};
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		CHECK(post(rig, show_date(cases[i].date)));
+		CHECK(invoke_item(rig, cases[i].item));
+		CHECK(rig.Locked([&]() {
+			rig.window->Layout(true);
+			BStringView* title = dynamic_cast<BStringView*>(
+				rig.window->FindView(kUiMainToolbarTitle));
+			CHECK(title != NULL);
+			CHECK(title->Bounds().Width() + 1
+				>= title->StringWidth(title->Text()));
+			// The default frame holds the whole toolbar: it did not grow.
+			CHECK_EQ(rig.window->Frame().Width(), 1099);
+		}));
+	}
+}
+
+
 TEST(MainWindowMenusCarryTheShortcuts)
 {
 	ShellRig rig;
