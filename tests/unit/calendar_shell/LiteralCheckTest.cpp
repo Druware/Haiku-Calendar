@@ -18,7 +18,7 @@
 #include "UnitTest.h"
 
 #include "ShellSupport.h"
-#include "../harness/RunCommand.h"
+#include "../../support/RunCommand.h"
 
 
 namespace {

@@ -65,7 +65,7 @@
 #include "ViewInterface.h"
 #include "model/CalImport.h"
 #include "model/CalSettings.h"
-#include "../preferences/SettingsTestHook.h"
+#include "../testhook/SettingsTestHook.h"
 
 
 class BLooper;

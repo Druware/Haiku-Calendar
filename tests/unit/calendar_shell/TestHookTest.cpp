@@ -13,7 +13,7 @@
 #include "UnitTest.h"
 
 #include "ShellSupport.h"
-#include "../../../src/preferences/SettingsTestHook.h"
+#include "../../../src/testhook/SettingsTestHook.h"
 
 
 namespace {

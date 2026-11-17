@@ -19,4 +19,4 @@
 #include "../../../src/calendar/model/CalEventWriter.cpp"
 #include "../../../src/calendar/model/CalMove.cpp"
 #include "../../../src/calendar/model/CalUndo.cpp"
-#include "../mailstore/MailStoreTestUtil.cpp"
+#include "../../support/MailStoreTestUtil.cpp"

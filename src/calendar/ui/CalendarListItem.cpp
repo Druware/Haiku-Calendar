@@ -4,14 +4,13 @@
  */
 
 
-// The test hook is the Settings application's, compiled unchanged into the
-// Calendar (design D18, Q17): SettingsTestRow, which this row implements,
-// in every build, and SettingsTestHook in dev builds. It is compiled here,
-// in the one translation unit that needs SettingsTestRow, so that every
-// program and test runner that links the sidebar rows has it once. It must
-// come first: it includes the Settings UiNames.h, whose include guard is
-// the same as the Calendar's.
-#include "../../preferences/SettingsTestHook.cpp"
+// The test hook is a copy of the Enhanced Mail Settings application's
+// (src/testhook; design D18, Q17): SettingsTestRow, which this row
+// implements, in every build, and SettingsTestHook in dev builds. It is
+// compiled here, in the one translation unit that needs SettingsTestRow, so
+// that every program and test runner that links the sidebar rows has it
+// once.
+#include "../../testhook/SettingsTestHook.cpp"
 
 
 #include "CalendarListItem.h"

@@ -18,7 +18,7 @@
 #include <Rect.h>
 #include <String.h>
 
-#include "../../preferences/SettingsTestHook.h"
+#include "../../testhook/SettingsTestHook.h"
 #include "../model/CalColour.h"
 #include "../model/CalSources.h"
 

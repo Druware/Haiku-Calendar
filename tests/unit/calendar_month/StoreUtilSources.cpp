@@ -7,4 +7,4 @@
 // The scratch and attribute helpers of the mailstore tests.
 
 
-#include "../mailstore/MailStoreTestUtil.cpp"
+#include "../../support/MailStoreTestUtil.cpp"

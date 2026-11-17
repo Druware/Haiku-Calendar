@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-#include "../mailstore/MailStoreTestUtil.h"
+#include "../../support/MailStoreTestUtil.h"
 #include "UnitTest.h"
 
 #include "support/StoreTestSupport.h"

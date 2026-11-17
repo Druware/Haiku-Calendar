@@ -39,7 +39,7 @@
 
 #include <EnhancedMail/PimFiles.h>
 
-#include "../mailstore/MailStoreTestUtil.h"
+#include "../../support/MailStoreTestUtil.h"
 #include "UnitTest.h"
 
 #include "support/StoreTestSupport.h"

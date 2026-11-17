@@ -17,7 +17,7 @@
 #include "../../../src/calendar/model/CalQuery.cpp"
 #include "../../../src/calendar/model/CalEventStore.cpp"
 
-#include "../mailstore/MailStoreTestUtil.cpp"
+#include "../../support/MailStoreTestUtil.cpp"
 
 #include "support/StoreTestSupport.h"
 

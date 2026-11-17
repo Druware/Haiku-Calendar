@@ -1,0 +1,37 @@
+# Haiku Calendar
+
+The Calendar and Event applications of the Enhanced Mail daemon for Haiku, with their own build and package (`haiku_calendar`). They moved out of the Enhanced Mail repository on 2026-11-17 with their history; the program names and signatures (`EnhancedMailCalendar`, `EnhancedMailEvent`) are unchanged.
+
+- `src/calendar` builds `EnhancedMailCalendar`: the events the daemon syncs into `~/calendar` in day, week, month and year views, with editing, drags, search and a preview for `.ics` files. See `docs/design/calendar-app.md`.
+- `src/event` builds `EnhancedMailEvent`: one event file per window, sharing the Calendar's event window and model (`src/calendar/shared.mk`). See `docs/design/event-app.md`.
+
+Neither application talks to a server: they write event files and the daemon syncs them.
+
+## The Enhanced Mail kit
+
+Both applications link `libenhancedmail.so` and include its headers and its generated `BuildConfig.h` (signatures, dev or release names). The build takes them from a checkout of the Enhanced Mail repository, `EM_KIT_DIR` (default: `../EnhancedEmailDaemon`, else `/Data/Sources/repos/HaikuEnhancedMailDaemon`; set it for any other place); `make` builds the kit there first (`make -C $EM_KIT_DIR kit`). Without a checkout, a release build uses an installed `enhanced_mail_devel` package under `EM_PREFIX` (default `/boot/home/config`). The package requires `lib:libenhancedmail >= HC_KIT_MIN` (`config.mk`), so it installs only next to an `enhanced_mail` package with a compatible kit.
+
+## Building on Haiku
+
+Requires the Haiku development tools (gcc, make, rc, xres, mimeset, collectcatkeys) and the kit above.
+
+    make                       # dev build into build/dev/ (dev kit, -dev signatures)
+    make test                  # the unit runners and the package checks, dev build only
+    make test-<area>           # one runner, tests/unit/<area>
+    make RELEASE=1             # release build into build/release/
+    make package               # build/package/haiku_calendar-<version>-x86_64.hpkg
+    make clean
+
+There is no `make install`: the package is the only way to install. `tools/sync-to-box.sh` copies the tree to the Haiku box and runs make there (into `/Data/Sources/build/hc-<name>`); set `EM_KIT_DIR` on the make line to the mail tree built on the box.
+
+## Layout
+
+- `src/calendar`, `src/event` - the applications
+- `src/testhook` - a copy of the Enhanced Mail Settings application's UI test hook
+- `artwork` - the icons (SVG sources and the HVIF files the rdef templates import)
+- `tests/unit/<area>` - one test runner per area; `tests/harness` the test harness; `tests/support` shared test helpers
+- `packaging`, `tools/build-package.sh`, `tests/packaging` - the package and its checks
+
+## License
+
+MIT, see `LICENSE` and `THIRD_PARTY.md`.

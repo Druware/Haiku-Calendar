@@ -11,4 +11,4 @@
 
 
 #include "../calendar_edit/EditSupport.cpp"
-#include "../mailstore/MailStoreTestUtil.cpp"
+#include "../../support/MailStoreTestUtil.cpp"

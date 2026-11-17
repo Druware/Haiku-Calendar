@@ -25,7 +25,7 @@
 #include <EnhancedMail/PimFiles.h>
 #include <EnhancedMail/PimState.h>
 
-#include "../mailstore/MailStoreTestUtil.h"
+#include "../../support/MailStoreTestUtil.h"
 #include "../../../src/calendar/model/CalSources.h"
 
 
