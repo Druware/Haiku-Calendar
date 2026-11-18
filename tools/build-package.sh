@@ -4,7 +4,7 @@
 #
 # Builds the haiku_calendar test package (hpkg) from a release build. Run it
 # on the Haiku machine through "make package", which builds the release
-# first and passes the version, the kit floor and the kit's BuildConfig.h
+# first and passes the version, the kit version line and the kit's BuildConfig.h
 # from config.mk.
 #
 # Usage: tools/build-package.sh --version <version> --kit-min <version>
@@ -13,7 +13,7 @@
 #                               [-h | --help]
 #
 # What it does:
-# - refuses to run when not on Haiku or not on x86_64, when the package
+# - refuses to run when not on Haiku or not on x86_64 or arm64, when the package
 #   tool is missing, or when the build is not a complete release build
 #   against a release kit;
 # - stages the package tree fresh in <out>/stage (paths relative to
@@ -22,16 +22,16 @@
 # - renders <out>/PackageInfo from packaging/PackageInfo.in;
 # - checks the build and the staged tree for dev-only strings (the markers
 #   of tools/check-release-clean.sh);
-# - runs "package create" into <out>/haiku_calendar-<version>-x86_64.hpkg
+# - runs "package create" into <out>/haiku_calendar-<version>-<arch>.hpkg
 #   and prints "package info" and "package list -a" of it and its path.
-# It never installs or activates the package. The kit itself is not
-# packaged: it comes with the enhanced_mail package.
+# It never installs or activates the package. The kit is linked into the
+# programs statically, so the package does not require enhanced_mail.
 #
 # Exit status:
 #   0  the package was built
 #   1  a step failed (the message names it)
 #   2  usage error
-#   3  refused: not Haiku or x86_64, no package tool, not a release build,
+#   3  refused: not Haiku, x86_64 or arm64, no package tool, not a release build,
 #      incomplete build or sources, output exists without --force, or an
 #      output directory inside an installation location
 
@@ -60,9 +60,9 @@ Builds the haiku_calendar test package from a release build. Use
 package is never installed.
 
   --version <v>         package version, e.g. 0.1.0~test1-1
-  --kit-min <v>         oldest lib:libenhancedmail the package requires,
-                        e.g. 0.1.0~test5-1; must start with the
-                        kEmVersionString of the kit
+  --kit-min <v>         oldest kit the build accepts, e.g. 0.1.0~test5-1;
+                        must start with the kEmVersionString of the kit
+                        (a build check only: the kit is linked in)
   --build-config <file> the kit's BuildConfig.h the build used (release)
   --build-dir <dir>     package <dir> instead of build/release of this
                         checkout
@@ -164,9 +164,12 @@ done
 OS=$(uname -s)
 [ "$OS" = Haiku ] || refuse "this builds on Haiku only (uname -s: $OS)"
 MACHINE=$(uname -m)
-[ "$MACHINE" = x86_64 ] || refuse "only x86_64 is tested (uname -m:" \
-	"$MACHINE)"
-ARCH=x86_64
+# The Haiku architecture name of the machine; only these are tested.
+case $MACHINE in
+	x86_64) ARCH=x86_64 ;;
+	arm64|aarch64) ARCH=arm64 ;;
+	*) refuse "only x86_64 and arm64 are tested (uname -m: $MACHINE)" ;;
+esac
 command -v package >/dev/null 2>&1 \
 	|| refuse "the package tool is missing (it comes with Haiku)"
 
@@ -315,7 +318,7 @@ done
 say "rendering $INFO"
 # A script that is not shipped loses its entry (--allow-missing).
 sed -e "s|@PACKAGE_VERSION@|$VERSION|g" \
-	-e "s|@KIT_MIN@|$KIT_MIN|g" "$TEMPLATE" \
+	-e "s|@ARCH@|$ARCH|g" "$TEMPLATE" \
 	| awk -v post=$HAVE_POST_INSTALL -v pre=$HAVE_PRE_UNINSTALL '
 		/^post-install-scripts \{/ && post == 0 { skip = 1 }
 		/^pre-uninstall-scripts \{/ && pre == 0 { skip = 1 }

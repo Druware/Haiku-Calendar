@@ -397,6 +397,7 @@ TEST(MainWindowStepsPeriodsAndGoesToToday)
 TEST(MainWindowTitleFitsAtTheDefaultSize)
 {
 	CalSystemLocale english("en", "en_US");
+	PlainFontSize font(12);	// the expected 1099 px frame holds at 12pt
 	ShellRig rig;
 	CHECK(rig.Make("title"));
 	rig.context.locale = &english;
@@ -941,6 +942,7 @@ TEST(MainWindowMiniMonthFollowsTheCursor)
 
 TEST(MainWindowSettingsPersistAndRestore)
 {
+	PlainFontSize font(12);	// the expected frame pixels hold at 12pt
 	ShellRig rig;
 	CHECK(rig.Make("persist"));
 	CHECK(rig.Open());

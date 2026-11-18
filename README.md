@@ -9,7 +9,7 @@ Neither application talks to a server: they write event files and the daemon syn
 
 ## The Enhanced Mail kit
 
-Both applications link `libenhancedmail.so` and include its headers and its generated `BuildConfig.h` (signatures, dev or release names). The build takes them from a checkout of the Enhanced Mail repository, `EM_KIT_DIR` (default: `../EnhancedEmailDaemon`, else `/Data/Sources/repos/HaikuEnhancedMailDaemon`; set it for any other place); `make` builds the kit there first (`make -C $EM_KIT_DIR kit`). Without a checkout, a release build uses an installed `enhanced_mail_devel` package under `EM_PREFIX` (default `/boot/home/config`). The package requires `lib:libenhancedmail >= HC_KIT_MIN` (`config.mk`), so it installs only next to an `enhanced_mail` package with a compatible kit.
+Both applications link the kit statically (`libenhancedmail.a`, with the archives `libnetservices.a` and `libshared.a` of `haiku_devel` it needs) and include its headers and its generated `BuildConfig.h` (signatures, dev or release names). The build takes them from a checkout of the Enhanced Mail repository, `EM_KIT_DIR` (default: `../EnhancedEmailDaemon`, else `/Data/Sources/repos/HaikuEnhancedMailDaemon`; set it for any other place); `make` builds the kit there first (`make -C $EM_KIT_DIR kit`). Without a checkout, a release build uses an installed `enhanced_mail_devel` package under `EM_PREFIX` (default `/boot/home/config`; the archive in `develop/lib`). The `haiku_calendar` package therefore needs neither `enhanced_mail` nor `enhanced_mail_devel` at run time; `make package` refuses a kit whose version line is not the one of `HC_KIT_MIN` (`config.mk`).
 
 ## Building on Haiku
 
@@ -19,7 +19,7 @@ Requires the Haiku development tools (gcc, make, rc, xres, mimeset, collectcatke
     make test                  # the unit runners and the package checks, dev build only
     make test-<area>           # one runner, tests/unit/<area>
     make RELEASE=1             # release build into build/release/
-    make package               # build/package/haiku_calendar-<version>-x86_64.hpkg
+    make package               # build/package/haiku_calendar-<version>-<arch>.hpkg (x86_64 or arm64)
     make clean
 
 There is no `make install`: the package is the only way to install. `tools/sync-to-box.sh` copies the tree to the Haiku box and runs make there (into `/Data/Sources/build/hc-<name>`); set `EM_KIT_DIR` on the make line to the mail tree built on the box.

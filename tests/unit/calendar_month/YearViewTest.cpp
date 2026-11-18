@@ -115,6 +115,7 @@ TEST(YearDotsFromCounts)
 	CalFixedZone utc(0);
 	ViewRig rig("year_dots", new YearView("year"), &utc,
 		FakeCalLocale::UsLike(), kNow, 1000, 800);
+	rig.SetFontSize(12);	// the expected column counts hold at 12pt
 	put_year(rig);
 	rig.SetCursor(CalDate(2026, 11, 10));
 	CHECK(rig.Load());
@@ -150,6 +151,7 @@ TEST(YearColumnsFollowWidth)
 	CalFixedZone utc(0);
 	ViewRig rig("year_columns", new YearView("year"), &utc,
 		FakeCalLocale::UsLike(), kNow, 1000, 800);
+	rig.SetFontSize(12);	// the expected column counts hold at 12pt
 	rig.SetCursor(CalDate(2026, 11, 10));
 	CHECK(contains(rig.Describe(), "year 2026 columns 4 rows 3 "));
 

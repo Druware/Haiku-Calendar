@@ -46,7 +46,11 @@ fi
 
 TOP=$(cd "$(dirname "$0")/../.." && pwd) || exit 2
 PKG_NAME=haiku_calendar
-ARCH=x86_64
+# The Haiku architecture name, as tools/build-package.sh maps uname -m.
+case $(uname -m) in
+	arm64|aarch64) ARCH=arm64 ;;
+	*) ARCH=$(uname -m) ;;
+esac
 HPKG_NAME=$PKG_NAME-$VERSION-$ARCH.hpkg
 APP_REL=apps/HaikuCalendar
 # The kEmVersionString of the fixture kit (0.1.0 of 0.1.0~test5-1).
@@ -276,8 +280,11 @@ check_package()
 	grep -q '@[A-Z_]*@' "$pi" && fail ".PackageInfo has placeholders"
 	block "$pi" requires > "$out/requires"
 	grep -q '^haiku *>=' "$out/requires" || fail "requires lacks haiku"
-	grep -qx -- "lib:libenhancedmail >= $KIT_MIN" "$out/requires" \
-		|| fail "requires lacks lib:libenhancedmail >= $KIT_MIN"
+	# The kit is linked in: the package must not need the daemon's package.
+	grep -q 'enhanced_mail\|libenhancedmail' "$out/requires" \
+		&& fail "requires names the enhanced_mail kit"
+	grep -q "^architecture[ 	]*$ARCH\$" "$pi" \
+		|| fail ".PackageInfo architecture is not $ARCH"
 	for lib in lib:libstdc++ lib:libgcc_s; do
 		grep -qx -- "$lib" "$out/requires" || fail "requires lacks $lib"
 	done

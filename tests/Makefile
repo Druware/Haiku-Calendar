@@ -73,8 +73,8 @@ OBJECTS_$(1) := $$(patsubst $(TESTS_DIR)/unit/$(1)/%.cpp,\
 
 $(BIN_DIR)/UnitTests-$(1): $$(OBJECTS_$(1)) $(HARNESS_OBJ) $(KIT_LIB)
 	@mkdir -p $$(dir $$@)
-	$(CXX) -o $$@ $$(OBJECTS_$(1)) $(HARNESS_OBJ) $(TEST_LIBS) \
-		$$(UNIT_LIBS_$(1))
+	$(CXX) -o $$@ $$(OBJECTS_$(1)) $(HARNESS_OBJ) $$(UNIT_LIBS_$(1)) \
+		$(TEST_LIBS)
 
 $(OBJ_ROOT)/unit/$(1)/%.o: $(TESTS_DIR)/unit/$(1)/%.cpp $(BUILD_CONFIG_H)
 	@mkdir -p $$(dir $$@)

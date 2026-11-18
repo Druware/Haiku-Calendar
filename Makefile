@@ -18,7 +18,8 @@
 #                              a package
 #   make package               on Haiku: build the release (RELEASE=1 all,
 #                              check-release-clean) and the test package
-#                              build/package/haiku_calendar-<version>-x86_64.hpkg
+#                              build/package/haiku_calendar-<version>-<arch>.hpkg
+#                              (<arch>: x86_64 or arm64)
 #                              with tools/build-package.sh; always the
 #                              release, also without RELEASE=1; never
 #                              installs it. PACKAGE_ARGS passes options, for

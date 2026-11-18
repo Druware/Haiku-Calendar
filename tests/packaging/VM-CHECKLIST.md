@@ -16,7 +16,7 @@ Packages: `enhanced_mail-0.1.0~test5-1-x86_64.hpkg` and `enhanced_mail_devel-0.1
 1. Install test4 and restart; note `catattr META:PREF_APP ~/config/settings/mime_db/text/calendar`.
 2. Drop test5 and `haiku_calendar` into `~/config/packages`, remove test4; restart.
 3. No file conflict was reported; the hints of both signatures point into `apps/HaikuCalendar`; the preferred application of `text/calendar` is what step 1 noted; the Deskbar menu has no "EnhancedMail Calendar" or "EnhancedMail Event" entry any more.
-4. Record what the package daemon did while test4 and `haiku_calendar` were both present (VERIFY V3 of the split design: unsatisfied requirement, two programs with one signature).
+4. Record what the package daemon did while test4 and `haiku_calendar` were both present (VERIFY V3 of the split design: two programs with one signature).
 
 ## U-HC3 Remove haiku_calendar
 
@@ -26,7 +26,7 @@ Packages: `enhanced_mail-0.1.0~test5-1-x86_64.hpkg` and `enhanced_mail_devel-0.1
 ## U-HC4 Remove enhanced_mail while haiku_calendar is installed
 
 1. From U-HC1: remove the `enhanced_mail` hpkg.
-2. Record what `pkgman` and the package daemon do with `haiku_calendar` (its `lib:libenhancedmail` requirement is broken on purpose) and what `open application/x-vnd.Druware-EnhancedMailCalendar` does afterwards.
+2. `haiku_calendar` stays active (it has no `enhanced_mail` requirement: the kit is linked in); `open application/x-vnd.Druware-EnhancedMailCalendar` starts the Calendar on local files in `~/Calendar`. Record anything else `pkgman` or the package daemon report.
 
 ## Manual steps
 

@@ -1,8 +1,8 @@
 name			haiku_calendar
 version			@PACKAGE_VERSION@
-architecture		x86_64
+architecture		@ARCH@
 summary			"Calendar and Event applications for the Enhanced Mail daemon"
-description		"Test package of the Calendar and Event applications (Druware). They show and edit the event files the Enhanced Mail daemon syncs into ~/calendar (or, without a calendar account, local files in ~/Calendar), and open .ics files. Needs the enhanced_mail package. Read documentation/packages/haiku_calendar/TESTING.txt first."
+description		"Test package of the Calendar and Event applications (Druware). They show and edit the event files the Enhanced Mail daemon syncs into ~/calendar (or, without a calendar account, local files in ~/Calendar), and open .ics files. The Enhanced Mail kit is built in; the enhanced_mail package is optional. Read documentation/packages/haiku_calendar/TESTING.txt first."
 packager		"Druware <dru@druware.com>"
 vendor			"Druware"
 copyrights {
@@ -16,11 +16,11 @@ provides {
 	app:haiku_calendar = @PACKAGE_VERSION@
 	app:haiku_calendar_event = @PACKAGE_VERSION@
 }
-# lib:libenhancedmail comes only with enhanced_mail, so it implies that
-# package; KIT_MIN is the oldest kit whose ABI the applications assume.
+# The kit is linked statically: no enhanced_mail requirement, so the package
+# installs on a machine without the daemon. haiku provides the system
+# libraries the kit links (libbe, libmail, libbnetapi, libnetwork).
 requires {
 	haiku >= r1~beta6_hrev60072_799
-	lib:libenhancedmail >= @KIT_MIN@
 	lib:libstdc++
 	lib:libgcc_s
 }

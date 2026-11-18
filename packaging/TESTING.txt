@@ -1,7 +1,7 @@
 HAIKU CALENDAR - TEST PACKAGE
 =============================
 
-Package: haiku_calendar 0.1.0~test1 (x86_64)
+Package: haiku_calendar 0.1.0~test1 (x86_64 and arm64)
 Contact: dru@druware.com
 
 Thank you for testing. Please read this whole file once before you install. It is short.
@@ -18,19 +18,19 @@ This is a PRE-RELEASE, and the package is new: nobody except the author has inst
 WHAT YOU NEED
 -------------
 
-- Haiku R1/beta6 or RenkuOS, revision hrev60072_799 or newer, 64-bit (x86_64).
-- The enhanced_mail package, test5 or newer (enhanced_mail-0.1.0~test5-1-x86_64.hpkg). haiku_calendar needs its library; it does not work with test4 or older.
-- The hpkg file: haiku_calendar-0.1.0~test1-1-x86_64.hpkg
+- Haiku R1/beta6 or RenkuOS, revision hrev60072_799 or newer, 64-bit (x86_64 or arm64).
+- The hpkg file of your machine: haiku_calendar-0.1.0~test1-1-x86_64.hpkg or haiku_calendar-0.1.0~test1-1-arm64.hpkg.
+- The enhanced_mail package is not needed: the Calendar has the kit built in. Without it, the Calendar shows and edits local files in ~/Calendar; with it (test5 or newer), the events the daemon syncs.
 
 
 INSTALL
 -------
 
-Update enhanced_mail first, or both together. Copy both hpkg files into your home packages folder:
+Copy the hpkg file into your home packages folder (x86_64 shown):
 
-    cp enhanced_mail-0.1.0~test5-1-x86_64.hpkg haiku_calendar-0.1.0~test1-1-x86_64.hpkg ~/config/packages/
+    cp haiku_calendar-0.1.0~test1-1-x86_64.hpkg ~/config/packages/
 
-(or drag them into /boot/home/config/packages in Tracker). Remove the old enhanced_mail hpkg (test4) from that folder if it is still there. Do NOT put the files into /boot/system/packages.
+(or drag it into /boot/home/config/packages in Tracker). If you have enhanced_mail test4, update it to test5 or newer at the same time and remove the test4 hpkg from that folder: test4 still has its own Calendar and Event. Do NOT put the files into /boot/system/packages.
 
 Updating from enhanced_mail test4: Calendar and Event used to come with enhanced_mail ("EnhancedMail Calendar" and "EnhancedMail Event" in the Deskbar's Applications menu). They now come from haiku_calendar and are called "Haiku Calendar" and "Haiku Calendar Event" in that menu; the programs, their settings (~/config/settings/EnhancedMail/calendar.settings), your events in ~/calendar and the application that opens calendar files are unchanged.
 

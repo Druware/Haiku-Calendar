@@ -3,7 +3,8 @@
 #
 # Shared build configuration, included by every makefile in the tree.
 # Invoke make from the top level; sub-makes receive TOP and BUILD_DIR from it.
-# The applications link the Enhanced Mail kit (libenhancedmail) and use its
+# The applications link the Enhanced Mail kit statically (libenhancedmail.a),
+# so the package needs no enhanced_mail package, and use its
 # generated BuildConfig.h for their signatures and the build kind; this tree
 # generates nothing of its own.
 
@@ -17,8 +18,9 @@ HC_VERSION := 0.1.0
 # The name the application makefiles read (src/calendar, src/event).
 EM_VERSION := $(HC_VERSION)
 
-# The oldest kit package (lib:libenhancedmail of enhanced_mail) whose ABI the
-# applications may assume; rendered into the package's requires.
+# The oldest kit the applications build against; make package refuses a kit
+# of another version line (tools/build-package.sh). Not a package requirement:
+# the kit is linked in.
 HC_KIT_MIN := 0.1.0~test5-1
 
 # Version of the test package (make package): <HC_VERSION>~<pre><counter>-
@@ -49,7 +51,7 @@ else
     EM_PREFIX ?= /boot/home/config
     EM_HEADERS := $(EM_PREFIX)/develop/headers
     EM_GEN := $(EM_HEADERS)
-    EM_LIB_DIR := $(EM_PREFIX)/lib
+    EM_LIB_DIR := $(EM_PREFIX)/develop/lib
     EM_KIT_BUILD := true
 endif
 
@@ -57,7 +59,7 @@ BUILD_DIR ?= $(TOP)/build/$(CONFIG)
 LIB_DIR := $(EM_LIB_DIR)
 BIN_DIR := $(BUILD_DIR)/bin
 BUILD_CONFIG_H := $(EM_GEN)/EnhancedMail/BuildConfig.h
-KIT_LIB := $(EM_LIB_DIR)/libenhancedmail.so
+KIT_LIB := $(EM_LIB_DIR)/libenhancedmail.a
 
 CXX ?= g++
 RC ?= rc
@@ -73,14 +75,8 @@ CXXFLAGS += -std=gnu++17 -Wall -Wextra -Werror
 CXXFLAGS += -pipe
 CXXFLAGS += -I$(EM_HEADERS) -I$(EM_GEN)
 
-# Dev binaries find the kit in the mail checkout's build tree. Release
-# binaries find it as the enhanced_mail package installs it: for
-# <root>/apps/HaikuCalendar/<program>, $ORIGIN/../../lib is <root>/lib, where
-# packagefs merges every home package (see the mail repository's config.mk
-# for why a RUNPATH is needed at all).
-ifeq ($(CONFIG),dev)
-    KIT_RPATH := -Wl,-rpath,$(EM_LIB_DIR)
-else
-    KIT_RPATH := -Wl,-rpath,'$$ORIGIN/../../lib:$$ORIGIN/../lib'
-endif
-LINK_KIT := -L$(EM_LIB_DIR) -lenhancedmail $(KIT_RPATH)
+# The archive by path (the checkout's lib directory also holds the .so),
+# then what the kit itself links (the mail repository's config.mk, KIT_LIBS
+# and KIT_HTTP_LIBS); the two private archives come with haiku_devel.
+LINK_KIT := $(KIT_LIB) -lnetservices -lshared -lbe -lmail -lbnetapi \
+	-lnetwork -lroot
