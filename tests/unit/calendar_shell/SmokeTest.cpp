@@ -4,7 +4,7 @@
  */
 
 
-// Cross-process smoke of the dev EnhancedMailCalendar binary (section 7 of
+// Cross-process smoke of the dev Calendar binary (section 7 of
 // docs/design/calendar-app.md, calendar_shell): started with --test-hook,
 // a scratch calendar root and settings directory, a fixed clock and zone,
 // and a daemon signature nothing registers; its windows listed, a view
@@ -44,7 +44,7 @@ const char* const kNoDaemonSignature
 std::string
 calendar_binary()
 {
-	return std::string(EM_BUILD_DIR) + "/bin/EnhancedMailCalendar";
+	return std::string(EM_BUILD_DIR) + "/bin/Calendar";
 }
 
 
@@ -437,7 +437,7 @@ TEST(CalendarAppDrivenThroughTheHook)
 	CHECK(settings.HasFrame());
 	std::string output = shell_read_file(errors);
 	if (!output.empty())
-		fprintf(stderr, "stderr of EnhancedMailCalendar:\n%s\n",
+		fprintf(stderr, "stderr of Calendar:\n%s\n",
 			output.c_str());
 	CHECK(output.empty());
 }

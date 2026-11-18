@@ -6,7 +6,7 @@
 #define CALENDAR_APP_H
 
 
-// EnhancedMailCalendar, the Calendar application (docs/design/
+// Calendar, the Calendar application (docs/design/
 // calendar-app.md section 5, package CA-6). Registered as
 // kEmCalendarSignature with B_SINGLE_LAUNCH. It builds what every window
 // shares (the display zone, the clock, the locale, the calendar sources on
@@ -219,6 +219,8 @@ private:
 			BHandler*			fMoves;			// the drags' writes
 			BLocker				fSettingsLock;
 			bool				fAskBeforeDelete;	// this session
+			bool				fAccountCalendars;	// CalChooseRoot; true with
+											// --calendar-root
 			std::map<int32, entry_ref> fDeletes;	// waiting for an answer
 			int32				fNextDelete;
 			int32				fEventWindows;		// opened, for cascading

@@ -51,7 +51,7 @@ HPKG_NAME=$PKG_NAME-$VERSION-$ARCH.hpkg
 APP_REL=apps/HaikuCalendar
 # The kEmVersionString of the fixture kit (0.1.0 of 0.1.0~test5-1).
 KIT_VERSION=${KIT_MIN%%[~-]*}
-PROGRAMS="EnhancedMailCalendar EnhancedMailEvent"
+PROGRAMS="Calendar Event"
 DEV_SUFFIX=-dev
 MARKERS=$(sed -n 's/^MARKERS="\(.*\)"$/\1/p' \
 	"$TOP/tools/check-release-clean.sh")
@@ -240,8 +240,8 @@ check_package()
 		[ "$mode" = -rwxr-xr-x ] || fail "$f has mode '$mode', expected 755"
 	done
 	# The Deskbar entries resolve to the programs inside the package.
-	for e in "Haiku Calendar:EnhancedMailCalendar" \
-			"Haiku Calendar Event:EnhancedMailEvent"; do
+	for e in "Haiku Calendar:Calendar" \
+			"Haiku Calendar Event:Event"; do
 		link=$x/data/deskbar/menu/Applications/${e%%:*}
 		[ "$(readlink "$link")" = "../../../../$APP_REL/${e#*:}" ] \
 				&& [ -f "$link" ] \

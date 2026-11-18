@@ -4,7 +4,7 @@
  */
 
 
-// EnhancedMailCalendar: the Calendar application of the Enhanced Mail
+// Calendar: the Calendar application of the Enhanced Mail
 // Daemon (docs/design/calendar-app.md).
 
 

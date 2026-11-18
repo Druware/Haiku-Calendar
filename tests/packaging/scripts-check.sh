@@ -187,9 +187,9 @@ make_program()
 	chmod 755 "$1"
 	addattr -t mime BEOS:APP_SIG "$2" "$1"
 }
-make_program "$APPDIR/EnhancedMailCalendar" \
+make_program "$APPDIR/Calendar" \
 	application/x-vnd.Druware-EnhancedMailCalendar
-make_program "$APPDIR/EnhancedMailEvent" \
+make_program "$APPDIR/Event" \
 	application/x-vnd.Druware-EnhancedMailEvent
 APPDIR_P=$(cd "$APPDIR" && pwd -P)
 
@@ -222,8 +222,8 @@ begin "post-install dry run changes nothing"
 before=$(snapshot)
 script "$POST" EM_PKG_DRY_RUN=1
 expect_status 0
-expect_output "would run: mimeset --apps -f -m $DB $APPDIR/EnhancedMailCalendar"
-expect_output "would run: mimeset --apps -f -m $DB $APPDIR/EnhancedMailEvent"
+expect_output "would run: mimeset --apps -f -m $DB $APPDIR/Calendar"
+expect_output "would run: mimeset --apps -f -m $DB $APPDIR/Event"
 expect_same "$before" "$(snapshot)" "the dry run changed the scratch root"
 expect_no_calls
 end
@@ -231,8 +231,8 @@ end
 begin "post-install sets the hints to the packaged programs"
 script "$POST"
 expect_status 0
-expect_attr "$CALENDAR_ENTRY" META:PPATH "$APPDIR_P/EnhancedMailCalendar"
-expect_attr "$EVENT_ENTRY" META:PPATH "$APPDIR_P/EnhancedMailEvent"
+expect_attr "$CALENDAR_ENTRY" META:PPATH "$APPDIR_P/Calendar"
+expect_attr "$EVENT_ENTRY" META:PPATH "$APPDIR_P/Event"
 expect_attr "$DB/text/calendar" META:PREF_APP \
 	application/x-vnd.Druware-EnhancedMailCalendar
 grep -q 'post-install: haiku_calendar post-install done' "$LOGFILE" \
@@ -251,11 +251,11 @@ expect_no_calls
 end
 
 begin "post-install warns about a missing program and goes on"
-mv "$APPDIR/EnhancedMailEvent" "$SCRATCH/EnhancedMailEvent.away"
+mv "$APPDIR/Event" "$SCRATCH/Event.away"
 script "$POST"
 expect_status 0
-expect_output "WARNING: $APPDIR/EnhancedMailEvent is missing; not registered"
-mv "$SCRATCH/EnhancedMailEvent.away" "$APPDIR/EnhancedMailEvent"
+expect_output "WARNING: $APPDIR/Event is missing; not registered"
+mv "$SCRATCH/Event.away" "$APPDIR/Event"
 expect_no_calls
 end
 

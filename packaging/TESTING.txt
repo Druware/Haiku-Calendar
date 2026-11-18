@@ -39,7 +39,7 @@ CHECK THAT IT WORKS
 -------------------
 
 - The Deskbar's Applications menu has "Haiku Calendar" and "Haiku Calendar Event". Both open.
-- In Terminal: catattr META:PPATH ~/config/settings/mime_db/application/x-vnd.druware-enhancedmailcalendar names /boot/home/config/apps/HaikuCalendar/EnhancedMailCalendar.
+- In Terminal: catattr META:PPATH ~/config/settings/mime_db/application/x-vnd.druware-enhancedmailcalendar names /boot/home/config/apps/HaikuCalendar/Calendar.
 - With calendar sync on in Enhanced Mail's Settings, the Calendar shows the account's events.
 
 

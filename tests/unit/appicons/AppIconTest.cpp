@@ -5,7 +5,7 @@
 
 
 // The application icons of the built binaries ("make all" builds them
-// before the tests): EnhancedMailCalendar and EnhancedMailEvent carry the
+// before the tests): Calendar and Event carry the
 // vector icon ("BEOS:ICON") of artwork/hvif byte for byte, which their rdef
 // templates import, and declare their supported type in release builds
 // only.
@@ -82,7 +82,7 @@ check_icon(const char* binary, const char* artworkPath)
 // dev application as its preferred handler).
 TEST(CalendarCarriesItsIcon)
 {
-	const char* binary = EM_BUILD_DIR "/bin/EnhancedMailCalendar";
+	const char* binary = EM_BUILD_DIR "/bin/Calendar";
 	check_icon(binary, EM_TOP_DIR "/artwork/hvif/Calendar.hvif");
 
 	BFile file(binary, B_READ_ONLY);
@@ -99,7 +99,7 @@ TEST(CalendarCarriesItsIcon)
 // the Calendar, declares text/calendar in release builds only.
 TEST(EventCarriesItsIcon)
 {
-	const char* binary = EM_BUILD_DIR "/bin/EnhancedMailEvent";
+	const char* binary = EM_BUILD_DIR "/bin/Event";
 	check_icon(binary, EM_TOP_DIR "/artwork/hvif/Event.hvif");
 
 	BFile file(binary, B_READ_ONLY);

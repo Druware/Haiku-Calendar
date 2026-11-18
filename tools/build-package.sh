@@ -35,14 +35,14 @@
 #      incomplete build or sources, output exists without --force, or an
 #      output directory inside an installation location
 
-PROGRAMS="EnhancedMailCalendar EnhancedMailEvent"
+PROGRAMS="Calendar Event"
 PKG_NAME=haiku_calendar
 APP_REL=apps/HaikuCalendar
 # Deskbar menu entries: "<entry name>:<program>". Not the "EnhancedMail
 # Calendar" and "EnhancedMail Event" of enhanced_mail test4, so the two
 # packages never claim the same file.
-DESKBAR_ENTRIES="Haiku Calendar:EnhancedMailCalendar
-Haiku Calendar Event:EnhancedMailEvent"
+DESKBAR_ENTRIES="Haiku Calendar:Calendar
+Haiku Calendar Event:Event"
 POST_INSTALL_REL=boot/post-install/haiku_calendar.sh
 PRE_UNINSTALL_REL=boot/pre-uninstall/haiku_calendar.sh
 DOC_REL=documentation/packages/$PKG_NAME

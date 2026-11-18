@@ -4,12 +4,12 @@ Copied on 2026-11-17 from section 9d of `docs/HARDWARE-TEST.md` of the Enhanced 
 
 ## 9d. Calendar application
 
-The `haiku_calendar` package carries `EnhancedMailCalendar`, the Calendar application (`docs/design/calendar-app.md`; these are its manual checks M1 to M9 of section 7). It shows the event files of section 9a in `~/calendar/<account>/<calendar>/` in day, week, month and year views and edits them. It never talks to a server: it writes files and the daemon syncs them, so these steps need the calendar sync of 9a to work, and the account of 9a is the one to use. Use the throwaway Outlook.com account, never the main one. Printing (M9) is not built in this version.
+The `haiku_calendar` package carries `Calendar`, the Calendar application (`docs/design/calendar-app.md`; these are its manual checks M1 to M9 of section 7). It shows the event files of section 9a in `~/calendar/<account>/<calendar>/` in day, week, month and year views and edits them. It never talks to a server: it writes files and the daemon syncs them, so these steps need the calendar sync of 9a to work, and the account of 9a is the one to use. Use the throwaway Outlook.com account, never the main one. Printing (M9) is not built in this version.
 
 What was tested before the hardware, on the dev box on 2026-11-11: the unit and window areas of the Calendar, the integration area `calendar_e2e` (the Calendar's own model, views and windows with the real graph calendar sync against the mock Graph server: 9 of 9 scenarios passed, plus its linked-root case) and the acceptance run `tests/acceptance/calendar` (the real dev Calendar, driven through its dev test hook, with the real dev daemon on `~/calendar-dev`, which was a symbolic link to a scratch volume: 173 checks passed, none failed). The release build is the first one that touches the real `~/calendar`, and nothing below has been run against Outlook.com yet.
 
 Before starting:
-- Install `haiku_calendar` (`packaging/TESTING.txt`) next to `enhanced_mail` test5 or newer; `EnhancedMailCalendar` is in `~/config/apps/HaikuCalendar` and the Deskbar's Applications menu has a "Haiku Calendar" item.
+- Install `haiku_calendar` (`packaging/TESTING.txt`) next to `enhanced_mail` test5 or newer; `Calendar` is in `~/config/apps/HaikuCalendar` and the Deskbar's Applications menu has a "Haiku Calendar" item.
 - The calendar service is on for the account and the first calendar sync has run (9a): `~/calendar/<account>/` holds a calendar folder with `.ics` files.
 - Have on the server, made in Outlook on the web: one single event in the coming days, one weekly series, one all-day event, one event with a location.
 
@@ -37,7 +37,7 @@ After the test: the Calendar keeps its window, view, ticks and colours in `~/con
 
 ### Event application
 
-The package also carries `EnhancedMailEvent`, the Event application (`docs/design/event-app.md` Part C): one event per window, with the Calendar's own event window and import preview. It is in `~/config/apps/HaikuCalendar` and the Deskbar's Applications menu has a "Haiku Calendar Event" item. Event declares `text/calendar` as a supported type only and never makes itself the type's preferred application; the package runs no register step for it.
+The package also carries `Event`, the Event application (`docs/design/event-app.md` Part C): one event per window, with the Calendar's own event window and import preview. It is in `~/config/apps/HaikuCalendar` and the Deskbar's Applications menu has a "Haiku Calendar Event" item. Event declares `text/calendar` as a supported type only and never makes itself the type's preferred application; the package runs no register step for it.
 
 1. **E1 New event.** Choose Event in the Deskbar menu: a new event window opens at the next full hour. Save it into the account's calendar; the file appears in `~/calendar/<account>/<calendar>/` and, after the next calendar sync, in Outlook on the web.
 2. **E2 Open an event.** In Tracker, open an event file of `~/calendar/<account>/<calendar>/` with Event (Open With). Change the title and Save; the Calendar, if open, shows the new title, and the daemon pushes the change.

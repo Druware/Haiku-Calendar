@@ -9,7 +9,7 @@
 # window tests exercise exactly that code. main.cpp, which makes the real
 # views, is not linked: the tests host a placeholder view. The
 # cross-process tests start the dev application itself,
-# $(BIN_DIR)/EnhancedMailCalendar, built by "make all".
+# $(BIN_DIR)/Calendar, built by "make all".
 
 CAL_SHELL_SRC := $(TOP)/src/calendar
 CAL_SHELL_OUT := $(FIXTURE_OUT_DIR)

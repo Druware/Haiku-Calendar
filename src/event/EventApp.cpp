@@ -24,6 +24,7 @@
 #include "model/CalEventWriter.h"
 #include "model/CalImport.h"
 #include "model/CalLocale.h"
+#include "model/CalMode.h"
 #include "model/CalSettings.h"
 #include "model/CalSources.h"
 #include "model/CalSyncNudge.h"
@@ -85,6 +86,7 @@ EventApp::EventApp()
 	fReady(false),
 	fHadFiles(false),
 	fAskBeforeDelete(true),
+	fAccountCalendars(true),
 	fZone(NULL),
 	fClock(NULL),
 	fLocale(NULL),
@@ -379,15 +381,19 @@ EventApp::MessageReceived(BMessage* message)
 status_t
 EventApp::_Setup()
 {
-	if (!fOptions.calendarRoot.IsEmpty())
-		fRoot.SetTo(fOptions.calendarRoot.String());
-	else if (EmPaths::CalendarRoot(&fRoot) != B_OK)
-		return B_ENTRY_NOT_FOUND;
+	// The settings directory first: its accounts choose the root.
 	if (!fOptions.settingsDir.IsEmpty())
 		fSettingsDirectory.SetTo(fOptions.settingsDir.String());
 	else if (EmPaths::SettingsDirectory(&fSettingsDirectory, true) != B_OK)
 		return B_ENTRY_NOT_FOUND;
-	if (fRoot.InitCheck() != B_OK || fSettingsDirectory.InitCheck() != B_OK)
+	if (fSettingsDirectory.InitCheck() != B_OK)
+		return B_ENTRY_NOT_FOUND;
+	if (!fOptions.calendarRoot.IsEmpty())
+		fRoot.SetTo(fOptions.calendarRoot.String());
+	else if (CalChooseRoot(fSettingsDirectory.Path(), &fRoot,
+			&fAccountCalendars) != B_OK)
+		return B_ENTRY_NOT_FOUND;
+	if (fRoot.InitCheck() != B_OK)
 		return B_ENTRY_NOT_FOUND;
 
 	fZone = new CalSystemZone();
@@ -427,6 +433,7 @@ EventApp::_Context()
 	context.application = BMessenger(this);
 	context.defaultCalendar = settings.DefaultCalendar();
 	context.confirmDeletes = fAskBeforeDelete && settings.ConfirmDeletes();
+	context.accountCalendars = fAccountCalendars;
 	return context;
 }
 

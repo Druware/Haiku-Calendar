@@ -7,7 +7,7 @@
 # which holds the import window and the cal:io handler) compiled into
 # objects of their own that are linked into the runner, as the
 # calendar_editor area does. The cross-process tests start the dev
-# application itself, $(BIN_DIR)/EnhancedMailCalendar, built by "make all".
+# application itself, $(BIN_DIR)/Calendar, built by "make all".
 
 CAL_OPEN_SRC := $(TOP)/src/calendar
 CAL_OPEN_OUT := $(FIXTURE_OUT_DIR)

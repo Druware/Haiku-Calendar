@@ -39,6 +39,7 @@
 #include "model/CalEventStore.h"
 #include "model/CalEventWriter.h"
 #include "model/CalLocale.h"
+#include "model/CalMode.h"
 #include "model/CalQuery.h"
 #include "model/CalSources.h"
 #include "model/CalSyncNudge.h"
@@ -243,6 +244,7 @@ CalendarApp::CalendarApp(CalViewFactory* views)
 	fMoves(NULL),
 	fSettingsLock("calendar settings"),
 	fAskBeforeDelete(true),
+	fAccountCalendars(true),
 	fNextDelete(1),
 	fEventWindows(0),
 	fReady(false)
@@ -641,15 +643,19 @@ CalendarApp::TestOpen(const BMessage& request)
 status_t
 CalendarApp::_Setup()
 {
-	if (!fOptions.calendarRoot.IsEmpty())
-		fRoot.SetTo(fOptions.calendarRoot.String());
-	else if (EmPaths::CalendarRoot(&fRoot) != B_OK)
-		return B_ENTRY_NOT_FOUND;
+	// The settings directory first: its accounts choose the root.
 	if (!fOptions.settingsDir.IsEmpty())
 		fSettingsDirectory.SetTo(fOptions.settingsDir.String());
 	else if (EmPaths::SettingsDirectory(&fSettingsDirectory, true) != B_OK)
 		return B_ENTRY_NOT_FOUND;
-	if (fRoot.InitCheck() != B_OK || fSettingsDirectory.InitCheck() != B_OK)
+	if (fSettingsDirectory.InitCheck() != B_OK)
+		return B_ENTRY_NOT_FOUND;
+	if (!fOptions.calendarRoot.IsEmpty())
+		fRoot.SetTo(fOptions.calendarRoot.String());
+	else if (CalChooseRoot(fSettingsDirectory.Path(), &fRoot,
+			&fAccountCalendars) != B_OK)
+		return B_ENTRY_NOT_FOUND;
+	if (fRoot.InitCheck() != B_OK)
 		return B_ENTRY_NOT_FOUND;
 
 	// A missing or unreadable file leaves every setting at its default.
@@ -712,7 +718,8 @@ CalendarApp::_Setup()
 	context.settingsLock = &fSettingsLock;
 	context.settingsDirectory = fSettingsDirectory.Path();
 	context.views = fViewFactory;
-	context.sync = fSyncSink;
+	// No account syncs calendars: nothing for "Sync now" to do.
+	context.sync = fAccountCalendars ? fSyncSink : NULL;
 	context.application = BMessenger(this);
 	MainWindow* window = new MainWindow(context);
 	fWindow = BMessenger(window);
@@ -746,6 +753,7 @@ CalendarApp::_EventWindowContext()
 		context.defaultCalendar = fSettings.DefaultCalendar();
 	}
 	context.confirmDeletes = fAskBeforeDelete;
+	context.accountCalendars = fAccountCalendars;
 	return context;
 }
 
@@ -851,9 +859,11 @@ CalendarApp::_Delete(BMessage* message)
 		return;
 	}
 	BAlert* alert = new BAlert(B_TRANSLATE("Delete event"),
-		B_TRANSLATE("The event is moved to the Trash and removed from the "
-			"server at the next sync. The first removal after setting up "
-			"the account has to be approved with emctl or Settings."),
+		fAccountCalendars
+			? B_TRANSLATE("The event is moved to the Trash and removed from "
+				"the server at the next sync. The first removal after setting "
+				"up the account has to be approved with emctl or Settings.")
+			: B_TRANSLATE("The event is moved to the Trash."),
 		B_TRANSLATE("Cancel"), B_TRANSLATE("Move to Trash, do not ask again"),
 		B_TRANSLATE("Move to Trash"), B_WIDTH_AS_USUAL, B_WARNING_ALERT);
 	alert->SetShortcut(kDeleteCancel, B_ESCAPE);

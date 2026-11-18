@@ -277,6 +277,8 @@ struct EventWindowContext {
 	BMessenger					application;	// invalid: be_app_messenger
 	BString						defaultCalendar;	// a key, or ""
 	bool						confirmDeletes;
+	bool						accountCalendars;	// false: local files only, the
+												// calendar menus are hidden
 };
 
 

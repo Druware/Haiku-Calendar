@@ -1014,7 +1014,8 @@ EventWindowContext::EventWindowContext()
 	locale(NULL),
 	sources(NULL),
 	store(NULL),
-	confirmDeletes(true)
+	confirmDeletes(true),
+	accountCalendars(true)
 {
 }
 
@@ -1333,6 +1334,8 @@ EventWindow::_Build()
 	set_visible(fRepeat, false);
 	set_visible(fSyncLine, false);
 	set_visible(fError, false);
+	// Without account calendars there is only the local one to choose.
+	set_visible(fCalendarField, fContext.accountCalendars);
 	_BuildAlertMenu(kCalAlertNone);
 
 	if (fContext.store != NULL) {
@@ -2156,6 +2159,7 @@ ImportWindow::_Build()
 
 	SetDefaultButton(fAddButton);
 	set_visible(fError, false);
+	set_visible(fCalendarField, fContext.accountCalendars);
 }
 
 

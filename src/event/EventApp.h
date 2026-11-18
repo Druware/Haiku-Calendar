@@ -6,7 +6,7 @@
 #define EVENT_APP_H
 
 
-// EnhancedMailEvent, the Event application (docs/design/note-event-apps.md
+// Event, the Event application (docs/design/note-event-apps.md
 // Part C): edits one event per window with the Calendar's own EventWindow
 // (src/calendar/shared.mk). Registered as kEmEventSignature with
 // B_SINGLE_LAUNCH. It builds what the Calendar builds for its event windows
@@ -129,6 +129,8 @@ private:
 			BPath				fRoot;
 			BPath				fSettingsDirectory;
 			bool				fAskBeforeDelete;	// this session
+			bool				fAccountCalendars;	// CalChooseRoot; true with
+											// --calendar-root
 			CalZone*			fZone;
 			CalClock*			fClock;
 			CalLocale*			fLocale;

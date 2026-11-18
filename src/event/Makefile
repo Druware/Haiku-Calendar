@@ -1,7 +1,7 @@
 # Copyright 2026, Druware.
 # Distributed under the terms of the MIT License.
 #
-# EnhancedMailEvent, the Event application (docs/design/note-event-apps.md
+# Event, the Event application (docs/design/note-event-apps.md
 # Part C). Built by the top-level "apps" target after the kit. Its own
 # sources are the *.cpp of this directory; the event window, the model and
 # the icons are the Calendar's (src/calendar/shared.mk), compiled again
@@ -17,7 +17,7 @@ include $(TOP)/src/calendar/shared.mk
 
 SRC_DIR := $(TOP)/src/event
 OBJ_DIR := $(BUILD_DIR)/obj/event
-APP := $(BIN_DIR)/EnhancedMailEvent
+APP := $(BIN_DIR)/Event
 
 OWN_SOURCES := $(sort $(notdir $(wildcard $(SRC_DIR)/*.cpp)))
 OBJECTS := $(addprefix $(OBJ_DIR)/, $(OWN_SOURCES:.cpp=.o)) \
@@ -25,8 +25,8 @@ OBJECTS := $(addprefix $(OBJ_DIR)/, $(OWN_SOURCES:.cpp=.o)) \
 
 EVENT_CXXFLAGS := $(CXXFLAGS) -I$(SRC_DIR) $(CAL_SHARED_FLAGS)
 
-RDEF := $(OBJ_DIR)/EnhancedMailEvent.rdef
-RSRC := $(OBJ_DIR)/EnhancedMailEvent.rsrc
+RDEF := $(OBJ_DIR)/Event.rdef
+RSRC := $(OBJ_DIR)/Event.rsrc
 VERSION_PARTS := $(subst ., ,$(EM_VERSION))
 
 LIBS := $(LINK_KIT) -lbe -ltracker -llocalestub -lroot
@@ -62,7 +62,7 @@ else
     RDEF_FILTER :=
 endif
 
-$(RDEF): $(SRC_DIR)/EnhancedMailEvent.rdef.in $(BUILD_CONFIG_H) \
+$(RDEF): $(SRC_DIR)/Event.rdef.in $(BUILD_CONFIG_H) \
 		$(TOP)/config.mk
 	@mkdir -p $(dir $@)
 	@signature=$$(sed -n 's/^static const char\* const kEmEventSignature = "\(.*\)";$$/\1/p' $(BUILD_CONFIG_H)); \

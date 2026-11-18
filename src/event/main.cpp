@@ -4,7 +4,7 @@
  */
 
 
-// EnhancedMailEvent: the Event application of the Enhanced Mail Daemon
+// Event: the Event application of the Enhanced Mail Daemon
 // (docs/design/note-event-apps.md Part C).
 
 

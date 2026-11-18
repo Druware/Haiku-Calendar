@@ -1,7 +1,7 @@
 # Copyright 2026, Druware.
 # Distributed under the terms of the MIT License.
 #
-# EnhancedMailCalendar, the Calendar application (docs/design/
+# Calendar, the Calendar application (docs/design/
 # calendar-app.md section 5). Built by the top-level "apps" target after the
 # kit. Every *.cpp in this directory, model/, layout/ and ui/ is part of it;
 # the test areas tests/unit/calendar_* compile the same sources into their
@@ -17,7 +17,7 @@ include $(TOP)/config.mk
 
 SRC_DIR := $(TOP)/src/calendar
 OBJ_DIR := $(BUILD_DIR)/obj/calendar
-APP := $(BIN_DIR)/EnhancedMailCalendar
+APP := $(BIN_DIR)/Calendar
 
 SOURCES := $(sort $(patsubst $(SRC_DIR)/%,%,$(wildcard $(SRC_DIR)/*.cpp \
 	$(SRC_DIR)/model/*.cpp $(SRC_DIR)/layout/*.cpp $(SRC_DIR)/ui/*.cpp)))
@@ -26,8 +26,8 @@ OBJECTS := $(addprefix $(OBJ_DIR)/, $(SOURCES:.cpp=.o))
 CALENDAR_CXXFLAGS := $(CXXFLAGS) -I$(SRC_DIR) -I$(SRC_DIR)/model \
 	-I$(SRC_DIR)/layout -I$(SRC_DIR)/ui
 
-RDEF := $(OBJ_DIR)/EnhancedMailCalendar.rdef
-RSRC := $(OBJ_DIR)/EnhancedMailCalendar.rsrc
+RDEF := $(OBJ_DIR)/Calendar.rdef
+RSRC := $(OBJ_DIR)/Calendar.rsrc
 VERSION_PARTS := $(subst ., ,$(EM_VERSION))
 
 LIBS := $(LINK_KIT) -lbe -ltracker -llocalestub -lroot
@@ -62,7 +62,7 @@ endif
 
 # The signature comes from the generated BuildConfig.h, so dev and release
 # names are defined in one place (the top-level Makefile).
-$(RDEF): $(SRC_DIR)/EnhancedMailCalendar.rdef.in $(BUILD_CONFIG_H) \
+$(RDEF): $(SRC_DIR)/Calendar.rdef.in $(BUILD_CONFIG_H) \
 		$(TOP)/config.mk
 	@mkdir -p $(dir $@)
 	@signature=$$(sed -n 's/^static const char\* const kEmCalendarSignature = "\(.*\)";$$/\1/p' $(BUILD_CONFIG_H)); \

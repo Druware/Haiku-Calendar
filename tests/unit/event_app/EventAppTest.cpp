@@ -7,7 +7,7 @@
 // The Event application (package EV-1, docs/design/note-event-apps.md
 // Part C). In process: the options, the decision for a file, the next full
 // hour and the settings the windows report. Cross process, the dev
-// EnhancedMailEvent binary with a scratch calendar root: a file below the
+// Event binary with a scratch calendar root: a file below the
 // root opens one event window (a second open of the same file brings it
 // forward), a file elsewhere the import window, no file a new event, and
 // the application quits after its last window; the binary carries its
@@ -129,7 +129,7 @@ quote(const std::string& text)
 std::string
 event_binary()
 {
-	return std::string(EM_BUILD_DIR) + "/bin/EnhancedMailEvent";
+	return std::string(EM_BUILD_DIR) + "/bin/Event";
 }
 
 
@@ -276,14 +276,14 @@ close_windows(const BMessenger& app)
 
 TEST(EventParsesOptions)
 {
-	const char* plain[] = { "EnhancedMailEvent", "a.ics", "", "/b.ics" };
+	const char* plain[] = { "Event", "a.ics", "", "/b.ics" };
 	EventOptions options;
 	CHECK_STATUS(EventApp::ParseOptions(4, plain, &options), B_OK);
 	CHECK_EQ(options.files.CountStrings(), 2);
 	CHECK_STR_EQ(options.files.StringAt(0).String(), "a.ics");
 	CHECK_STR_EQ(options.daemonSignature.String(), kEmDaemonSignature);
 
-	const char* all[] = { "EnhancedMailEvent", "--calendar-root", "/r",
+	const char* all[] = { "Event", "--calendar-root", "/r",
 		"--settings-dir", "/s", "--daemon", "application/x-test", "c.ics" };
 	EventOptions full;
 	CHECK_STATUS(EventApp::ParseOptions(8, all, &full), B_OK);
@@ -292,12 +292,12 @@ TEST(EventParsesOptions)
 	CHECK_STR_EQ(full.daemonSignature.String(), "application/x-test");
 	CHECK_EQ(full.files.CountStrings(), 1);
 
-	const char* relative[] = { "EnhancedMailEvent", "--calendar-root", "r" };
+	const char* relative[] = { "Event", "--calendar-root", "r" };
 	EventOptions bad;
 	CHECK_STATUS(EventApp::ParseOptions(3, relative, &bad), B_BAD_VALUE);
-	const char* unknown[] = { "EnhancedMailEvent", "--zone", "+01:00" };
+	const char* unknown[] = { "Event", "--zone", "+01:00" };
 	CHECK_STATUS(EventApp::ParseOptions(3, unknown, &bad), B_BAD_VALUE);
-	const char* missing[] = { "EnhancedMailEvent", "--settings-dir" };
+	const char* missing[] = { "Event", "--settings-dir" };
 	CHECK_STATUS(EventApp::ParseOptions(2, missing, &bad), B_BAD_VALUE);
 }
 

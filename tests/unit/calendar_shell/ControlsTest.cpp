@@ -304,13 +304,13 @@ TEST(MiniMonthViewGrid)
 TEST(CalendarAppOptions)
 {
 	CalendarOptions options;
-	const char* plain[] = { "EnhancedMailCalendar" };
+	const char* plain[] = { "Calendar" };
 	CHECK_STATUS(CalendarApp::ParseOptions(1, plain, &options), B_OK);
 	CHECK(!options.testHook);
 	CHECK(!options.hasNow);
 	CHECK_STR_EQ(options.daemonSignature.String(), kEmDaemonSignature);
 
-	const char* all[] = { "EnhancedMailCalendar", "--test-hook",
+	const char* all[] = { "Calendar", "--test-hook",
 		"--calendar-root", "/tmp/cal", "--settings-dir", "/tmp/set",
 		"--daemon", "application/x-vnd.test-daemon", "--now",
 		"2026-11-10T10:20:00Z", "--zone", "+01:30", "invite.ics" };

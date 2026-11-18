@@ -7,11 +7,11 @@
 # package has been activated in the user installation location
 # (~/config/packages); it may run more than once, so it is idempotent.
 #
-# What it does: registers EnhancedMailCalendar and EnhancedMailEvent with
-# "mimeset --apps -f" (user MIME database): the app hints of their
-# signatures and, in release builds, text/calendar as a supported type. It
-# never makes either the preferred application of text/calendar and never
-# touches calendar.settings or ~/calendar. Warnings never make it fail.
+# What it does: registers Calendar and Event with "mimeset --apps -f"
+# (user MIME database): the app hints of their signatures and, in release
+# builds, text/calendar as a supported type. It never
+# makes either the preferred application of text/calendar and never touches
+# calendar.settings or ~/calendar. Warnings never make it fail.
 #
 # Environment, for tests (tests/packaging/scripts-check.sh):
 #   EM_PKG_ROOT=<dir>  every path is taken under <dir> (an absolute path, not
@@ -26,7 +26,7 @@ set -u
 HOME=/boot/home
 export HOME
 
-PROGRAMS="EnhancedMailCalendar EnhancedMailEvent"
+PROGRAMS="Calendar Event"
 
 ROOT=${EM_PKG_ROOT:-}
 DRY_RUN=0

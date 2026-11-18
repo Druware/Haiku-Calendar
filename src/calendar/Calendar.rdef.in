@@ -48,5 +48,5 @@ resource app_version {
 	internal = 0,
 
 	short_info = "Calendar",
-	long_info = "EnhancedMailCalendar, the calendar of the Enhanced Mail Daemon ©2026 Druware"
+	long_info = "Calendar, the calendar of the Enhanced Mail Daemon ©2026 Druware"
 };

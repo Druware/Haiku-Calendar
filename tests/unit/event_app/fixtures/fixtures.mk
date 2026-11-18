@@ -6,7 +6,7 @@
 # (src/calendar/shared.mk), compiled into objects linked into the runner,
 # so the tests call EventApp's static functions. main.cpp is not linked.
 # The cross-process tests start the dev application itself,
-# $(BIN_DIR)/EnhancedMailEvent, built by "make all".
+# $(BIN_DIR)/Event, built by "make all".
 
 include $(TOP)/src/calendar/shared.mk
 EVENT_APP_OUT := $(FIXTURE_OUT_DIR)

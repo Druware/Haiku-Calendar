@@ -2,7 +2,7 @@ name			haiku_calendar
 version			@PACKAGE_VERSION@
 architecture		x86_64
 summary			"Calendar and Event applications for the Enhanced Mail daemon"
-description		"Test package of the Calendar and Event applications (Druware). They show and edit the event files the Enhanced Mail daemon syncs into ~/calendar, and open .ics files. Needs the enhanced_mail package. Read documentation/packages/haiku_calendar/TESTING.txt first."
+description		"Test package of the Calendar and Event applications (Druware). They show and edit the event files the Enhanced Mail daemon syncs into ~/calendar (or, without a calendar account, local files in ~/Calendar), and open .ics files. Needs the enhanced_mail package. Read documentation/packages/haiku_calendar/TESTING.txt first."
 packager		"Druware <dru@druware.com>"
 vendor			"Druware"
 copyrights {

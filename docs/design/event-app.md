@@ -33,7 +33,7 @@ Seven icons: `CalPrevious`, `CalNext`, `CalNewEvent`, `CalSidebar`, `CalSave`, `
 
 | Pkg | Title | Owns | Depends on | Tests |
 |---|---|---|---|---|
-| CB-1 | Icon artwork and loader | `artwork/Cal*.svg`, `artwork/hvif/Cal*.hvif`, `src/calendar/ui/CalIcons.{h,cpp}`, `src/calendar/EnhancedMailCalendar.rdef.in`, `src/calendar/Makefile` (rsrc prerequisites), `tests/unit/calendar_shell` new case: every named resource loads and renders non-empty at 16 and 24 px | none | `calendar_shell`, `appicons` |
+| CB-1 | Icon artwork and loader | `artwork/Cal*.svg`, `artwork/hvif/Cal*.hvif`, `src/calendar/ui/CalIcons.{h,cpp}`, `src/calendar/Calendar.rdef.in`, `src/calendar/Makefile` (rsrc prerequisites), `tests/unit/calendar_shell` new case: every named resource loads and renders non-empty at 16 and 24 px | none | `calendar_shell`, `appicons` |
 | CB-2 | Toolbar icons | `src/calendar/MainWindow.cpp`, `tests/unit/calendar_shell` (label lookups) | CB-1 | `calendar_shell` |
 | CB-3 | Event window icons | `src/calendar/ui/EventWindow.cpp` (button construction only, around lines 1277 and 2135), `tests/unit/calendar_editor` (label lookups) | CB-1 | `calendar_editor`, `calendar_open` (ImportWindow Cancel) |
 
@@ -69,7 +69,7 @@ Result: **no change to `EventWindow.cpp` is needed for the Event app**. The one 
 
 ### 5.4 The Event app
 
-- `src/event/`: `Makefile`, `EnhancedMailEvent.rdef.in` (signature, `B_SINGLE_LAUNCH`, icon `Event.hvif`, the seven icons of Part B imported by the same names, release-only `file_types text/calendar`), `main.cpp`, `EventApp.{h,cpp}`, `README.md`.
+- `src/event/`: `Makefile`, `Event.rdef.in` (signature, `B_SINGLE_LAUNCH`, icon `Event.hvif`, the seven icons of Part B imported by the same names, release-only `file_types text/calendar`), `main.cpp`, `EventApp.{h,cpp}`, `README.md`.
 - `EventApp : BApplication`. Options: `--register` (release and dev; the installer's call, sets the preferred application of `text/calendar` only when none is set, using the `MimeDatabase` interface of `CalImport.h` (`GetPreferredApp`, `SetPreferredApp`) so no new MIME code; and never sets `CalPreferredApp`'s remembered state, which is Calendar's), dev `--calendar-dir <dir>`, `--settings-dir <dir>`, `--daemon-signature <sig>` as in Calendar; every other argument is a file. `RefsReceived` as `CalendarApp::_OpenFile`: the same decisions (folder, missing file, below the root: `EventWindow`, otherwise `ImportWindow`), one window per file, a second open of the same file activates the window. No refs: a new event at the next full hour for one hour in the default calendar; `B_SILENT_RELAUNCH` the same. The application quits when its last window closes (like People) and flushes the nudge first (`CalSyncNudge::Flush`, UNVERIFIED name; the package finds it in `CalSyncNudge.h`: a write is told to the daemon so the change syncs).
 - `_OpenFile`'s decision logic is copied in outline (about 30 lines), not extracted: extracting it into a shared class would edit `CalendarApp.cpp` for no user gain (rule: surgical).
 - Icon: new original `artwork/Event.svg` (a calendar leaf with one marked day, distinct from `Calendar.svg`), `artwork/hvif/Event.hvif`; the file type keeps the system's `text/calendar` icon (the type is not ours).

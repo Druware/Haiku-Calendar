@@ -26,7 +26,7 @@ Read from the tree at `c60b69f`.
 
 | # | Decision |
 |---|---|
-| D1 | A new application "Calendar", program `EnhancedMailCalendar`, signature `application/x-vnd.Druware-EnhancedMailCalendar` (dev `...Calendar-dev`), generated constant `kEmCalendarSignature`, flag `B_SINGLE_LAUNCH`, user-visible name "Calendar". Source in `src/calendar/` (not `src/apps/calendar`: the tree has no `src/apps` and every other application is `src/<name>`; Q2). |
+| D1 | A new application "Calendar", program `Calendar`, signature `application/x-vnd.Druware-EnhancedMailCalendar` (dev `...Calendar-dev`), generated constant `kEmCalendarSignature`, flag `B_SINGLE_LAUNCH`, user-visible name "Calendar". Source in `src/calendar/` (not `src/apps/calendar`: the tree has no `src/apps` and every other application is `src/<name>`; Q2). |
 | D2 | The files are the model. The app reads the `CAL:*` and `PIM:*` attributes of the `.ics` files found by a Tracker query and never parses a file to draw a view. It parses the `.ics` with `EmICalendar` only for the event window (description, attendees, alarm, repeat rule text) and when it edits. |
 | D3 | The app never talks to a server and needs the daemon only for syncing: it works, read and write, with the daemon stopped. A write to a file is a request for the daemon to push (section 4.3). |
 | D4 | Live updates come from one live query per displayed range plus node watches on the displayed files, coalesced by a short debounce. Dot-named files (the daemon's temporaries) are ignored. |
@@ -268,7 +268,7 @@ In the day and week grid: a press on a chip's body starts a move after a 4 pixel
 
 ```
 src/calendar/
-  Makefile  EnhancedMailCalendar.rdef.in  main.cpp  README.md
+  Makefile  Calendar.rdef.in  main.cpp  README.md
   CalendarApp.{h,cpp}  MainWindow.{h,cpp}  UiNames.h  ViewInterface.h
   model/    CalTime  CalLocale  CalClock  CalEvent  CalEventReader  CalSources  CalQuery  CalEventStore
             CalEventDraft  CalEventWriter  CalMove  CalUndo  CalSearch  CalSettings  CalSyncNudge  CalImport
@@ -288,7 +288,7 @@ The Makefile is `src/preferences/Makefile` with the names changed: wildcards ove
 
 | Item | Release | Dev |
 |---|---|---|
-| Program | `EnhancedMailCalendar` | the same |
+| Program | `Calendar` | the same |
 | Signature (`kEmCalendarSignature`) | `application/x-vnd.Druware-EnhancedMailCalendar` | `application/x-vnd.Druware-EnhancedMailCalendar-dev` |
 | Settings file | `<settings dir>/calendar.settings` | the dev settings dir `EnhancedMail-dev` |
 | Event root | `~/calendar` | `~/calendar-dev` (through `EmPaths::CalendarRoot`) |
@@ -299,7 +299,7 @@ The constant is added to the generated block of the top-level `Makefile` next to
 
 ### 5.3 Install path
 
-`make install` copies the release program to `~/config/non-packaged/apps/EnhancedMail/EnhancedMailCalendar`, registers it with `mimeset --apps -f`, and quits a running Calendar before replacing files, exactly as it does for Settings and the log window: `tools/install.sh` gets `CALENDAR_SIG`, the program in `PROGRAMS`, and the quit loop, and `tests/install/install-test.sh` its fixture entries (CA-13). Nothing else is installed; settings stay in the user's settings directory; the installer never touches calendar data.
+`make install` copies the release program to `~/config/non-packaged/apps/EnhancedMail/Calendar`, registers it with `mimeset --apps -f`, and quits a running Calendar before replacing files, exactly as it does for Settings and the log window: `tools/install.sh` gets `CALENDAR_SIG`, the program in `PROGRAMS`, and the quit loop, and `tests/install/install-test.sh` its fixture entries (CA-13). Nothing else is installed; settings stay in the user's settings directory; the installer never touches calendar data.
 
 ### 5.4 Command line and dev options
 
@@ -392,7 +392,7 @@ The orchestrator runs only the areas of a wave's packages after the wave, never 
 
 | Pkg | Title | Files (new unless marked) | Depends on | Tests (areas) | Size |
 |---|---|---|---|---|---|
-| CA-0 | Foundation, skeleton, kit reader | top-level `Makefile` (`kEmCalendarSignature`, `src/calendar` in `APP_CANDIDATES`; only those lines), `src/kit/headers/EnhancedMail/EventAttributes.h` and `src/kit/pim/EventAttributes.cpp` (G1: `EmEventAttributes::Read(BNode&, EmEventAttributes*)`, appended only), `tests/unit/pim/EventAttributesReadTest.cpp`, `src/calendar/{Makefile, EnhancedMailCalendar.rdef.in (no icon yet), main.cpp, README.md, CalendarApp.*, MainWindow.* (an empty window), UiNames.h, ViewInterface.h}`, stub files for every `ui/*` and `model/*` class of section 5.1 with the signatures of section 6 (bodies returning `B_NOT_SUPPORTED` where a link needs them) | none | `pim` (the Read cases) | M |
+| CA-0 | Foundation, skeleton, kit reader | top-level `Makefile` (`kEmCalendarSignature`, `src/calendar` in `APP_CANDIDATES`; only those lines), `src/kit/headers/EnhancedMail/EventAttributes.h` and `src/kit/pim/EventAttributes.cpp` (G1: `EmEventAttributes::Read(BNode&, EmEventAttributes*)`, appended only), `tests/unit/pim/EventAttributesReadTest.cpp`, `src/calendar/{Makefile, Calendar.rdef.in (no icon yet), main.cpp, README.md, CalendarApp.*, MainWindow.* (an empty window), UiNames.h, ViewInterface.h}`, stub files for every `ui/*` and `model/*` class of section 5.1 with the signatures of section 6 (bodies returning `B_NOT_SUPPORTED` where a link needs them) | none | `pim` (the Read cases) | M |
 | CA-0k | Kit helpers for event edit and create | `src/kit/headers/EnhancedMail/PimFiles.h` and `src/kit/pim/PimFiles.cpp` (additions only: `EmPimEventVersion`, `ReadEventVersion`, `SaveEventEdit`, `CreateLocalEvent`; a behaviour-preserving extraction of NA-1's shared steps is allowed, section 4.3), `tests/unit/pim_store/EventEditTest.cpp` (new) | NA-1 of `docs/design/notes-app.md` merged (same two files); otherwise none | `pim_store` (EventEditTest below, plus the unchanged NoteEditTest) | M |
 | CA-1 | Time, date, locale, clock | `model/{CalTime,CalLocale,CalClock}.*`, `docs/spikes/calendar-time.md` (first: the `localtime_r`/`mktime`/`BTimeZone` and Locale Kit checks on the box, verbatim), `tests/unit/calendar_time/*` | none (headers in CA-0 are stubs it replaces; sequential on those files) | `calendar_time` | M |
 | CA-I | Icon artwork | `artwork/Calendar.svg`, `artwork/hvif/Calendar.hvif` | none | the converter's own run (`svg2hvif.py -v`) and `hvif-render.sh` PNGs attached to the report | S |
@@ -406,8 +406,8 @@ The orchestrator runs only the areas of a wave's packages after the wave, never 
 | CA-9 | Event window, create and delete flows | `ui/EventWindow.*`, `tests/unit/calendar_editor/*` | CA-0 to CA-2, CA-4 (hence CA-0k) | `calendar_editor` | L |
 | CA-10 | Search UI | `ui/SearchResultsView.*`, `MainWindow.*` (the search wiring, sequential after CA-6), `tests/unit/calendar_searchui/*` | CA-5, CA-6 | `calendar_searchui` | S |
 | CA-11 | Printing (optional) | `ui/PrintJob.*`, `MainWindow.*` (menu item, sequential), `tests/unit/calendar_print/*` (page maths only; no printer on the box) | CA-7, CA-8 | `calendar_print` | M |
-| CA-12 | Open files, import, MIME opt-in | `model/CalImport.*`, `CalendarApp.*` (`RefsReceived`, sequential), `EnhancedMailCalendar.rdef.in` (file types), the preview window in `ui/EventWindow.*` (sequential after CA-9), `tests/unit/calendar_open/*` | CA-4, CA-6, CA-9 | `calendar_open` | M |
-| CA-13 | Icon wiring, install, Deskbar entry | `src/calendar/Makefile` and `EnhancedMailCalendar.rdef.in` (icon import, same rule as Settings), `tools/install.sh`, `tests/install/install-test.sh`, `tests/unit/appicons/AppIconTest.cpp` (one case), `src/deskbar/*` (a "Calendar" item launching `kEmCalendarSignature`; dev by `entry_ref` as `SettingsLauncher` does) and `tests/unit/deskbar/*` additions | CA-0, CA-I, CA-6 | `deskbar`, `appicons`, `test-install` (the three it touches) | M |
+| CA-12 | Open files, import, MIME opt-in | `model/CalImport.*`, `CalendarApp.*` (`RefsReceived`, sequential), `Calendar.rdef.in` (file types), the preview window in `ui/EventWindow.*` (sequential after CA-9), `tests/unit/calendar_open/*` | CA-4, CA-6, CA-9 | `calendar_open` | M |
+| CA-13 | Icon wiring, install, Deskbar entry | `src/calendar/Makefile` and `Calendar.rdef.in` (icon import, same rule as Settings), `tools/install.sh`, `tests/install/install-test.sh`, `tests/unit/appicons/AppIconTest.cpp` (one case), `src/deskbar/*` (a "Calendar" item launching `kEmCalendarSignature`; dev by `entry_ref` as `SettingsLauncher` does) and `tests/unit/deskbar/*` additions | CA-0, CA-I, CA-6 | `deskbar`, `appicons`, `test-install` (the three it touches) | M |
 | CA-14 | End to end and acceptance | `tests/unit/calendar_e2e/*`, `tests/acceptance/calendar/*` (A1 to A10), `tests/acceptance/tools/*` (a `calendar` command: seed through the mock, read the tree), `docs/HARDWARE-TEST.md` (a "Calendar" section), `docs/PLAN.md` (the §1 amendment and an as-built note after the verdict, by the orchestrator) | all | `calendar_e2e`, then the acceptance scripts | M |
 
 CA-11 can be dropped with no effect on the others (Q8). CA-X (a recurrence expander in the kit and its use by the views) is not scheduled; it is the answer to G3 and belongs with P7.
@@ -435,7 +435,7 @@ Nothing else was found missing: the file writer (`WriteFile`, used by CA-0k's he
 
 | # | Question | Default |
 |---|---|---|
-| Q1 | Program and visible name. | Program `EnhancedMailCalendar` (like `EnhancedMailSettings`), visible name "Calendar". Say if the file should be named just `Calendar`. |
+| Q1 | Program and visible name. | Program `EnhancedMailCalendar` (like `EnhancedMailSettings`), visible name "Calendar". Say if the file should be named just `Calendar`. Answered 2026-11-17: the program is named `Calendar` (and the Event application `Event`). |
 | Q2 | Source directory. | `src/calendar` (the tree's convention), not `src/apps/calendar`. |
 | Q3 | How to recognise a series master. | The heuristic of 3.4 now; an explicit daemon-written marker (G2) as a later change. |
 | Q4 | Calendars the app creates or deletes. | None. It shows every directory two levels below the calendar root; an unsynced directory is a local calendar the user makes in Tracker. No server calendar creation. |

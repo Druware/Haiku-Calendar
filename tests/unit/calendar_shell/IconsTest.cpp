@@ -5,7 +5,7 @@
 
 
 // The button icons (package CB-1, docs/design/note-event-apps.md 3.2):
-// every named icon is a resource of the built dev EnhancedMailCalendar and
+// every named icon is a resource of the built dev Calendar and
 // renders non-empty at 16 and 24 pixels; a missing icon leaves a button's
 // label alone.
 
@@ -42,7 +42,7 @@ opaque_pixels(const BBitmap* bitmap)
 
 TEST(CalendarButtonIconsRender)
 {
-	BFile file(EM_BUILD_DIR "/bin/EnhancedMailCalendar", B_READ_ONLY);
+	BFile file(EM_BUILD_DIR "/bin/Calendar", B_READ_ONLY);
 	CHECK_STATUS(file.InitCheck(), B_OK);
 	BResources resources;
 	CHECK_STATUS(resources.SetTo(&file), B_OK);

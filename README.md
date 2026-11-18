@@ -1,11 +1,11 @@
 # Haiku Calendar
 
-The Calendar and Event applications of the Enhanced Mail daemon for Haiku, with their own build and package (`haiku_calendar`). They moved out of the Enhanced Mail repository on 2026-11-17 with their history; the program names and signatures (`EnhancedMailCalendar`, `EnhancedMailEvent`) are unchanged.
+The Calendar and Event applications of the Enhanced Mail daemon for Haiku, with their own build and package (`haiku_calendar`). They moved out of the Enhanced Mail repository on 2026-11-17 with their history; the signatures are unchanged, and the programs, formerly `EnhancedMailCalendar` and `EnhancedMailEvent`, are now named `Calendar` and `Event`.
 
-- `src/calendar` builds `EnhancedMailCalendar`: the events the daemon syncs into `~/calendar` in day, week, month and year views, with editing, drags, search and a preview for `.ics` files. See `docs/design/calendar-app.md`.
-- `src/event` builds `EnhancedMailEvent`: one event file per window, sharing the Calendar's event window and model (`src/calendar/shared.mk`). See `docs/design/event-app.md`.
+- `src/calendar` builds `Calendar`: the events the daemon syncs into `~/calendar` in day, week, month and year views, with editing, drags, search and a preview for `.ics` files. See `docs/design/calendar-app.md`.
+- `src/event` builds `Event`: one event file per window, sharing the Calendar's event window and model (`src/calendar/shared.mk`). See `docs/design/event-app.md`.
 
-Neither application talks to a server: they write event files and the daemon syncs them.
+Neither application talks to a server: they write event files and the daemon syncs them. Without an Enhanced Mail account that syncs calendars (an enabled account with its calendar service enabled, checked at launch), both work on local files in `~/Calendar` instead (`src/calendar/model/CalMode.h`): a first calendar `~/Calendar/Local/Calendar` is created when there is none, and the event and import windows do not show the calendar menu.
 
 ## The Enhanced Mail kit
 
