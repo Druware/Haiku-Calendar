@@ -47,6 +47,10 @@ public:
 	// directory (mode 0700) when it is missing. On failure the old file is
 	// untouched and the temporary removed.
 			status_t			Save(const char* directory) const;
+	// The one-time move to a new settings directory: when <to> has no
+	// calendar.settings and <from> has a readable one, Load(from) then
+	// Save(to); <from> is left. B_OK when there is nothing to copy.
+	static	status_t			CopyOnce(const char* from, const char* to);
 
 	// Every value to its default; the unknown fields go too.
 			void				Reset();

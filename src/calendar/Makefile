@@ -3,7 +3,7 @@
 #
 # Calendar, the Calendar application (docs/design/
 # calendar-app.md section 5). Built by the top-level "apps" target after the
-# kit. Every *.cpp in this directory, model/, layout/ and ui/ is part of it;
+# libcal. Every *.cpp in this directory, model/, layout/ and ui/ is part of it;
 # the test areas tests/unit/calendar_* compile the same sources into their
 # runners.
 #
@@ -28,21 +28,21 @@ CALENDAR_CXXFLAGS := $(CXXFLAGS) -I$(SRC_DIR) -I$(SRC_DIR)/model \
 
 RDEF := $(OBJ_DIR)/Calendar.rdef
 RSRC := $(OBJ_DIR)/Calendar.rsrc
-VERSION_PARTS := $(subst ., ,$(EM_VERSION))
+VERSION_PARTS := $(subst ., ,$(HC_VERSION))
 
-LIBS := $(LINK_KIT) -lbe -ltracker -llocalestub -lroot
+LIBS := $(LIBCAL) -lbe -ltracker -llocalestub -lroot
 
 COLLECTCATKEYS ?= collectcatkeys
 CATKEYS_OUT ?= $(SRC_DIR)/locales/en.catkeys
 # The catalog signature is the release application signature without the
 # "application/" prefix, so dev and release builds share one key file.
-CATALOG_SIGNATURE := x-vnd.Druware-EnhancedMailCalendar
+CATALOG_SIGNATURE := x-vnd.Druware-Calendar
 CATKEYS_PRE := $(OBJ_DIR)/catkeys.pre
 
 .PHONY: all catkeys
 all: $(APP)
 
-$(APP): $(OBJECTS) $(RSRC) $(KIT_LIB)
+$(APP): $(OBJECTS) $(RSRC) $(LIBCAL)
 	@mkdir -p $(dir $@)
 	$(CXX) -o $@ $(OBJECTS) $(LIBS)
 	$(XRES) -o $@ $(RSRC)
@@ -65,8 +65,8 @@ endif
 $(RDEF): $(SRC_DIR)/Calendar.rdef.in $(BUILD_CONFIG_H) \
 		$(TOP)/config.mk
 	@mkdir -p $(dir $@)
-	@signature=$$(sed -n 's/^static const char\* const kEmCalendarSignature = "\(.*\)";$$/\1/p' $(BUILD_CONFIG_H)); \
-	test -n "$$signature" || { echo "kEmCalendarSignature not found in $(BUILD_CONFIG_H)" >&2; exit 1; }; \
+	@signature=$$(sed -n 's/^static const char\* const kCalCalendarSignature = "\(.*\)";$$/\1/p' $(BUILD_CONFIG_H)); \
+	test -n "$$signature" || { echo "kCalCalendarSignature not found in $(BUILD_CONFIG_H)" >&2; exit 1; }; \
 	sed $(RDEF_FILTER) -e "s|@SIGNATURE@|$$signature|" \
 		-e 's|@MAJOR@|$(word 1,$(VERSION_PARTS))|' \
 		-e 's|@MIDDLE@|$(word 2,$(VERSION_PARTS))|' \

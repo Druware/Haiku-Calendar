@@ -152,15 +152,15 @@ CalUndoStack::_Replay(Entry& entry, bool undo, CalUndoOutcome* outcome)
 	if (entry.kind == CAL_WRITE_EDIT) {
 		const entry_ref& current = undo ? entry.refB : entry.refA;
 		const entry_ref& target = undo ? entry.refA : entry.refB;
-		std::map<BString, EmPimEventVersion>::const_iterator known
+		std::map<BString, CalPimEventVersion>::const_iterator known
 			= fKnown.find(place_key(current));
 		// A file this stack does not know the state of was not left by
 		// it: something else wrote it.
 		if (known == fKnown.end())
 			return B_MISMATCHED_VALUES;
-		EmPimEventVersion expected = known->second;
+		CalPimEventVersion expected = known->second;
 		entry_ref written;
-		EmPimEventVersion version;
+		CalPimEventVersion version;
 		status_t status = fWriter.Save(current, expected,
 			undo ? entry.contentA : entry.contentB,
 			(undo ? entry.calendarA : entry.calendarB).String(),
@@ -196,7 +196,7 @@ CalUndoStack::_Replay(Entry& entry, bool undo, CalUndoOutcome* outcome)
 
 
 void
-CalUndoStack::_Remember(const entry_ref& ref, const EmPimEventVersion& version)
+CalUndoStack::_Remember(const entry_ref& ref, const CalPimEventVersion& version)
 {
 	fKnown[place_key(ref)] = version;
 }

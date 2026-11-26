@@ -20,8 +20,7 @@
 #include <Message.h>
 #include <Node.h>
 
-#include <EnhancedMail/Defs.h>
-#include <EnhancedMail/Protocol.h>
+#include "../../../src/calendar/model/CalDaemon.h"
 
 #include "UnitTest.h"
 
@@ -99,7 +98,7 @@ TEST(MonthDragCommitWritesThroughWriterUndoAndNudge)
 	CHECK(!allDay);
 	// The view wrote nothing.
 	CHECK_EQ(ed_attr_number(path, "CAL:start"), kEdNoon);
-	CHECK(!ed_has_attr(path, EM_ATTR_PIM_DIRTY));
+	CHECK(!ed_has_attr(path, CAL_ATTR_PIM_DIRTY));
 
 	// What the main window does with the request.
 	CalEvent event;
@@ -120,16 +119,16 @@ TEST(MonthDragCommitWritesThroughWriterUndoAndNudge)
 	CHECK_EQ(nudge.Wrote(&sendStatus), (int64)0);
 	CHECK_STATUS(sendStatus, B_OK);
 	CHECK_EQ(sink.messages.size(), (size_t)1);
-	CHECK_EQ(sink.messages[0].what, (uint32)kEmMsgCheckNow);
+	CHECK_EQ(sink.messages[0].what, (uint32)kCalDaemonMsgCheckNow);
 	CHECK_EQ(sink.messages[0].GetInt32("service", -1),
-		(int32)EM_SERVICE_CALENDAR);
+		(int32)kCalDaemonServiceCalendar);
 
 	// The file moved by two days, kept its identity and name, is dirty.
 	CHECK_EQ(ed_attr_number(path, "CAL:start"), kEdNoon + 2 * kMoDay);
 	CHECK_EQ(ed_attr_number(path, "CAL:end"),
 		kEdNoon + 2 * kMoDay + kMoHour);
-	CHECK_STR_EQ(ed_attr_text(path, EM_ATTR_PIM_HREF).c_str(), kEdHref);
-	CHECK_EQ(ed_attr_number(path, EM_ATTR_PIM_DIRTY), (int64)1);
+	CHECK_STR_EQ(ed_attr_text(path, CAL_ATTR_PIM_HREF).c_str(), kEdHref);
+	CHECK_EQ(ed_attr_number(path, CAL_ATTR_PIM_DIRTY), (int64)1);
 	CHECK(ed_content(path).find("DTSTART:20261112T120000Z")
 		!= std::string::npos);
 	CHECK_EQ(ed_entries(rig.calendar).size(), (size_t)1);
@@ -149,7 +148,7 @@ TEST(MonthDragCommitWritesThroughWriterUndoAndNudge)
 	CalUndoOutcome outcome;
 	CHECK_STATUS(undo.Undo(&outcome), B_OK);
 	CHECK_EQ(ed_attr_number(path, "CAL:start"), kEdNoon);
-	CHECK_STR_EQ(ed_attr_text(path, EM_ATTR_PIM_HREF).c_str(), kEdHref);
+	CHECK_STR_EQ(ed_attr_text(path, CAL_ATTR_PIM_HREF).c_str(), kEdHref);
 	CHECK(nudge.Wrote() > 0);
 	CHECK_EQ(sink.messages.size(), (size_t)1);
 	CHECK_EQ(ed_entries(rig.calendar).size(), (size_t)1);

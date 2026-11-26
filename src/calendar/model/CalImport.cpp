@@ -14,9 +14,9 @@
 #include <Mime.h>
 #include <Path.h>
 
-#include <EnhancedMail/EventAttributes.h>
-#include <EnhancedMail/NoteMessage.h>
-#include <EnhancedMail/PimFiles.h>
+#include <HaikuCalendar/EventAttributes.h>
+#include <HaikuCalendar/Util.h>
+#include <HaikuCalendar/PimFiles.h>
 
 #include "CalEventWriter.h"
 #include "CalSettings.h"
@@ -57,7 +57,7 @@ const char* const kRepeatProperties[] = {
 
 
 bool
-is_repeating(const EmICalComponent& event)
+is_repeating(const CalICalComponent& event)
 {
 	for (size_t i = 0; i < sizeof(kRepeatProperties)
 			/ sizeof(kRepeatProperties[0]); i++) {
@@ -72,35 +72,35 @@ is_repeating(const EmICalComponent& event)
 // as UTC. A DATE, a UTC value, a value with a TZID and one that does not
 // parse are left as they are (Derive judges them).
 void
-anchor_floating(EmICalComponent* event, const CalZone& zone)
+anchor_floating(CalICalComponent* event, const CalZone& zone)
 {
-	std::vector<EmICalProperty>& properties = event->Properties();
+	std::vector<CalICalProperty>& properties = event->Properties();
 	for (size_t i = 0; i < properties.size(); i++) {
-		EmICalProperty& property = properties[i];
+		CalICalProperty& property = properties[i];
 		if (property.Name() != "DTSTART" && property.Name() != "DTEND")
 			continue;
-		EmICalDateTime value;
-		if (EmICalendar::ParseDateTime(property, &value) != B_OK
+		CalICalDateTime value;
+		if (CalICalendar::ParseDateTime(property, &value) != B_OK
 			|| value.dateOnly || !value.IsFloating())
 			continue;
 		CalDateTime local(CalDate(value.year, value.month, value.day),
 			value.hour, value.minute, value.second);
 		if (!local.IsValid())
 			continue;
-		EmICalDateTime utc;
-		if (EmICalendar::FromEpoch(zone.ToUtc(local), &utc) != B_OK)
+		CalICalDateTime utc;
+		if (CalICalendar::FromEpoch(zone.ToUtc(local), &utc) != B_OK)
 			continue;
 		BString name(property.Name());
-		properties[i] = EmICalendar::DateTimeProperty(name.String(), utc);
+		properties[i] = CalICalendar::DateTimeProperty(name.String(), utc);
 	}
 }
 
 
 // The TZID parameter values of the event's properties.
 void
-zones_named(const EmICalComponent& event, std::vector<BString>* zones)
+zones_named(const CalICalComponent& event, std::vector<BString>* zones)
 {
-	const std::vector<EmICalProperty>& properties = event.Properties();
+	const std::vector<CalICalProperty>& properties = event.Properties();
 	for (size_t i = 0; i < properties.size(); i++) {
 		const char* tzid = properties[i].Parameter("TZID");
 		if (tzid == NULL || tzid[0] == '\0')
@@ -117,7 +117,7 @@ zones_named(const EmICalComponent& event, std::vector<BString>* zones)
 // The TZID of a raw VTIMEZONE: its first line "TZID:<value>" or
 // "TZID;<parameters>:<value>" outside a nested component.
 BString
-vtimezone_id(const EmICalComponent& component)
+vtimezone_id(const CalICalComponent& component)
 {
 	const std::vector<BString>& lines = component.RawLines();
 	int32 depth = 0;
@@ -222,24 +222,24 @@ CalImport::Parse(const char* text, size_t length, const CalZone& zone,
 		return B_BAD_VALUE;
 	items->clear();
 	error->Truncate(0);
-	EmICalComponent root;
-	status_t status = EmICalendar::Parse(text, length, &root, error);
+	CalICalComponent root;
+	status_t status = CalICalendar::Parse(text, length, &root, error);
 	if (status != B_OK)
 		return status;
 
-	std::vector<const EmICalComponent*> zones
+	std::vector<const CalICalComponent*> zones
 		= root.ComponentsNamed("VTIMEZONE");
-	std::vector<const EmICalComponent*> events
+	std::vector<const CalICalComponent*> events
 		= root.ComponentsNamed("VEVENT");
 	for (size_t i = 0; i < events.size(); i++) {
 		CalImportItem item;
 		item.index = (int32)i;
-		EmICalComponent event(*events[i]);
+		CalICalComponent event(*events[i]);
 		if (is_repeating(event))
 			item.problem = CAL_IMPORT_REPEATING;
 		anchor_floating(&event, zone);
 
-		EmICalendar::InitCalendar(&item.calendar);
+		CalICalendar::InitCalendar(&item.calendar);
 		std::vector<BString> named;
 		zones_named(event, &named);
 		for (size_t j = 0; j < zones.size(); j++) {
@@ -253,16 +253,16 @@ CalImport::Parse(const char* text, size_t length, const CalZone& zone,
 		}
 		item.calendar.AddComponent(event);
 
-		const EmICalProperty* summary = event.Property("SUMMARY");
+		const CalICalProperty* summary = event.Property("SUMMARY");
 		if (summary != NULL)
 			item.summary = summary->Text();
-		const EmICalProperty* location = event.Property("LOCATION");
+		const CalICalProperty* location = event.Property("LOCATION");
 		if (location != NULL)
 			item.location = location->Text();
 
-		EmEventAttributes attributes;
+		CalEventAttributes attributes;
 		BString derived;
-		if (EmEventAttributes::Derive(item.calendar, "", &attributes,
+		if (CalEventAttributes::Derive(item.calendar, "", &attributes,
 				&derived) == B_OK && attributes.hasStart) {
 			item.hasTimes = true;
 			item.start = attributes.start;
@@ -292,15 +292,15 @@ CalImport::CountAddable(const std::vector<CalImportItem>& items)
 
 /*static*/ status_t
 CalImport::MakeEvent(const CalImportItem& item, int64 now,
-	EmICalComponent* calendar)
+	CalICalComponent* calendar)
 {
 	if (calendar == NULL)
 		return B_BAD_VALUE;
 	if (item.problem != CAL_IMPORT_OK)
 		return B_NOT_ALLOWED;
-	EmICalComponent result(item.calendar);
-	EmICalComponent* event = NULL;
-	std::vector<EmICalComponent>& components = result.Components();
+	CalICalComponent result(item.calendar);
+	CalICalComponent* event = NULL;
+	std::vector<CalICalComponent>& components = result.Components();
 	for (size_t i = 0; i < components.size(); i++) {
 		if (components[i].Name() == "VEVENT") {
 			event = &components[i];
@@ -310,14 +310,14 @@ CalImport::MakeEvent(const CalImportItem& item, int64 now,
 	if (event == NULL)
 		return B_BAD_DATA;
 
-	EmICalDateTime stamp;
-	status_t status = EmICalendar::FromEpoch(now, &stamp);
+	CalICalDateTime stamp;
+	status_t status = CalICalendar::FromEpoch(now, &stamp);
 	if (status != B_OK)
 		return status;
-	EmICalProperty uid("UID", "");
-	uid.SetText(EmNewUuid().String());
+	CalICalProperty uid("UID", "");
+	uid.SetText(CalNewUuid().String());
 	event->SetProperty(uid);
-	event->SetProperty(EmICalendar::DateTimeProperty("DTSTAMP", stamp));
+	event->SetProperty(CalICalendar::DateTimeProperty("DTSTAMP", stamp));
 	*calendar = result;
 	return B_OK;
 }
@@ -338,8 +338,8 @@ CalImport::Add(const CalImportItem& item, const CalSource& calendar,
 
 	// No account id, as for a new event: the daemon's scan stamps the file
 	// in a synced calendar and uploads it; a local calendar's stays local.
-	EmPimWritten done;
-	status = EmPimStore::CreateLocalEvent(calendar.path.String(), "",
+	CalPimWritten done;
+	status = CalPimStore::CreateLocalEvent(calendar.path.String(), "",
 		written.after, calendar.calendarName.String(), &done, &written.error);
 	if (status != B_OK) {
 		result->error = written.error;
@@ -349,8 +349,8 @@ CalImport::Add(const CalImportItem& item, const CalSource& calendar,
 	written.previousRef = done.ref;
 	// Unreadable right after the write: an empty version, so that a later
 	// save of it is refused as a mismatch (as CalEventWriter::Create).
-	if (EmPimStore::ReadEventVersion(done.ref, &written.version) != B_OK)
-		written.version = EmPimEventVersion();
+	if (CalPimStore::ReadEventVersion(done.ref, &written.version) != B_OK)
+		written.version = CalPimEventVersion();
 	*result = written;
 	return B_OK;
 }

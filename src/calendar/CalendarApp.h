@@ -8,7 +8,7 @@
 
 // Calendar, the Calendar application (docs/design/
 // calendar-app.md section 5, package CA-6). Registered as
-// kEmCalendarSignature with B_SINGLE_LAUNCH. It builds what every window
+// kCalCalendarSignature with B_SINGLE_LAUNCH. It builds what every window
 // shares (the display zone, the clock, the locale, the calendar sources on
 // the application's looper, the event store on its cal:store looper, the
 // settings and the sync sink) and the cal:io looper with the one
@@ -88,11 +88,12 @@ class CalZone;
 // Dev builds only (release builds accept no option and ignore their
 // arguments; section 5.4):
 //   --calendar-root <dir>   absolute; read this instead of
-//                           EmPaths::CalendarRoot
-//   --settings-dir <dir>    absolute; calendar.settings goes here instead
-//                           of EmPaths::SettingsDirectory
+//                           the root CalChooseRoot picks
+//   --settings-dir <dir>    absolute; calendar.settings (and the daemon's
+//                           accounts) here instead of
+//                           CalPaths::SettingsDirectory
 //   --daemon <signature>    the daemon Sync now and the nudge address
-//                           (kEmDaemonSignature)
+//                           (kCalDaemonSignature)
 //   --now <yyyy-mm-ddThh:mm:ssZ>  a clock standing at that UTC time
 //   --zone <name|+hh:mm|-hh:mm>   the display zone: a fixed offset, or a
 //                           zone of the kit's table (CalKitZone)
@@ -106,7 +107,7 @@ class CalZone;
 // "view" (day, week, month, year, or search while the search results are
 // shown) and string "text", the DescribeForTest() of the view shown in the
 // main window. Dev builds only; without --test-hook it is not understood.
-#ifdef EM_DEV_BUILD
+#ifdef CAL_DEV_BUILD
 enum {
 	kCalMsgTestDescribe		= 'CaTd'
 };
@@ -127,7 +128,7 @@ struct CalendarOptions {
 
 
 class CalendarApp : public BApplication
-#ifdef EM_DEV_BUILD
+#ifdef CAL_DEV_BUILD
 	, public SettingsTestOpener
 #endif
 {
@@ -163,12 +164,12 @@ public:
 	virtual	void				ReadyToRun();
 	virtual	void				MessageReceived(BMessage* message);
 
-#ifdef EM_DEV_BUILD
+#ifdef CAL_DEV_BUILD
 	virtual	status_t			TestOpen(const BMessage& request);
 #endif
 
 private:
-#ifdef EM_DEV_BUILD
+#ifdef CAL_DEV_BUILD
 			void				_TestDescribe(BMessage* message);
 #endif
 			status_t			_Setup();
@@ -229,7 +230,7 @@ private:
 			bool				fReady;			// set up: files open at once
 			std::vector<entry_ref> fPendingFiles;
 			CalSystemMimeDatabase fMime;
-#ifdef EM_DEV_BUILD
+#ifdef CAL_DEV_BUILD
 			SettingsTestHook*	fHook;
 #endif
 };

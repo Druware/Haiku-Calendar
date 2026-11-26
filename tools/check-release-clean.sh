@@ -12,7 +12,7 @@
 # Usage: tools/check-release-clean.sh <build dir>
 # Exit status: 0 clean, 1 dev-only strings found, 2 usage error.
 
-MARKERS="DEV-ONLY-test-credentials EmDevTestCaPolicy EM_DEV_BUILD_MARKER DEV-ONLY-secret-store"
+MARKERS="DEV-ONLY-test-credentials EmDevTestCaPolicy CAL_DEV_BUILD_MARKER DEV-ONLY-secret-store"
 
 BUILD=$1
 if [ -z "$BUILD" ] || [ ! -d "$BUILD" ]; then

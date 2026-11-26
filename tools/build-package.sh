@@ -4,18 +4,16 @@
 #
 # Builds the haiku_calendar test package (hpkg) from a release build. Run it
 # on the Haiku machine through "make package", which builds the release
-# first and passes the version, the kit version line and the kit's BuildConfig.h
-# from config.mk.
+# first and passes the version from config.mk.
 #
-# Usage: tools/build-package.sh --version <version> --kit-min <version>
-#                               --build-config <file> [--build-dir <dir>]
+# Usage: tools/build-package.sh --version <version> [--build-dir <dir>]
 #                               [--out <dir>] [--force] [--allow-missing]
 #                               [-h | --help]
 #
 # What it does:
 # - refuses to run when not on Haiku or not on x86_64 or arm64, when the package
 #   tool is missing, or when the build is not a complete release build
-#   against a release kit;
+#   (its generated gen/HaikuCalendar/BuildConfig.h says which);
 # - stages the package tree fresh in <out>/stage (paths relative to
 #   ~/config) with "cp -a", so the BEOS:* attributes of the programs are
 #   kept, and sets the modes;
@@ -24,8 +22,8 @@
 #   of tools/check-release-clean.sh);
 # - runs "package create" into <out>/haiku_calendar-<version>-<arch>.hpkg
 #   and prints "package info" and "package list -a" of it and its path.
-# It never installs or activates the package. The kit is linked into the
-# programs statically, so the package does not require enhanced_mail.
+# It never installs or activates the package. libcal is linked into the
+# programs statically.
 #
 # Exit status:
 #   0  the package was built
@@ -38,9 +36,8 @@
 PROGRAMS="Calendar Event"
 PKG_NAME=haiku_calendar
 APP_REL=apps/HaikuCalendar
-# Deskbar menu entries: "<entry name>:<program>". Not the "EnhancedMail
-# Calendar" and "EnhancedMail Event" of enhanced_mail test4, so the two
-# packages never claim the same file.
+# Deskbar menu entries: "<entry name>:<program>". Not the entry names of
+# the old Enhanced Mail test4 package, so the two never claim one file.
 DESKBAR_ENTRIES="Haiku Calendar:Calendar
 Haiku Calendar Event:Event"
 POST_INSTALL_REL=boot/post-install/haiku_calendar.sh
@@ -50,8 +47,7 @@ DOC_REL=documentation/packages/$PKG_NAME
 usage()
 {
 	cat <<'EOF'
-usage: tools/build-package.sh --version <version> --kit-min <version>
-                              --build-config <file> [--build-dir <dir>]
+usage: tools/build-package.sh --version <version> [--build-dir <dir>]
                               [--out <dir>] [--force] [--allow-missing]
                               [-h | --help]
 
@@ -60,10 +56,6 @@ Builds the haiku_calendar test package from a release build. Use
 package is never installed.
 
   --version <v>         package version, e.g. 0.1.0~test1-1
-  --kit-min <v>         oldest kit the build accepts, e.g. 0.1.0~test5-1;
-                        must start with the kEmVersionString of the kit
-                        (a build check only: the kit is linked in)
-  --build-config <file> the kit's BuildConfig.h the build used (release)
   --build-dir <dir>     package <dir> instead of build/release of this
                         checkout
   --out <dir>           output directory (default: build/package of this
@@ -122,19 +114,15 @@ SRC=$(cd "$(dirname "$0")/.." && pwd) || exit 2
 BUILD=$SRC/build/release
 OUT=$SRC/build/package
 VERSION=
-KIT_MIN=
-CONFIG_H=
 FORCE=0
 ALLOW_MISSING=0
 while [ $# -gt 0 ]; do
 	case $1 in
-		--version|--kit-min|--build-config|--build-dir|--out)
+		--version|--build-dir|--out)
 			[ $# -ge 2 ] && [ -n "$2" ] \
 				|| usage_error "$1 needs a value"
 			case $1 in
 				--version) VERSION=$2 ;;
-				--kit-min) KIT_MIN=$2 ;;
-				--build-config) CONFIG_H=$2 ;;
 				--build-dir) BUILD=$2 ;;
 				--out) OUT=$2 ;;
 			esac
@@ -149,15 +137,9 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$VERSION" ] || usage_error "--version is required (make package" \
 	"passes it)"
-[ -n "$KIT_MIN" ] || usage_error "--kit-min is required (make package" \
-	"passes it)"
-[ -n "$CONFIG_H" ] || usage_error "--build-config is required (make" \
-	"package passes it)"
-for v in "$VERSION" "$KIT_MIN"; do
-	case $v in
-		*[!A-Za-z0-9._~-]*) usage_error "invalid version '$v'" ;;
-	esac
-done
+case $VERSION in
+	*[!A-Za-z0-9._~-]*) usage_error "invalid version '$VERSION'" ;;
+esac
 
 # ---- refusals: machine and tools
 
@@ -173,27 +155,18 @@ esac
 command -v package >/dev/null 2>&1 \
 	|| refuse "the package tool is missing (it comes with Haiku)"
 
-# ---- refusals: the release build and its kit
+# ---- refusals: the release build
 
 [ -d "$BUILD" ] || refuse "no build in $BUILD; build the release first" \
 	"(make RELEASE=1), or run make package"
 BUILD=$(cd "$BUILD" && pwd) || refuse "cannot enter $BUILD"
-[ -f "$CONFIG_H" ] || refuse "$CONFIG_H is missing: the kit is not built;" \
-	"run make RELEASE=1"
-if grep -q 'EM_DEV_BUILD' "$CONFIG_H" \
-		|| ! grep -q '^#define EM_RELEASE_BUILD 1' "$CONFIG_H"; then
+CONFIG_H=$BUILD/gen/HaikuCalendar/BuildConfig.h
+[ -f "$CONFIG_H" ] || refuse "$CONFIG_H is missing; run make RELEASE=1"
+if grep -q 'CAL_DEV_BUILD' "$CONFIG_H" \
+		|| ! grep -q '^#define CAL_RELEASE_BUILD 1' "$CONFIG_H"; then
 	refuse "$CONFIG_H is not of a release build (dev builds carry -dev" \
 		"signatures and names); build it with make RELEASE=1"
 fi
-KIT_VERSION=$(sed -n 's/.*kEmVersionString = "\([^"]*\)".*/\1/p' "$CONFIG_H")
-[ -n "$KIT_VERSION" ] || refuse "$CONFIG_H has no kEmVersionString"
-# shortcut: the floor must name the kit's own version line; raise
-# HC_KIT_MIN (or teach this a version compare) when the kit moves past it.
-case $KIT_MIN in
-	"$KIT_VERSION"|"$KIT_VERSION"-*|"$KIT_VERSION"~*) ;;
-	*) refuse "--kit-min $KIT_MIN is not of the kit's version" \
-		"$KIT_VERSION ($CONFIG_H)" ;;
-esac
 
 for p in $PROGRAMS; do
 	[ -f "$BUILD/bin/$p" ] || refuse "$BUILD/bin/$p is missing; run" \

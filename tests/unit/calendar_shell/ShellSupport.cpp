@@ -14,7 +14,7 @@
 #include <ListView.h>
 #include <MenuBar.h>
 
-#include <EnhancedMail/PimFiles.h>
+#include <HaikuCalendar/PimFiles.h>
 
 #include "UnitTest.h"
 
@@ -74,11 +74,11 @@ make_calendar(const std::string& root, const char* account,
 		return false;
 	if (href[0] != '\0') {
 		BString value(href);
-		if (node.WriteAttrString(EM_ATTR_PIM_COLLECTION_HREF, &value)
+		if (node.WriteAttrString(CAL_ATTR_PIM_COLLECTION_HREF, &value)
 				!= B_OK)
 			return false;
 	}
-	if (lastSync != 0 && node.WriteAttr(EM_ATTR_PIM_LAST_SYNC,
+	if (lastSync != 0 && node.WriteAttr(CAL_ATTR_PIM_LAST_SYNC,
 			B_INT64_TYPE, 0, &lastSync, sizeof(lastSync))
 				!= (ssize_t)sizeof(lastSync))
 		return false;

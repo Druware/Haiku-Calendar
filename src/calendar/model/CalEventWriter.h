@@ -10,7 +10,7 @@
 // CA-0k (section 4.3 of docs/design/calendar-app.md, package CA-4). Runs on
 // the cal:io looper; one writer serves one thread at a time.
 //
-// Every write goes through EmPimStore: an edit is SaveEventEdit (which keeps
+// Every write goes through CalPimStore: an edit is SaveEventEdit (which keeps
 // the sync identity and the base PIM:hash, sets PIM:dirty and refuses with
 // B_MISMATCHED_VALUES when a pull replaced the file since it was loaded and
 // with B_NOT_ALLOWED for a PIM:readonly series file), a create is
@@ -25,8 +25,8 @@
 #include <String.h>
 #include <SupportDefs.h>
 
-#include <EnhancedMail/ICalendar.h>
-#include <EnhancedMail/PimFiles.h>
+#include <HaikuCalendar/ICalendar.h>
+#include <HaikuCalendar/PimFiles.h>
 
 #include "CalEventDraft.h"
 
@@ -38,11 +38,11 @@ struct CalSource;
 
 // What the event window shows of a file (CalEventWriter::Load).
 struct CalLoadedEvent {
-	EmICalComponent		calendar;		// the parsed file
+	CalICalComponent	calendar;		// the parsed file
 	CalEventDraft		draft;
-	EmPimEventVersion	version;		// read before the content: the base
+	CalPimEventVersion	version;		// read before the content: the base
 										// of the next Update
-	EmPimSyncAttributes	sync;			// readonly, error, href (the sync
+	CalPimSyncAttributes	sync;			// readonly, error, href (the sync
 										// line of the window)
 	BString				calendarName;	// CAL:calendar, else the directory
 };
@@ -65,9 +65,9 @@ struct CalWriteResult {
 	entry_ref			previousRef;	// edit: where the file was (another
 										// calendar's directory after a move);
 										// delete: where it was; create: ref
-	EmPimEventVersion	version;		// edit, create: read after the write
-	EmICalComponent		before;			// edit: the content replaced
-	EmICalComponent		after;			// edit, create: the content written
+	CalPimEventVersion	version;		// edit, create: read after the write
+	CalICalComponent	before;			// edit: the content replaced
+	CalICalComponent	after;			// edit, create: the content written
 	BString				calendarNameBefore;
 	BString				calendarNameAfter;
 	BString				error;			// a Write or Derive refusal
@@ -84,7 +84,7 @@ public:
 			void				SetTrashDirectory(const char* path);
 
 	// Reads and parses the file at ref. B_BUFFER_OVERFLOW over
-	// kEmPimMaxFileBytes; a Parse refusal as B_BAD_DATA with its text in
+	// kCalMaxFileBytes; a Parse refusal as B_BAD_DATA with its text in
 	// *error; the draft's refusal (see CalEventDraft::FromCalendar).
 			status_t			Load(const entry_ref& ref,
 									CalLoadedEvent* loaded,
@@ -97,7 +97,7 @@ public:
 	// B_BAD_VALUE for an invalid draft. Nothing is written on an error.
 			status_t			Update(const entry_ref& ref,
 									const CalEventDraft& draft,
-									const EmPimEventVersion& baseVersion,
+									const CalPimEventVersion& baseVersion,
 									CalWriteResult* result,
 									const CalSource* calendar = NULL);
 
@@ -117,12 +117,12 @@ public:
 	// under the rule of Update; a failed write moves it back. *written and
 	// *version are the file after the write.
 			status_t			Save(const entry_ref& ref,
-									const EmPimEventVersion& expected,
-									const EmICalComponent& calendar,
+									const CalPimEventVersion& expected,
+									const CalICalComponent& calendar,
 									const char* calendarName,
 									const entry_ref* moveTo,
 									entry_ref* written,
-									EmPimEventVersion* version,
+									CalPimEventVersion* version,
 									BString* error);
 			status_t			Trash(const entry_ref& ref,
 									entry_ref* trashed);

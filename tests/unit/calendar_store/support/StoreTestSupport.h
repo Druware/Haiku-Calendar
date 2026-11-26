@@ -7,7 +7,7 @@
 
 
 // Helpers of the calendar_store area: event files written through the kit
-// (EmPimStore::WriteEvent) in the build tree's scratch, a looper that
+// (CalPimStore::WriteEvent) in the build tree's scratch, a looper that
 // collects messages, and a fake CalQuerySource that serves events from
 // memory and sends B_QUERY_UPDATE messages shaped as BFS sends them (see
 // src/calendar/model/CalQuery.h). Nothing here touches ~/calendar.
@@ -26,7 +26,7 @@
 #include <OS.h>
 #include <String.h>
 
-#include <EnhancedMail/PimFiles.h>
+#include <HaikuCalendar/PimFiles.h>
 
 #include "../../../../src/calendar/model/CalEvent.h"
 #include "../../../../src/calendar/model/CalQuery.h"
@@ -48,15 +48,15 @@ std::string	event_ics(const char* uid, int64 start, int64 end,
 				const char* summary, bool allDay = false,
 				const char* extra = "");
 
-// Writes it with EmPimStore::WriteEvent into directory under name (replace
+// Writes it with CalPimStore::WriteEvent into directory under name (replace
 // as given); sync's attributes are written as the pull would, with
 // kTestAccount as PIM:account when sync has none (WriteEvent needs an
 // account for its temporary's name; without PIM:href the file is still not
 // synced). The path, or "" (the failure is printed).
 static const char* const kTestAccount = "em-00000000test";
 std::string	write_event(const std::string& directory, const char* name,
-				const std::string& ics, const EmPimSyncAttributes& sync,
-				bool replace = false, EmPimWritten* written = NULL);
+				const std::string& ics, const CalPimSyncAttributes& sync,
+				bool replace = false, CalPimWritten* written = NULL);
 
 std::string	make_directory(const std::string& path);	// "" on failure
 bool		node_of(const std::string& path, node_ref* node);

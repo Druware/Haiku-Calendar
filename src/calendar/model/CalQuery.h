@@ -30,7 +30,7 @@
 //   counts, indexed or not (BFS updates live queries before it looks for
 //   the index), and so do the size and last_modified changes of a write to
 //   the file; a write of the same value does not.
-// - The daemon's rewrite (EmPimStore::WriteFile: a dot-named temporary
+// - The daemon's rewrite (CalPimStore::WriteFile: a dot-named temporary
 //   with all its attributes, renamed over the final name) is
 //   B_ENTRY_CREATED for the temporary, B_ENTRY_REMOVED for the replaced
 //   node (under the final name), then B_ENTRY_MOVED from the temporary to
@@ -159,7 +159,7 @@ public:
 			bool				Accept(const entry_ref& ref,
 									BString* sourceKey) const;
 
-	// The default Trash directories: EmPimStore::TrashDirectories.
+	// The default Trash directories: CalPimStore::TrashDirectories.
 	static	std::vector<BString> SystemTrashDirectories();
 
 private:

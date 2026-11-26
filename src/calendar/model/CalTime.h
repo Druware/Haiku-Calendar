@@ -99,7 +99,7 @@ int64				CalUtcSeconds(const CalDateTime& fields);
 // A time zone. ToUtc reads a local time that does not exist (the hour
 // skipped when daylight time starts) with the offset before the change, and
 // a local time that occurs twice (the hour repeated when it ends) as its
-// first occurrence, as EmEventZones and RFC 5545 3.3.5 do. Implementations
+// first occurrence, as CalEventZones and RFC 5545 3.3.5 do. Implementations
 // are immutable and may be used from several threads.
 class CalZone {
 public:
@@ -145,9 +145,9 @@ public:
 };
 
 
-// A zone of the kit's EmEventZones table by name (America/Los_Angeles,
+// A zone of the kit's CalEventZones table by name (America/Los_Angeles,
 // Europe/Berlin, the Windows names, ...): the daylight zone of the tests
-// and the dev option --zone <name>. ToUtc is EmEventZones::ToUtc; ToLocal is
+// and the dev option --zone <name>. ToUtc is CalEventZones::ToUtc; ToLocal is
 // derived from it. Outside the years for which the kit has the zone's
 // rules, and for a name the kit does not know (InitCheck
 // B_NAME_NOT_FOUND, then the zone is UTC), the zone's standard offset of

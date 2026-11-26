@@ -14,7 +14,7 @@
 #include <Query.h>
 #include <String.h>
 
-#include <EnhancedMail/NoteMessage.h>
+#include <HaikuCalendar/Util.h>
 
 #include "UnitTest.h"
 
@@ -138,7 +138,7 @@ TEST(CalSearchPatternCutAt254Bytes)
 	CHECK_STATUS(CalSearch::BuildPattern(text.String(), &pattern), B_OK);
 	CHECK(pattern.Length() <= 254);
 	CHECK_EQ(pattern.Length(), (int32)(1 + 42 * 6 + 1));
-	CHECK(EmIsValidUtf8(pattern.String(), pattern.Length()));
+	CHECK(CalIsValidUtf8(pattern.String(), pattern.Length()));
 	CHECK(pattern.EndsWith("]*"));
 
 	// A three-byte character without case (日), 3 bytes each: 84 fit.
@@ -147,7 +147,7 @@ TEST(CalSearchPatternCutAt254Bytes)
 		text << "\xe6\x97\xa5";
 	CHECK_STATUS(CalSearch::BuildPattern(text.String(), &pattern), B_OK);
 	CHECK_EQ(pattern.Length(), (int32)(1 + 84 * 3 + 1));
-	CHECK(EmIsValidUtf8(pattern.String(), pattern.Length()));
+	CHECK(CalIsValidUtf8(pattern.String(), pattern.Length()));
 
 	// Short text is never cut.
 	CHECK_STATUS(CalSearch::BuildPattern("abc", &pattern), B_OK);

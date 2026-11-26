@@ -8,14 +8,14 @@
 
 #include <vector>
 
-#include <EnhancedMail/EventAttributes.h>
-#include <EnhancedMail/ICalendar.h>
+#include <HaikuCalendar/EventAttributes.h>
+#include <HaikuCalendar/ICalendar.h>
 
 
 namespace {
 
 
-// The event of a VCALENDAR as EmEventAttributes::Derive picks it: the first
+// The event of a VCALENDAR as CalEventAttributes::Derive picks it: the first
 // VEVENT without RECURRENCE-ID, else the first VEVENT; NULL if none.
 template<typename Component>
 Component*
@@ -37,15 +37,15 @@ event_of(Component* calendar)
 
 // The text of property name of event, "" when absent.
 BString
-text_of(const EmICalComponent& event, const char* name)
+text_of(const CalICalComponent& event, const char* name)
 {
-	const EmICalProperty* property = event.Property(name);
+	const CalICalProperty* property = event.Property(name);
 	return property != NULL ? property->Text() : BString();
 }
 
 
 int32
-count_alarms(const EmICalComponent& event)
+count_alarms(const CalICalComponent& event)
 {
 	int32 count = 0;
 	for (size_t i = 0; i < event.Components().size(); i++) {
@@ -59,13 +59,13 @@ count_alarms(const EmICalComponent& event)
 // The alert of event as the editor shows it: none, the minutes of its one
 // alarm when that is a duration before the start, else custom.
 int32
-alert_of(const EmICalComponent& event)
+alert_of(const CalICalComponent& event)
 {
 	int32 count = count_alarms(event);
 	if (count == 0)
 		return kCalAlertNone;
 	int32 minutes;
-	if (count == 1 && EmICalendar::AlarmMinutesBefore(event, &minutes) == B_OK)
+	if (count == 1 && CalICalendar::AlarmMinutesBefore(event, &minutes) == B_OK)
 		return minutes;
 	return kCalAlertCustom;
 }
@@ -74,29 +74,29 @@ alert_of(const EmICalComponent& event)
 // Sets the TEXT property name to text (cut to limit), removes it when text
 // is empty, and leaves it alone when it already reads text.
 void
-set_text(EmICalComponent* event, const char* name, const BString& text,
+set_text(CalICalComponent* event, const char* name, const BString& text,
 	int32 limit)
 {
-	const EmICalProperty* existing = event->Property(name);
+	const CalICalProperty* existing = event->Property(name);
 	if (existing != NULL ? existing->Text() == text : text.IsEmpty())
 		return;
 	if (text.IsEmpty()) {
 		event->RemoveProperties(name);
 		return;
 	}
-	EmICalProperty property(name, "");
+	CalICalProperty property(name, "");
 	property.SetText(CalEventDraft::CutUtf8(text.String(), limit).String());
 	event->SetProperty(property);
 }
 
 
 status_t
-date_time_of(int64 utc, bool allDay, EmICalDateTime* value)
+date_time_of(int64 utc, bool allDay, CalICalDateTime* value)
 {
 	if (!allDay)
-		return EmICalendar::FromEpoch(utc, value);
+		return CalICalendar::FromEpoch(utc, value);
 	CalDate date = CalUtcFields(utc).date;
-	*value = EmICalDateTime();
+	*value = CalICalDateTime();
 	value->year = date.year;
 	value->month = date.month;
 	value->day = date.day;
@@ -106,17 +106,17 @@ date_time_of(int64 utc, bool allDay, EmICalDateTime* value)
 
 
 status_t
-set_times(EmICalComponent* event, int64 start, int64 end, bool allDay)
+set_times(CalICalComponent* event, int64 start, int64 end, bool allDay)
 {
-	EmICalDateTime startValue;
-	EmICalDateTime endValue;
+	CalICalDateTime startValue;
+	CalICalDateTime endValue;
 	status_t status = date_time_of(start, allDay, &startValue);
 	if (status == B_OK)
 		status = date_time_of(end, allDay, &endValue);
 	if (status != B_OK)
 		return status;
-	event->SetProperty(EmICalendar::DateTimeProperty("DTSTART", startValue));
-	event->SetProperty(EmICalendar::DateTimeProperty("DTEND", endValue));
+	event->SetProperty(CalICalendar::DateTimeProperty("DTSTART", startValue));
+	event->SetProperty(CalICalendar::DateTimeProperty("DTEND", endValue));
 	event->RemoveProperties("DURATION");
 	return B_OK;
 }
@@ -124,14 +124,14 @@ set_times(EmICalComponent* event, int64 start, int64 end, bool allDay)
 
 // The alarm rule of the header: a custom alarm is never touched.
 void
-apply_alarm(EmICalComponent* event, int32 minutes, const BString& title)
+apply_alarm(CalICalComponent* event, int32 minutes, const BString& title)
 {
 	int32 current = alert_of(*event);
 	if (current == kCalAlertCustom || minutes == kCalAlertCustom
 		|| current == minutes)
 		return;
 
-	std::vector<EmICalComponent>& children = event->Components();
+	std::vector<CalICalComponent>& children = event->Components();
 	if (minutes == kCalAlertNone) {
 		for (size_t i = children.size(); i-- > 0;) {
 			if (children[i].Name() == "VALARM")
@@ -140,11 +140,11 @@ apply_alarm(EmICalComponent* event, int32 minutes, const BString& title)
 		return;
 	}
 
-	BString trigger = EmICalendar::FormatDuration(-(int64)minutes * 60);
+	BString trigger = CalICalendar::FormatDuration(-(int64)minutes * 60);
 	if (current != kCalAlertNone) {
 		// The one plain alarm: only its trigger changes.
 		for (size_t i = 0; i < children.size(); i++) {
-			EmICalProperty* property = children[i].Name() == "VALARM"
+			CalICalProperty* property = children[i].Name() == "VALARM"
 				? children[i].Property("TRIGGER") : NULL;
 			if (property != NULL)
 				property->SetValue(trigger.String());
@@ -152,11 +152,11 @@ apply_alarm(EmICalComponent* event, int32 minutes, const BString& title)
 		return;
 	}
 
-	EmICalComponent alarm("VALARM");
-	alarm.AddProperty(EmICalProperty("ACTION", "DISPLAY"));
-	alarm.AddProperty(EmICalProperty("TRIGGER", trigger.String()));
+	CalICalComponent alarm("VALARM");
+	alarm.AddProperty(CalICalProperty("ACTION", "DISPLAY"));
+	alarm.AddProperty(CalICalProperty("TRIGGER", trigger.String()));
 	// RFC 5545 3.6.6: a DISPLAY alarm needs a DESCRIPTION.
-	EmICalProperty description("DESCRIPTION", "");
+	CalICalProperty description("DESCRIPTION", "");
 	description.SetText(CalEventDraft::CutUtf8(title.String(),
 		kCalTitleLimit).String());
 	alarm.AddProperty(description);
@@ -213,18 +213,18 @@ CalEventDraft::Validate() const
 
 
 /*static*/ status_t
-CalEventDraft::FromCalendar(const EmICalComponent& calendar,
+CalEventDraft::FromCalendar(const CalICalComponent& calendar,
 	const CalZone& zone, CalEventDraft* draft)
 {
 	if (draft == NULL || calendar.Name() != "VCALENDAR")
 		return B_BAD_VALUE;
-	EmEventAttributes derived;
+	CalEventAttributes derived;
 	BString error;
-	status_t status = EmEventAttributes::Derive(calendar, "", &derived,
+	status_t status = CalEventAttributes::Derive(calendar, "", &derived,
 		&error);
 	if (status != B_OK)
 		return status;
-	const EmICalComponent* event = event_of(&calendar);
+	const CalICalComponent* event = event_of(&calendar);
 	if (event == NULL || !derived.hasStart)
 		return B_BAD_DATA;
 
@@ -290,7 +290,7 @@ CalEventDraft::GetTimes(const CalZone& zone, int64* startUtc,
 
 
 status_t
-CalEventDraft::ApplyTo(EmICalComponent* calendar, const CalZone& zone) const
+CalEventDraft::ApplyTo(CalICalComponent* calendar, const CalZone& zone) const
 {
 	if (calendar == NULL || calendar->Name() != "VCALENDAR")
 		return B_BAD_VALUE;
@@ -300,16 +300,16 @@ CalEventDraft::ApplyTo(EmICalComponent* calendar, const CalZone& zone) const
 	if (status != B_OK)
 		return status;
 
-	EmICalComponent result(*calendar);
-	EmICalComponent* event = event_of(&result);
+	CalICalComponent result(*calendar);
+	CalICalComponent* event = event_of(&result);
 	if (event == NULL)
 		return B_BAD_DATA;
 
 	// The times as the file has them now; unchanged ones stay as written
 	// (a TZID, a DURATION).
-	EmEventAttributes current;
+	CalEventAttributes current;
 	BString error;
-	bool sameTimes = EmEventAttributes::Derive(*calendar, "", &current,
+	bool sameTimes = CalEventAttributes::Derive(*calendar, "", &current,
 			&error) == B_OK
 		&& current.hasStart && current.allDay == allDay
 		&& current.start == startUtc && current.end == endUtc;

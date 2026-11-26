@@ -8,7 +8,7 @@
 
 // Event, the Event application (docs/design/note-event-apps.md
 // Part C): edits one event per window with the Calendar's own EventWindow
-// (src/calendar/shared.mk). Registered as kEmEventSignature with
+// (src/calendar/shared.mk). Registered as kCalEventSignature with
 // B_SINGLE_LAUNCH. It builds what the Calendar builds for its event windows
 // (zone, clock, locale, calendar sources, the cal:io looper with one
 // CalEventIo), without the main window and without the live event store
@@ -54,10 +54,11 @@ struct EventWindowContext;
 
 // Dev builds only (release builds accept no option and ignore arguments
 // that start with "--"):
-//   --calendar-root <dir>   absolute; instead of EmPaths::CalendarRoot
-//   --settings-dir <dir>    absolute; calendar.settings goes here instead
-//                           of EmPaths::SettingsDirectory
-//   --daemon <signature>    the sync nudge's address (kEmDaemonSignature)
+//   --calendar-root <dir>   absolute; instead of CalChooseRoot's root
+//   --settings-dir <dir>    absolute; calendar.settings (and the daemon's
+//                           accounts) here instead of
+//                           CalPaths::SettingsDirectory
+//   --daemon <signature>    the sync nudge's address (kCalDaemonSignature)
 // Other arguments are files to open, in every build.
 struct EventOptions {
 								EventOptions();

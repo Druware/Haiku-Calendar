@@ -16,6 +16,7 @@
 
 #include "ShellSupport.h"
 #include "../../../src/calendar/CalendarApp.h"
+#include "../../../src/calendar/model/CalDaemon.h"
 #include "../../../src/calendar/ui/CalendarListItem.h"
 #include "../../../src/calendar/ui/MiniMonthView.h"
 #include "../../../src/calendar/ui/SegmentedControl.h"
@@ -308,7 +309,7 @@ TEST(CalendarAppOptions)
 	CHECK_STATUS(CalendarApp::ParseOptions(1, plain, &options), B_OK);
 	CHECK(!options.testHook);
 	CHECK(!options.hasNow);
-	CHECK_STR_EQ(options.daemonSignature.String(), kEmDaemonSignature);
+	CHECK_STR_EQ(options.daemonSignature.String(), kCalDaemonSignature);
 
 	const char* all[] = { "Calendar", "--test-hook",
 		"--calendar-root", "/tmp/cal", "--settings-dir", "/tmp/set",

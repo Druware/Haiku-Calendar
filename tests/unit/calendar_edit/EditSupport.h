@@ -7,9 +7,9 @@
 
 
 // Helpers of the calendar_edit tests: events written the way the daemon's
-// pull writes them (EmPimStore::WriteEvent with an identity), attribute
+// pull writes them (CalPimStore::WriteEvent with an identity), attribute
 // reads, the scan of a calendar directory. Every file lives below the
-// build tree's scratch (MailStoreTestUtil's reset_scratch).
+// build tree's scratch (ScratchUtil's reset_scratch).
 
 
 #include <sys/types.h>
@@ -21,11 +21,10 @@
 #include <Entry.h>
 #include <String.h>
 
-#include <EnhancedMail/ICalendar.h>
-#include <EnhancedMail/PimFiles.h>
-#include <EnhancedMail/PimState.h>
+#include <HaikuCalendar/ICalendar.h>
+#include <HaikuCalendar/PimFiles.h>
 
-#include "../../support/MailStoreTestUtil.h"
+#include "../../support/ScratchUtil.h"
 #include "../../../src/calendar/model/CalSources.h"
 
 
@@ -41,9 +40,9 @@ extern const int64 kEdLastModified;
 // DTSTART at kEdNoon and DTEND an hour later, SUMMARY summary, an unknown
 // property X-EM-TEST;X-P=1:keep me, and extra lines inside the VEVENT.
 std::string		ed_event_text(const char* summary, const char* extra = "");
-bool			ed_parse(const std::string& text, EmICalComponent* calendar);
-// EmICalendar::Write of calendar ("" when it refuses).
-std::string		ed_written(const EmICalComponent& calendar);
+bool			ed_parse(const std::string& text, CalICalComponent* calendar);
+// CalICalendar::Write of calendar ("" when it refuses).
+std::string		ed_written(const CalICalComponent& calendar);
 BString			ed_hash(const std::string& text);
 
 // A synced event in dir as the pull writes it: PIM:account, href, etag,
@@ -68,11 +67,6 @@ std::string		ed_content(const std::string& path);
 
 bool			ed_make_dir(const std::string& path);
 CalSource		ed_source(const std::string& path, const char* name);
-
-// The state item the daemon keeps for the synced event at path.
-EmPimItem		ed_item(const std::string& path);
-EmPimScanRequest ed_scan_request(const std::string& dir,
-					const EmPimServiceState* state);
 
 
 #endif	// CALENDAR_EDIT_SUPPORT_H

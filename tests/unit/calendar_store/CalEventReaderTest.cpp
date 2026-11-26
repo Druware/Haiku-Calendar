@@ -4,7 +4,7 @@
  */
 
 
-// CalEventReader on scratch files written with EmPimStore::WriteEvent
+// CalEventReader on scratch files written with CalPimStore::WriteEvent
 // (timed, all-day, recurring member, cancelled, no CAL:start, wrong type),
 // the CalEvent predicates of section 3.4 and CalKey (section 7 of
 // docs/design/calendar-app.md, area calendar_store).
@@ -17,9 +17,9 @@
 #include <Node.h>
 #include <NodeInfo.h>
 
-#include <EnhancedMail/PimFiles.h>
+#include <HaikuCalendar/PimFiles.h>
 
-#include "../../support/MailStoreTestUtil.h"
+#include "../../support/ScratchUtil.h"
 #include "UnitTest.h"
 
 #include "support/StoreTestSupport.h"
@@ -34,10 +34,10 @@ const int64 kNoon = 1794312000;		// 2026-11-10T12:00:00Z
 const int64 kMidnight = 1794268800;	// 2026-11-10T00:00:00Z
 
 
-EmPimSyncAttributes
+CalPimSyncAttributes
 synced(const char* href, bool readonly = false)
 {
-	EmPimSyncAttributes sync;
+	CalPimSyncAttributes sync;
 	sync.account = "em-00000000cafe";
 	sync.href = href;
 	sync.etag = "ck-1";
@@ -68,7 +68,7 @@ TEST(CalEventReaderReadsTimedEvent)
 			"LOCATION:Cafe\r\nX-EM-TZID:Pacific Standard Time\r\n"),
 		synced("AAMk-1="));
 	CHECK(!path.empty());
-	CHECK_STATUS(EmPimStore::SetError(ref_in(dir, "lunch.ics"),
+	CHECK_STATUS(CalPimStore::SetError(ref_in(dir, "lunch.ics"),
 		"push failed"), B_OK);
 
 	CalEvent event;
@@ -97,7 +97,7 @@ TEST(CalEventReaderReadsTimedEvent)
 	CHECK(!event.IsViewOnly());
 	CHECK(!event.IsSeriesMaster());
 
-	CHECK_STATUS(EmPimStore::SetDirty(event.ref, true), B_OK);
+	CHECK_STATUS(CalPimStore::SetDirty(event.ref, true), B_OK);
 	CHECK_STATUS(read_path(path, &event), B_OK);
 	CHECK(event.dirty);
 	remove_scratch("calendar_store-reader-timed");
@@ -109,7 +109,7 @@ TEST(CalEventReaderReadsAllDayAndLocalEvent)
 	std::string dir = reset_scratch("calendar_store-reader-allday");
 	std::string path = write_event(dir, "holiday.ics",
 		event_ics("uid-allday", kMidnight, kMidnight + 2 * kDay, "Holiday",
-			true), EmPimSyncAttributes());
+			true), CalPimSyncAttributes());
 	CHECK(!path.empty());
 	CalEvent event;
 	CHECK_STATUS(read_path(path, &event), B_OK);
@@ -188,7 +188,7 @@ TEST(CalEventReaderSkipsFilesWithoutTimesOrType)
 	{
 		BNode node(bare.c_str());
 		BNodeInfo info(&node);
-		CHECK_STATUS(info.SetType(EM_PIM_EVENT_TYPE), B_OK);
+		CHECK_STATUS(info.SetType(CAL_EVENT_TYPE), B_OK);
 	}
 	CalEvent event;
 	event.summary = "untouched";
@@ -207,7 +207,7 @@ TEST(CalEventReaderSkipsFilesWithoutTimesOrType)
 	// A whole event whose type is not text/calendar, then none at all.
 	std::string typed = write_event(dir, "typed.ics",
 		event_ics("uid-typed", kNoon, kNoon + kHour, "Typed"),
-		EmPimSyncAttributes());
+		CalPimSyncAttributes());
 	CHECK(!typed.empty());
 	CHECK_STATUS(read_path(typed, &event), B_OK);
 	{
@@ -225,7 +225,7 @@ TEST(CalEventReaderSkipsFilesWithoutTimesOrType)
 	// A CAL:* attribute of the wrong type is the kit reader's B_BAD_TYPE.
 	std::string wrong = write_event(dir, "wrong.ics",
 		event_ics("uid-wrong", kNoon, kNoon + kHour, "Wrong"),
-		EmPimSyncAttributes());
+		CalPimSyncAttributes());
 	CHECK(!wrong.empty());
 	{
 		BNode node(wrong.c_str());

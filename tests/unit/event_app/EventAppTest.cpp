@@ -36,11 +36,12 @@
 #include <Roster.h>
 #include <SymLink.h>
 
-#include <EnhancedMail/BuildConfig.h>
+#include <HaikuCalendar/BuildConfig.h>
 
 #include "UnitTest.h"
 
 #include "../../../src/event/EventApp.h"
+#include "../../../src/calendar/model/CalDaemon.h"
 #include "../../../src/calendar/model/CalSettings.h"
 #include "../../../src/calendar/model/CalTime.h"
 #include "../../../src/calendar/ui/CalIcons.h"
@@ -185,7 +186,7 @@ public:
 
 	BMessenger Messenger() const
 	{
-		return BMessenger(kEmEventSignature, fTeam);
+		return BMessenger(kCalEventSignature, fTeam);
 	}
 
 	bool WaitForExit(bigtime_t timeout, int* exitCode)
@@ -281,7 +282,7 @@ TEST(EventParsesOptions)
 	CHECK_STATUS(EventApp::ParseOptions(4, plain, &options), B_OK);
 	CHECK_EQ(options.files.CountStrings(), 2);
 	CHECK_STR_EQ(options.files.StringAt(0).String(), "a.ics");
-	CHECK_STR_EQ(options.daemonSignature.String(), kEmDaemonSignature);
+	CHECK_STR_EQ(options.daemonSignature.String(), kCalDaemonSignature);
 
 	const char* all[] = { "Event", "--calendar-root", "/r",
 		"--settings-dir", "/s", "--daemon", "application/x-test", "c.ics" };
@@ -399,7 +400,7 @@ TEST(EventCarriesItsIcons)
 	CHECK_STATUS(info.InitCheck(), B_OK);
 	char signature[B_MIME_TYPE_LENGTH];
 	CHECK_STATUS(info.GetSignature(signature), B_OK);
-	CHECK_STR_EQ(signature, kEmEventSignature);
+	CHECK_STR_EQ(signature, kCalEventSignature);
 	uint32 flags = 0;
 	CHECK_STATUS(info.GetAppFlags(&flags), B_OK);
 	CHECK_EQ(flags & B_LAUNCH_MASK, (uint32)B_SINGLE_LAUNCH);

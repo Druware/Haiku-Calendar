@@ -17,7 +17,7 @@
 #include "../../../src/calendar/model/CalQuery.cpp"
 #include "../../../src/calendar/model/CalEventStore.cpp"
 
-#include "../../support/MailStoreTestUtil.cpp"
+#include "../../support/ScratchUtil.cpp"
 
 #include "support/StoreTestSupport.h"
 
@@ -30,7 +30,7 @@
 #include <NodeMonitor.h>
 #include <Path.h>
 
-#include <EnhancedMail/ICalendar.h>
+#include <HaikuCalendar/ICalendar.h>
 
 #include "UnitTest.h"
 
@@ -78,22 +78,22 @@ event_ics(const char* uid, int64 start, int64 end, const char* summary,
 
 std::string
 write_event(const std::string& directory, const char* name,
-	const std::string& ics, const EmPimSyncAttributes& sync, bool replace,
-	EmPimWritten* written)
+	const std::string& ics, const CalPimSyncAttributes& sync, bool replace,
+	CalPimWritten* written)
 {
-	EmICalComponent calendar;
+	CalICalComponent calendar;
 	BString error;
-	if (EmICalendar::Parse(ics.data(), ics.size(), &calendar, &error)
+	if (CalICalendar::Parse(ics.data(), ics.size(), &calendar, &error)
 			!= B_OK) {
 		printf("    Parse: %s\n", error.String());
 		return "";
 	}
 	// WriteEvent names its temporary after the account and refuses none.
-	EmPimSyncAttributes attributes = sync;
+	CalPimSyncAttributes attributes = sync;
 	if (attributes.account.IsEmpty())
 		attributes.account = kTestAccount;
-	EmPimWritten result;
-	status_t status = EmPimStore::WriteEvent(directory.c_str(), name,
+	CalPimWritten result;
+	status_t status = CalPimStore::WriteEvent(directory.c_str(), name,
 		replace, calendar, "Calendar", attributes, &result, &error);
 	if (status != B_OK) {
 		printf("    WriteEvent %s: %s %s\n", name, strerror(status),

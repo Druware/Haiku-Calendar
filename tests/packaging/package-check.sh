@@ -7,25 +7,20 @@
 # under the scratch directory and is only inspected (package info, package
 # list, package extract into the scratch directory). The release build is a
 # fixture made here: small files with the release signatures as BEOS:APP_SIG
-# attributes, and a release BuildConfig.h of the kit. The dev build of the
-# tree, with the dev kit's BuildConfig.h, is the one that must be refused.
+# attributes, and a release gen/HaikuCalendar/BuildConfig.h. The dev build
+# of the tree, with its dev BuildConfig.h, is the one that must be refused.
 #
 # A second source tree without the package scripts checks the
 # --allow-missing path.
 #
-# Usage: package-check.sh <scratch dir> <dev build dir> <dev BuildConfig.h>
-#                         <package version> <kit floor>
+# Usage: package-check.sh <scratch dir> <dev build dir> <package version>
 # Exit status: 0 all cases passed, 1 a case failed, 2 usage error.
 
 SCRATCH=${1:-}
 DEV_BUILD=${2:-}
-DEV_CONFIG_H=${3:-}
-VERSION=${4:-}
-KIT_MIN=${5:-}
-if [ -z "$SCRATCH" ] || [ -z "$DEV_BUILD" ] || [ -z "$DEV_CONFIG_H" ] \
-		|| [ -z "$VERSION" ] || [ -z "$KIT_MIN" ]; then
-	echo "usage: $0 <scratch dir> <dev build dir> <dev BuildConfig.h>" \
-		"<package version> <kit floor>" >&2
+VERSION=${3:-}
+if [ -z "$SCRATCH" ] || [ -z "$DEV_BUILD" ] || [ -z "$VERSION" ]; then
+	echo "usage: $0 <scratch dir> <dev build dir> <package version>" >&2
 	exit 2
 fi
 case $SCRATCH in
@@ -53,8 +48,6 @@ case $(uname -m) in
 esac
 HPKG_NAME=$PKG_NAME-$VERSION-$ARCH.hpkg
 APP_REL=apps/HaikuCalendar
-# The kEmVersionString of the fixture kit (0.1.0 of 0.1.0~test5-1).
-KIT_VERSION=${KIT_MIN%%[~-]*}
 PROGRAMS="Calendar Event"
 DEV_SUFFIX=-dev
 MARKERS=$(sed -n 's/^MARKERS="\(.*\)"$/\1/p' \
@@ -67,7 +60,10 @@ export LC_ALL=C
 
 sig_of()
 {
-	echo "application/x-vnd.Druware-$1"
+	case $1 in
+		Event) echo application/x-vnd.Druware-CalendarEvent ;;
+		*) echo "application/x-vnd.Druware-$1" ;;
+	esac
 }
 
 rm -rf "$SCRATCH"
@@ -122,11 +118,11 @@ expect_output()
 }
 
 # make_build <dir>: a fixture release build with a test runner next to the
-# programs (never packaged), and a release kit BuildConfig.h in <dir>/kit.
+# programs (never packaged), and a release BuildConfig.h in <dir>/gen.
 make_build()
 {
 	d=$1
-	mkdir -p "$d/bin" "$d/kit/EnhancedMail" || return 1
+	mkdir -p "$d/bin" "$d/gen/HaikuCalendar" || return 1
 	for p in $PROGRAMS; do
 		printf 'fixture %s\n' "$p" > "$d/bin/$p"
 		# Group-writable on purpose: the package must not keep that.
@@ -135,14 +131,12 @@ make_build()
 			|| return 1
 	done
 	printf 'fixture runner\n' > "$d/bin/UnitTests-calendar_shell"
-	cat > "$d/kit/EnhancedMail/BuildConfig.h" <<EOF
+	cat > "$d/gen/HaikuCalendar/BuildConfig.h" <<EOF
 /* Fixture for tests/packaging/package-check.sh. */
-#ifndef ENHANCED_MAIL_BUILD_CONFIG_H
-#define ENHANCED_MAIL_BUILD_CONFIG_H
+#ifndef HAIKU_CALENDAR_BUILD_CONFIG_H
+#define HAIKU_CALENDAR_BUILD_CONFIG_H
 
-#define EM_RELEASE_BUILD 1
-
-static const char* const kEmVersionString = "$KIT_VERSION";
+#define CAL_RELEASE_BUILD 1
 
 #endif
 EOF
@@ -280,9 +274,9 @@ check_package()
 	grep -q '@[A-Z_]*@' "$pi" && fail ".PackageInfo has placeholders"
 	block "$pi" requires > "$out/requires"
 	grep -q '^haiku *>=' "$out/requires" || fail "requires lacks haiku"
-	# The kit is linked in: the package must not need the daemon's package.
-	grep -q 'enhanced_mail\|libenhancedmail' "$out/requires" \
-		&& fail "requires names the enhanced_mail kit"
+	# libcal is linked in: the package needs no other Druware package.
+	grep -qi 'druware\|mail' "$out/requires" \
+		&& fail "requires names another Druware package"
 	grep -q "^architecture[ 	]*$ARCH\$" "$pi" \
 		|| fail ".PackageInfo architecture is not $ARCH"
 	for lib in lib:libstdc++ lib:libgcc_s; do
@@ -306,27 +300,27 @@ check_package()
 
 FIXTURE=$SCRATCH/build-release
 make_build "$FIXTURE" || { echo "cannot make $FIXTURE" >&2; exit 1; }
-FIXTURE_CONFIG_H=$FIXTURE/kit/EnhancedMail/BuildConfig.h
 
 # ---- refusals
 
 begin "the dev build of this tree is refused"
-[ -f "$DEV_CONFIG_H" ] || fail "$DEV_CONFIG_H is missing (run make all first)"
-build_package "$TOP" --build-dir "$DEV_BUILD" --build-config "$DEV_CONFIG_H" \
-	--out "$SCRATCH/out-dev" --version "$VERSION" --kit-min "$KIT_MIN" \
-	--allow-missing
+[ -f "$DEV_BUILD/gen/HaikuCalendar/BuildConfig.h" ] \
+	|| fail "$DEV_BUILD/gen/HaikuCalendar/BuildConfig.h is missing (run make all first)"
+build_package "$TOP" --build-dir "$DEV_BUILD" --out "$SCRATCH/out-dev" \
+	--version "$VERSION" --allow-missing
 expect_status 3
 expect_output "is not of a release build"
 [ -e "$SCRATCH/out-dev" ] && fail "$SCRATCH/out-dev was created"
 end
 
-begin "a kit floor of another kit version is refused"
-build_package "$TOP" --build-dir "$FIXTURE" --build-config "$FIXTURE_CONFIG_H" \
-	--out "$SCRATCH/out-kit" --version "$VERSION" --kit-min 9.9.9~test1-1 \
-	--allow-missing
+begin "a build without its BuildConfig.h is refused"
+NOCONFIG=$SCRATCH/build-noconfig
+make_build "$NOCONFIG" && rm -f "$NOCONFIG/gen/HaikuCalendar/BuildConfig.h"
+build_package "$TOP" --build-dir "$NOCONFIG" --out "$SCRATCH/out-noconfig" \
+	--version "$VERSION" --allow-missing
 expect_status 3
-expect_output "is not of the kit's version $KIT_VERSION"
-[ -e "$SCRATCH/out-kit" ] && fail "$SCRATCH/out-kit was created"
+expect_output "BuildConfig.h is missing"
+[ -e "$SCRATCH/out-noconfig" ] && fail "$SCRATCH/out-noconfig was created"
 end
 
 # ---- the package of this tree
@@ -340,16 +334,16 @@ ALLOW=
 [ $HAVE_SCRIPTS = 1 ] && [ $HAVE_TESTING = 1 ] || ALLOW=--allow-missing
 
 begin "the package of this tree (scripts $HAVE_SCRIPTS, TESTING.txt $HAVE_TESTING)"
-build_package "$TOP" --build-dir "$FIXTURE" --build-config "$FIXTURE_CONFIG_H" \
-	--out "$SCRATCH/out" --version "$VERSION" --kit-min "$KIT_MIN" $ALLOW
+build_package "$TOP" --build-dir "$FIXTURE" --out "$SCRATCH/out" \
+	--version "$VERSION" $ALLOW
 expect_status 0
 [ $STATUS = 0 ] && check_package "$TOP" "$SCRATCH/out" $HAVE_SCRIPTS \
 	$HAVE_TESTING
 end
 
 begin "a second build needs --force"
-build_package "$TOP" --build-dir "$FIXTURE" --build-config "$FIXTURE_CONFIG_H" \
-	--out "$SCRATCH/out" --version "$VERSION" --kit-min "$KIT_MIN" $ALLOW
+build_package "$TOP" --build-dir "$FIXTURE" --out "$SCRATCH/out" \
+	--version "$VERSION" $ALLOW
 expect_status 3
 expect_output "use --force to replace it"
 end
@@ -367,8 +361,7 @@ cp -a "$TOP/LICENSE" "$TOP/THIRD_PARTY.md" "$NOSCRIPTS/" || exit 1
 
 begin "without the scripts: refused unless --allow-missing"
 build_package "$NOSCRIPTS" --build-dir "$FIXTURE" \
-	--build-config "$FIXTURE_CONFIG_H" --out "$SCRATCH/out-noscripts" \
-	--version "$VERSION" --kit-min "$KIT_MIN"
+	--out "$SCRATCH/out-noscripts" --version "$VERSION"
 expect_status 3
 expect_output "post-install.sh is missing (--allow-missing builds without it)"
 [ -e "$SCRATCH/out-noscripts" ] && fail "$SCRATCH/out-noscripts was created"
@@ -376,8 +369,7 @@ end
 
 begin "without the scripts: --allow-missing drops them and their entries"
 build_package "$NOSCRIPTS" --build-dir "$FIXTURE" \
-	--build-config "$FIXTURE_CONFIG_H" --out "$SCRATCH/out-noscripts" \
-	--version "$VERSION" --kit-min "$KIT_MIN" --allow-missing
+	--out "$SCRATCH/out-noscripts" --version "$VERSION" --allow-missing
 expect_status 0
 expect_output "post-install.sh is missing; the package is built without it"
 expect_output "pre-uninstall.sh is missing; the package is built without it"

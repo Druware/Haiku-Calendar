@@ -75,8 +75,8 @@ private:
 				// after (B).
 				entry_ref		refA;
 				entry_ref		refB;
-				EmICalComponent	contentA;
-				EmICalComponent	contentB;
+				CalICalComponent	contentA;
+				CalICalComponent	contentB;
 				BString			calendarA;
 				BString			calendarB;
 				// A create or delete: the place outside and in the Trash.
@@ -90,14 +90,14 @@ private:
 									std::deque<Entry>& to, bool undo,
 									CalUndoOutcome* outcome);
 			void				_Remember(const entry_ref& ref,
-									const EmPimEventVersion& version);
+									const CalPimEventVersion& version);
 
 			CalEventWriter&		fWriter;
 			int32				fDepth;
 			std::deque<Entry>	fUndo;
 			std::deque<Entry>	fRedo;
 			// The version this stack's writer left each file in, by place.
-			std::map<BString, EmPimEventVersion> fKnown;
+			std::map<BString, CalPimEventVersion> fKnown;
 };
 
 

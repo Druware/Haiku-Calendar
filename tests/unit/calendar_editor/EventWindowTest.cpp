@@ -7,10 +7,10 @@
 // The event window in-process (docs/design/calendar-app.md 4.1 to 4.5 and
 // 7, package CA-9), over scratch calendars and a real cal:io looper: the
 // layout at two font sizes and the names; a new event, saved, is the file
-// the kit reads back and the daemon's scan takes as a create, with unique
-// names; a synced event's edit keeps its identity and the scan sees it
-// DIRTY; a local event moves to another calendar; a view-only event shows
-// the note with every control disabled and writes nothing; validation
+// the library reads back, with no PIM:* identity and unique names; a
+// synced event's edit keeps its identity and is marked dirty; a local
+// event moves to another calendar; a view-only event shows the note with
+// every control disabled and writes nothing; validation
 // messages; Cancel with a changed draft asks; the delete confirmation; a
 // stale save shows the bar and Keep my version / Reload; a push that only
 // moved the sync attributes is taken silently; a live batch reloads an
@@ -21,10 +21,8 @@
 #include <NodeMonitor.h>
 #include <Path.h>
 
-#include <EnhancedMail/Defs.h>
-#include <EnhancedMail/EventAttributes.h>
-#include <EnhancedMail/PimFiles.h>
-#include <EnhancedMail/PimState.h>
+#include <HaikuCalendar/EventAttributes.h>
+#include <HaikuCalendar/PimFiles.h>
 
 #include "EditorSupport.h"
 #include "UnitTest.h"
@@ -78,11 +76,11 @@ store_local(EdtRig& rig, const std::string& directory, const char* title)
 
 
 bool
-read_attributes(const std::string& path, EmEventAttributes* attributes)
+read_attributes(const std::string& path, CalEventAttributes* attributes)
 {
 	BNode node(path.c_str());
 	return node.InitCheck() == B_OK
-		&& EmEventAttributes::Read(node, attributes) == B_OK;
+		&& CalEventAttributes::Read(node, attributes) == B_OK;
 }
 
 
@@ -220,7 +218,7 @@ TEST(EditorNewEventSavesFile)
 	std::string path = rig.synced + "/2026-11-10 Planning.ics";
 	CHECK(path_exists(path));
 	// The kit's reader sees what the window wrote; no PIM:* identity.
-	EmEventAttributes attributes;
+	CalEventAttributes attributes;
 	CHECK(read_attributes(path, &attributes));
 	CHECK_STR_EQ(attributes.summary.String(), "Planning");
 	CHECK_STR_EQ(attributes.location.String(), "Room 4");
@@ -236,14 +234,6 @@ TEST(EditorNewEventSavesFile)
 	CHECK(contains(content, "DTSTART:20261110T120000Z\r\n"));
 	CHECK(contains(content, "DTEND:20261110T133000Z\r\n"));
 	CHECK(!contains(content, "LAST-MODIFIED"));
-
-	// The daemon's scan takes it as a create.
-	EmPimServiceState state;
-	EmPimScanRequest request = ed_scan_request(rig.synced, &state);
-	EmPimScanResult scan;
-	CHECK_STATUS(EmPimStore::Scan(request, &scan), B_OK);
-	CHECK_EQ(scan.entries.size(), (size_t)1);
-	CHECK_EQ(scan.Count(EM_PIM_SCAN_CREATE), (int32)1);
 
 	// The application learns the calendar used; one nudge, one undo step.
 	CHECK(wait_until([&]() {
@@ -306,7 +296,7 @@ TEST(EditorAllDayNewEvent)
 	std::string content = ed_content(path);
 	CHECK(contains(content, "DTSTART;VALUE=DATE:20261114\r\n"));
 	CHECK(contains(content, "DTEND;VALUE=DATE:20261116\r\n"));
-	EmEventAttributes attributes;
+	CalEventAttributes attributes;
 	CHECK(read_attributes(path, &attributes));
 	CHECK(attributes.allDay);
 }
@@ -320,10 +310,8 @@ TEST(EditorSyncedEventEdit)
 		ed_event_text("Lunch", "ORGANIZER:mailto:boss@em.test\r\n"
 			"ATTENDEE:mailto:ann@em.test\r\n"));
 	CHECK(!path.empty());
-	BString serverHash = ed_attr_text(path, EM_ATTR_PIM_HASH).c_str();
+	BString serverHash = ed_attr_text(path, CAL_ATTR_PIM_HASH).c_str();
 	ino_t before = ed_inode(path);
-	EmPimServiceState state;
-	CHECK_STATUS(state.SetItem(ed_item(path)), B_OK);
 
 	EventWindow* window = rig.Open(path);
 	CHECK(edt_wait_ready(window));
@@ -370,29 +358,19 @@ TEST(EditorSyncedEventEdit)
 	CHECK(contains(content, "ATTENDEE:mailto:ann@em.test\r\n"));
 	CHECK(!contains(content, "LAST-MODIFIED"));
 	// The identity and the base hash kept; dirty; no error.
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_HREF), std::string(kEdHref));
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_ETAG), std::string(kEdEtag));
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_ACCOUNT),
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_HREF), std::string(kEdHref));
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_ETAG), std::string(kEdEtag));
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_ACCOUNT),
 		std::string(kEdAccount));
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_HASH),
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_HASH),
 		std::string(serverHash.String()));
-	CHECK_EQ(ed_attr_number(path, EM_ATTR_PIM_DIRTY), (int64)1);
-	CHECK(!ed_has_attr(path, EM_ATTR_PIM_ERROR));
+	CHECK_EQ(ed_attr_number(path, CAL_ATTR_PIM_DIRTY), (int64)1);
+	CHECK(!ed_has_attr(path, CAL_ATTR_PIM_ERROR));
 	CHECK_EQ(ed_attr_text(path, "META:x"), std::string("fax"));
-	EmEventAttributes attributes;
+	CalEventAttributes attributes;
 	CHECK(read_attributes(path, &attributes));
 	CHECK_STR_EQ(attributes.summary.String(), "Lunch at one");
 	CHECK_EQ(attributes.start, kEdNoon + 3600);
-
-	// The scan: one DIRTY entry for the href, no create, no duplicate.
-	EmPimScanRequest request = ed_scan_request(rig.synced, &state);
-	EmPimScanResult scan;
-	CHECK_STATUS(EmPimStore::Scan(request, &scan), B_OK);
-	CHECK_EQ(scan.entries.size(), (size_t)1);
-	CHECK_EQ(scan.Count(EM_PIM_SCAN_DIRTY), (int32)1);
-	CHECK_EQ(scan.Count(EM_PIM_SCAN_CREATE), (int32)0);
-	CHECK_EQ(scan.Count(EM_PIM_SCAN_DUPLICATE), (int32)0);
-	CHECK_STR_EQ(scan.entries[0].href.String(), kEdHref);
 
 	CHECK_EQ(rig.CountNudges(), (int32)1);
 	CHECK_EQ(rig.CountUndo(), (int32)1);
@@ -488,7 +466,7 @@ TEST(EditorViewOnlyEvent)
 	CHECK(edt_wait_closed(window));
 	CHECK(rig.Asked().empty());
 	CHECK_EQ(ed_content(path), original);
-	CHECK(!ed_has_attr(path, EM_ATTR_PIM_DIRTY));
+	CHECK(!ed_has_attr(path, CAL_ATTR_PIM_DIRTY));
 	CHECK_EQ(rig.CountUndo(), (int32)0);
 	CHECK_EQ(rig.CountNudges(), (int32)0);
 }
@@ -623,7 +601,7 @@ TEST(EditorCancelWithChangesAsks)
 	CHECK(edt_wait_closed(window));
 	CHECK_EQ(rig.Asked().size(), (size_t)2);
 	CHECK_EQ(ed_content(path), original);
-	CHECK(!ed_has_attr(path, EM_ATTR_PIM_DIRTY));
+	CHECK(!ed_has_attr(path, CAL_ATTR_PIM_DIRTY));
 	CHECK_EQ(rig.CountUndo(), (int32)0);
 }
 
@@ -658,7 +636,7 @@ TEST(EditorDeleteConfirmation)
 	CHECK(!path_exists(path));
 	std::string trashed = rig.trash + "/" + kEdtFileName;
 	CHECK(path_exists(trashed));
-	CHECK_EQ(ed_attr_text(trashed, EM_ATTR_PIM_HREF), std::string(kEdHref));
+	CHECK_EQ(ed_attr_text(trashed, CAL_ATTR_PIM_HREF), std::string(kEdHref));
 	CHECK(wait_until([&]() {
 		return rig.app->Count(kEventWindowMsgDeleteConfirmed) == 1;
 	}));
@@ -716,7 +694,7 @@ TEST(EditorStaleSaveKeepMine)
 	CHECK(stale);
 	CHECK(BMessenger(window).IsValid());
 	CHECK_EQ(ed_content(path), pulled);
-	CHECK(!ed_has_attr(path, EM_ATTR_PIM_DIRTY));
+	CHECK(!ed_has_attr(path, CAL_ATTR_PIM_DIRTY));
 	CHECK(!edt_enabled(window, kUiEventSave));
 	CHECK_STR_EQ(edt_text(window, kUiEventTitle).String(), "Lunch at one");
 	CHECK_STR_EQ(edt_text(window, kUiEventStaleText).String(),
@@ -736,8 +714,8 @@ TEST(EditorStaleSaveKeepMine)
 	CHECK(edt_wait_closed(window));
 	std::string content = ed_content(path);
 	CHECK(contains(content, "SUMMARY:Lunch at one\r\n"));
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_ETAG), std::string("ck-ed-2"));
-	CHECK_EQ(ed_attr_number(path, EM_ATTR_PIM_DIRTY), (int64)1);
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_ETAG), std::string("ck-ed-2"));
+	CHECK_EQ(ed_attr_number(path, CAL_ATTR_PIM_DIRTY), (int64)1);
 	CHECK_EQ(rig.CountUndo(), (int32)1);
 }
 
@@ -789,8 +767,8 @@ TEST(EditorPushedSameContentIsTaken)
 	CHECK(edt_click(window, kUiEventSave));
 	CHECK(edt_wait_closed(window));
 	CHECK(contains(ed_content(path), "SUMMARY:Lunch at one\r\n"));
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_ETAG), std::string("ck-ed-2"));
-	CHECK_EQ(ed_attr_number(path, EM_ATTR_PIM_DIRTY), (int64)1);
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_ETAG), std::string("ck-ed-2"));
+	CHECK_EQ(ed_attr_number(path, CAL_ATTR_PIM_DIRTY), (int64)1);
 }
 
 
@@ -878,7 +856,7 @@ TEST(EditorFailedWriteShownInline)
 	CHECK(edt_wait_ready(window));
 	edt_set_text(window, kUiEventTitle, "Lunch at one");
 
-	EmPimStore::SetWriteFaultForTesting(EmPimStore::FAULT_BEFORE_RENAME);
+	CalPimStore::SetWriteFaultForTesting(CalPimStore::FAULT_BEFORE_RENAME);
 	CHECK(edt_click(window, kUiEventSave));
 	CHECK(wait_until([&]() { return edt_visible(window, kUiEventError); }));
 	BString error = edt_text(window, kUiEventError);
@@ -906,7 +884,7 @@ TEST(EditorFailedCreateShownInline)
 	CHECK(rig.SetUp("editor-fault-create"));
 	EventWindow* window = rig.OpenNew(kEdNoon, kEdNoon + 3600);
 	edt_set_text(window, kUiEventTitle, "Planning");
-	EmPimStore::SetWriteFaultForTesting(EmPimStore::FAULT_AFTER_CONTENT);
+	CalPimStore::SetWriteFaultForTesting(CalPimStore::FAULT_AFTER_CONTENT);
 	CHECK(edt_click(window, kUiEventSave));
 	CHECK(wait_until([&]() { return edt_visible(window, kUiEventError); }));
 	CHECK(contains(edt_text(window, kUiEventError), strerror(B_INTERRUPTED)));

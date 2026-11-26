@@ -239,7 +239,7 @@ TEST(CalendarCatkeysTargetWritesTheEnglishKeys)
 	CHECK(!result.Contains("Warning"));
 
 	std::string keys = shell_read_file(output);
-	CHECK(keys.find("1\tEnglish\tx-vnd.Druware-EnhancedMailCalendar\t")
+	CHECK(keys.find("1\tEnglish\tx-vnd.Druware-Calendar\t")
 		== 0);
 	CHECK(keys.find("\nCalendar\tMainWindow\t\tCalendar\n")
 		!= std::string::npos);

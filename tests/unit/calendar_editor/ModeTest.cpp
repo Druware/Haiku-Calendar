@@ -10,24 +10,59 @@
 // menu when there are no account calendars.
 
 
-#include <EnhancedMail/Account.h>
-#include <EnhancedMail/Defs.h>
+#include <File.h>
+#include <Message.h>
 
 #include "../../../src/calendar/model/CalMode.h"
 #include "EditorSupport.h"
 #include "UnitTest.h"
 
 
+namespace {
+
+
+// The daemon's account archive (EmAccount::Archive) with what the check
+// reads: bool "enabled" and the "mail_in" and "calendar" services.
+BMessage
+account(bool enabled, bool mailIn, bool calendar)
+{
+	BMessage services;
+	BMessage service;
+	service.AddBool("enabled", mailIn);
+	services.AddMessage("mail_in", &service);
+	service.MakeEmpty();
+	service.AddBool("enabled", calendar);
+	services.AddMessage("calendar", &service);
+	BMessage archive;
+	archive.AddInt32("format", 1);
+	archive.AddString("id", "id");
+	archive.AddBool("enabled", enabled);
+	archive.AddMessage("services", &services);
+	return archive;
+}
+
+
+bool
+write_account(const std::string& path, const BMessage& archive)
+{
+	BFile file(path.c_str(), B_WRITE_ONLY | B_CREATE_FILE | B_ERASE_FILE);
+	return file.InitCheck() == B_OK && archive.Flatten(&file) == B_OK;
+}
+
+
+}	// namespace
+
+
 TEST(ModeAccountSyncsCalendars)
 {
-	EmAccount account;
-	CHECK(!CalAccountSyncsCalendars(account));
-	account.Service(EM_SERVICE_MAIL_IN)->enabled = true;
-	CHECK(!CalAccountSyncsCalendars(account));
-	account.Service(EM_SERVICE_CALENDAR)->enabled = true;
-	CHECK(CalAccountSyncsCalendars(account));
-	account.enabled = false;
-	CHECK(!CalAccountSyncsCalendars(account));
+	CHECK(!CalAccountSyncsCalendars(BMessage()));
+	CHECK(!CalAccountSyncsCalendars(account(true, true, false)));
+	CHECK(CalAccountSyncsCalendars(account(true, false, true)));
+	CHECK(!CalAccountSyncsCalendars(account(false, false, true)));
+	// "enabled" absent: enabled, as the daemon reads it.
+	BMessage noFlag = account(true, false, true);
+	noFlag.RemoveName("enabled");
+	CHECK(CalAccountSyncsCalendars(noFlag));
 }
 
 
@@ -37,27 +72,24 @@ TEST(ModeDaemonSyncsCalendars)
 	CHECK(!settings.empty());
 	CHECK(!CalDaemonSyncsCalendars(settings.c_str()));
 
-	EmAccountStore store(settings.c_str());
-	CHECK_STATUS(store.Load(), B_OK);
-	EmAccount mail;
-	mail.name = "Mail only";
-	mail.Service(EM_SERVICE_MAIL_IN)->enabled = true;
-	mail.Service(EM_SERVICE_MAIL_IN)->addOn = "imap";
-	CHECK_STATUS(store.Create(&mail), B_OK);
-	EmAccount off;
-	off.name = "Disabled";
-	off.enabled = false;
-	off.Service(EM_SERVICE_CALENDAR)->enabled = true;
-	off.Service(EM_SERVICE_CALENDAR)->addOn = "dav";
-	CHECK_STATUS(store.Create(&off), B_OK);
+	std::string accounts = settings + "/accounts";
+	CHECK(ed_make_dir(accounts));
+	CHECK(write_account(accounts + "/mail.account", account(true, true,
+		false)));
+	CHECK(write_account(accounts + "/off.account", account(false, false,
+		true)));
+	// Not account files: a temporary, another suffix, no message.
+	CHECK(write_account(accounts + "/.work.account.tmp-1", account(true,
+		false, true)));
+	CHECK(write_account(accounts + "/work.account.corrupt", account(true,
+		false, true)));
+	CHECK(write_file(accounts + "/bad.account", "not a message"));
 	CHECK(!CalDaemonSyncsCalendars(settings.c_str()));
 
-	EmAccount work;
-	work.name = "Work";
-	work.Service(EM_SERVICE_CALENDAR)->enabled = true;
-	work.Service(EM_SERVICE_CALENDAR)->addOn = "dav";
-	CHECK_STATUS(store.Create(&work), B_OK);
+	CHECK(write_account(accounts + "/work.account", account(true, false,
+		true)));
 	CHECK(CalDaemonSyncsCalendars(settings.c_str()));
+	remove_scratch("mode-settings");
 }
 
 

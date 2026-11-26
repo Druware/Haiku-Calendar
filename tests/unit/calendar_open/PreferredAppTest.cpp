@@ -13,7 +13,7 @@
 
 #include <Mime.h>
 
-#include <EnhancedMail/PimFiles.h>
+#include <HaikuCalendar/PimFiles.h>
 
 #include "UnitTest.h"
 
@@ -243,7 +243,7 @@ TEST(PreferredAppFailuresChangeNothing)
 
 TEST(PreferredAppOnTheSystemDatabaseScratchTypeOnly)
 {
-	BString calendarBefore = system_preferred(EM_PIM_EVENT_TYPE);
+	BString calendarBefore = system_preferred(CAL_EVENT_TYPE);
 	{
 		ScratchType cleanup;
 		BMimeType mime(kScratchType);
@@ -280,5 +280,5 @@ TEST(PreferredAppOnTheSystemDatabaseScratchTypeOnly)
 	}
 	BMimeType gone(kScratchType);
 	CHECK(!gone.IsInstalled());
-	CHECK(system_preferred(EM_PIM_EVENT_TYPE) == calendarBefore);
+	CHECK(system_preferred(CAL_EVENT_TYPE) == calendarBefore);
 }

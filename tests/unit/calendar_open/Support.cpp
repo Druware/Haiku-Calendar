@@ -10,7 +10,7 @@
 
 
 #include "../calendar_edit/EditSupport.cpp"
-#include "../../support/MailStoreTestUtil.cpp"
+#include "../../support/ScratchUtil.cpp"
 
 #include "OpenSupport.h"
 
@@ -24,8 +24,8 @@
 #include <TextControl.h>
 #include <TextView.h>
 
-#include <EnhancedMail/PimFiles.h>
-#include <EnhancedMail/Protocol.h>
+#include <HaikuCalendar/PimFiles.h>
+#include "../../../src/calendar/model/CalDaemon.h"
 
 #include "UnitTest.h"
 
@@ -124,7 +124,7 @@ status_t
 OpnNudgeSink::Send(BMessage* message)
 {
 	std::lock_guard<std::mutex> _(fLock);
-	if (message->what == kEmMsgCheckNow)
+	if (message->what == kCalDaemonMsgCheckNow)
 		fCount++;
 	return B_OK;
 }
@@ -188,7 +188,7 @@ OpnRig::SetUp(const char* testName)
 		|| !ed_make_dir(local) || !ed_make_dir(downloads)
 		|| !ed_make_dir(trash))
 		return false;
-	if (EmPimStore::SetCollectionAttributes(synced.c_str(), kEdCollection,
+	if (CalPimStore::SetCollectionAttributes(synced.c_str(), kEdCollection,
 			kOpnNow) != B_OK)
 		return false;
 	sources = new CalSourceModel(root.c_str());

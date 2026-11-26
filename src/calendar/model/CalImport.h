@@ -10,22 +10,22 @@
 // 5.5 of docs/design/calendar-app.md, package CA-12). UI-free.
 //
 // Import. A calendar file from outside the calendar root (a downloaded
-// invitation, say) is read and parsed with EmICalendar::Parse; each VEVENT
+// invitation, say) is read and parsed with CalICalendar::Parse; each VEVENT
 // becomes one CalImportItem: a VCALENDAR of its own holding a copy of that
 // VEVENT and of the VTIMEZONE components its TZID parameters name, with a
 // floating DTSTART or DTEND (a wall-clock time "wherever you are") turned
 // into UTC in the display zone, and the title and times
-// EmEventAttributes::Derive gives for it (the preview). Add writes one item
-// as a new event by the create path of section 4.3: a new UID (EmNewUuid)
+// CalEventAttributes::Derive gives for it (the preview). Add writes one item
+// as a new event by the create path of section 4.3: a new UID (CalNewUuid)
 // and DTSTAMP now replace the file's, everything else of the VEVENT stays
 // (description, attendees, alarms, unknown properties), and
-// EmPimStore::CreateLocalEvent writes it with no account id into the
+// CalPimStore::CreateLocalEvent writes it with no account id into the
 // chosen calendar's directory, so the daemon's scan uploads it to a synced
 // calendar. The file itself is never copied. Refused, and never added: a
 // VEVENT with RRULE, RDATE or EXRULE (a series: neither the editor nor the
 // daemon's push handles repeat rules, sections 4.1 and Q5) or with
 // RECURRENCE-ID (one instance of a series), and one Derive refuses (no
-// DTSTART, a time zone EmEventZones does not know, an end before the
+// DTSTART, a time zone CalEventZones does not know, an end before the
 // start). VTODO, VJOURNAL and the other components are not events and are
 // left out.
 //
@@ -47,7 +47,7 @@
 #include <String.h>
 #include <SupportDefs.h>
 
-#include <EnhancedMail/ICalendar.h>
+#include <HaikuCalendar/ICalendar.h>
 
 
 class CalSettings;
@@ -73,7 +73,7 @@ struct CalImportItem {
 	int32						index;		// among the file's VEVENTs, from 0
 	CalImportProblem			problem;
 	BString						error;		// Derive's text when UNUSABLE
-	EmICalComponent				calendar;	// what Add writes, before the new
+	CalICalComponent			calendar;	// what Add writes, before the new
 											// UID and DTSTAMP
 	BString						summary;	// for the preview
 	BString						location;
@@ -110,7 +110,7 @@ public:
 	// The calendar Add writes for item: its copy with a new UID and
 	// DTSTAMP = now (UTC epoch seconds). B_NOT_ALLOWED for a refused item.
 	static	status_t			MakeEvent(const CalImportItem& item,
-									int64 now, EmICalComponent* calendar);
+									int64 now, CalICalComponent* calendar);
 
 	// Writes item as a new event in calendar's directory (see above).
 	// *result is filled as CalEventWriter::Create fills it (a create, for

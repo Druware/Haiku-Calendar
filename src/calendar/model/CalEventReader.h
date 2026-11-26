@@ -6,8 +6,8 @@
 #define CAL_EVENT_READER_H
 
 
-// Reads one event file into a CalEvent with EmEventAttributes::Read and
-// EmPimSyncAttributes::Read (docs/design/calendar-app.md section 3.2). The
+// Reads one event file into a CalEvent with CalEventAttributes::Read and
+// CalPimSyncAttributes::Read (docs/design/calendar-app.md section 3.2). The
 // file is never parsed. CAL:description, CAL:organizer, CAL:attendees and
 // CAL:categories are left to the event window.
 

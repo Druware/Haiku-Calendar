@@ -2,9 +2,9 @@
  * Copyright 2026, Druware.
  * Distributed under the terms of the MIT License.
  *
- * Template: the build replaces @SIGNATURE@ with kEmEventSignature from the
+ * Template: the build replaces @SIGNATURE@ with kCalEventSignature from the
  * generated BuildConfig.h and @MAJOR@ @MIDDLE@ @MINOR@ with the parts of
- * EM_VERSION. The icons are imported from artwork/hvif (rc gets that
+ * HC_VERSION. The icons are imported from artwork/hvif (rc gets that
  * directory with -I).
  */
 

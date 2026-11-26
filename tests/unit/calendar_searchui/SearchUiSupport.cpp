@@ -22,7 +22,7 @@
 #include <TypeConstants.h>
 #include <fs_index.h>
 
-#include <EnhancedMail/PimFiles.h>
+#include <HaikuCalendar/PimFiles.h>
 
 #include "UnitTest.h"
 
@@ -112,7 +112,7 @@ SuiFile::SuiFile()
 	allDay(false),
 	recurrenceId(0),
 	readonly(false),
-	type(EM_PIM_EVENT_TYPE)
+	type(CAL_EVENT_TYPE)
 {
 }
 
@@ -166,7 +166,7 @@ sui_write_event(const std::string& path, const SuiFile& event)
 	if (event.recurrenceId > 0 && (status = write_value(file,
 			"CAL:recurrence_id", B_INT64_TYPE, event.recurrenceId)) != B_OK)
 		return status;
-	if (event.readonly && (status = write_value(file, EM_ATTR_PIM_READONLY,
+	if (event.readonly && (status = write_value(file, CAL_ATTR_PIM_READONLY,
 			B_INT32_TYPE, (int32)1)) != B_OK)
 		return status;
 	return B_OK;

@@ -36,7 +36,7 @@ HARNESS_OBJ := $(OBJ_ROOT)/harness/UnitTest.o
 
 TEST_CXXFLAGS := $(CXXFLAGS) -I$(TESTS_DIR)/harness -DEM_TOP_DIR='"$(TOP)"' \
 	-DEM_BUILD_DIR='"$(BUILD_DIR)"'
-TEST_LIBS := $(LINK_KIT) -lbe -lmail -lbnetapi -lnetwork -lroot
+TEST_LIBS := $(LIBCAL) -lbe -lroot
 
 TEST_ARGS ?=
 
@@ -71,7 +71,7 @@ OBJECTS_$(1) := $$(patsubst $(TESTS_DIR)/unit/$(1)/%.cpp,\
 	$(OBJ_ROOT)/unit/$(1)/%.o,\
 	$$(sort $$(wildcard $(TESTS_DIR)/unit/$(1)/*.cpp)))
 
-$(BIN_DIR)/UnitTests-$(1): $$(OBJECTS_$(1)) $(HARNESS_OBJ) $(KIT_LIB)
+$(BIN_DIR)/UnitTests-$(1): $$(OBJECTS_$(1)) $(HARNESS_OBJ) $(LIBCAL)
 	@mkdir -p $$(dir $$@)
 	$(CXX) -o $$@ $$(OBJECTS_$(1)) $(HARNESS_OBJ) $$(UNIT_LIBS_$(1)) \
 		$(TEST_LIBS)

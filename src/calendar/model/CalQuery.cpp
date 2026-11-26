@@ -22,7 +22,7 @@
 #include <fs_index.h>
 #include <fs_query.h>
 
-#include <EnhancedMail/PimFiles.h>
+#include <HaikuCalendar/PimFiles.h>
 
 #include "CalEvent.h"
 #include "CalEventReader.h"
@@ -321,7 +321,7 @@ CalHitFilter::SystemTrashDirectories()
 {
 	std::vector<BString> result;
 	std::vector<BPath> directories;
-	if (EmPimStore::TrashDirectories(&directories) == B_OK) {
+	if (CalPimStore::TrashDirectories(&directories) == B_OK) {
 		for (size_t i = 0; i < directories.size(); i++)
 			result.push_back(directories[i].Path());
 	}

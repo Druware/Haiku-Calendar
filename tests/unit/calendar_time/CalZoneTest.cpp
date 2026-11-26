@@ -5,7 +5,7 @@
 
 
 // CalZone: the fixed zone, the kit's daylight zones (America/Los_Angeles,
-// Europe/Berlin through EmEventZones), the system zone through localtime_r
+// Europe/Berlin through CalEventZones), the system zone through localtime_r
 // (with TZ set for the runner process only, never the system setting), 23
 // and 25 hour days, the skipped and the repeated hour, the UTC range of a
 // local day and the all-day rule (section 7 of docs/design/calendar-app.md,

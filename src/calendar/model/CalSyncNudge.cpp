@@ -8,8 +8,7 @@
 
 #include <Message.h>
 
-#include <EnhancedMail/Defs.h>
-#include <EnhancedMail/Protocol.h>
+#include "CalDaemon.h"
 
 #include "CalClock.h"
 
@@ -112,8 +111,8 @@ CalSyncNudge::DelayUntilDue() const
 CalSyncNudge::MakeMessage(BMessage* message)
 {
 	message->MakeEmpty();
-	message->what = kEmMsgCheckNow;
-	message->AddInt32("service", (int32)EM_SERVICE_CALENDAR);
+	message->what = kCalDaemonMsgCheckNow;
+	message->AddInt32("service", (int32)kCalDaemonServiceCalendar);
 	message->AddBool("manual", true);
 }
 

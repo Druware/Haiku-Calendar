@@ -85,7 +85,7 @@ TEST(UndoRedoEdit)
 	std::string path = ed_store_synced(dir, kName, ed_event_text("Lunch"));
 	CHECK(!path.empty());
 	std::string original = ed_content(path);
-	std::string serverHash = ed_attr_text(path, EM_ATTR_PIM_HASH);
+	std::string serverHash = ed_attr_text(path, CAL_ATTR_PIM_HASH);
 	Rig rig;
 	CHECK(!rig.undo.CanUndo());
 	CalUndoOutcome outcome;
@@ -95,7 +95,7 @@ TEST(UndoRedoEdit)
 	CHECK(rig.undo.CanUndo());
 	CHECK(!rig.undo.CanRedo());
 	std::string edited = ed_content(path);
-	CHECK_EQ(ed_attr_number(path, EM_ATTR_PIM_DIRTY), (int64)1);
+	CHECK_EQ(ed_attr_number(path, CAL_ATTR_PIM_DIRTY), (int64)1);
 
 	// Undo: the uploaded content again, the identity and base hash kept,
 	// and (back at the server's version) the dirty mark cleared.
@@ -104,10 +104,10 @@ TEST(UndoRedoEdit)
 	CHECK(!outcome.dropped);
 	CHECK_EQ(path_of(outcome.ref), path);
 	CHECK_EQ(ed_content(path), original);
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_HREF), std::string(kEdHref));
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_ETAG), std::string(kEdEtag));
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_HASH), serverHash);
-	CHECK(!ed_has_attr(path, EM_ATTR_PIM_DIRTY));
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_HREF), std::string(kEdHref));
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_ETAG), std::string(kEdEtag));
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_HASH), serverHash);
+	CHECK(!ed_has_attr(path, CAL_ATTR_PIM_DIRTY));
 	CHECK_EQ(ed_attr_number(path, "CAL:last_modified"), kEdLastModified);
 	CHECK_EQ(ed_attr_text(path, "CAL:summary"), std::string("Lunch"));
 	CHECK(!rig.undo.CanUndo());
@@ -116,8 +116,8 @@ TEST(UndoRedoEdit)
 	// Redo: the edit again, dirty again.
 	CHECK_STATUS(rig.undo.Redo(&outcome), B_OK);
 	CHECK_EQ(ed_content(path), edited);
-	CHECK_EQ(ed_attr_number(path, EM_ATTR_PIM_DIRTY), (int64)1);
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_HREF), std::string(kEdHref));
+	CHECK_EQ(ed_attr_number(path, CAL_ATTR_PIM_DIRTY), (int64)1);
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_HREF), std::string(kEdHref));
 	CHECK(rig.undo.CanUndo());
 	CHECK(!rig.undo.CanRedo());
 	CHECK_STATUS(rig.undo.Redo(&outcome), B_BAD_VALUE);
@@ -185,10 +185,10 @@ TEST(UndoMove)
 	CHECK_STATUS(rig.undo.Undo(&outcome), B_OK);
 	CHECK_EQ(ed_attr_number(path, "CAL:start"), kEdNoon);
 	CHECK_EQ(ed_attr_number(path, "CAL:end"), kEdNoon + 3600);
-	CHECK(!ed_has_attr(path, EM_ATTR_PIM_DIRTY));
+	CHECK(!ed_has_attr(path, CAL_ATTR_PIM_DIRTY));
 	CHECK_STATUS(rig.undo.Redo(&outcome), B_OK);
 	CHECK_EQ(ed_attr_number(path, "CAL:start"), kEdNoon + 5400);
-	CHECK_EQ(ed_attr_number(path, EM_ATTR_PIM_DIRTY), (int64)1);
+	CHECK_EQ(ed_attr_number(path, CAL_ATTR_PIM_DIRTY), (int64)1);
 	remove_scratch("calendar-edit-undo-move");
 }
 
@@ -240,7 +240,7 @@ TEST(UndoCreateAndDelete)
 	CHECK_EQ(outcome.kind, (int32)CAL_WRITE_DELETE);
 	CHECK(path_exists(path));
 	CHECK_EQ(ed_inode(path), node);
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_HREF), std::string(kEdHref));
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_HREF), std::string(kEdHref));
 	CHECK_EQ(ed_entries(trash).size(), (size_t)0);
 	CHECK_STATUS(rig.undo.Redo(&outcome), B_OK);
 	CHECK(!path_exists(path));

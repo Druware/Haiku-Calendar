@@ -18,9 +18,9 @@
 #include <Node.h>
 #include <TypeConstants.h>
 
-#include <EnhancedMail/PimFiles.h>
+#include <HaikuCalendar/PimFiles.h>
 
-#include "../../support/MailStoreTestUtil.h"
+#include "../../support/ScratchUtil.h"
 #include "UnitTest.h"
 
 #include "support/StoreTestSupport.h"
@@ -40,8 +40,8 @@ set_calendar_attributes(const std::string& path, const char* href,
 	BNode node(path.c_str());
 	BString value(href);
 	return node.InitCheck() == B_OK
-		&& node.WriteAttrString(EM_ATTR_PIM_COLLECTION_HREF, &value) == B_OK
-		&& node.WriteAttr(EM_ATTR_PIM_LAST_SYNC, B_INT64_TYPE, 0, &lastSync,
+		&& node.WriteAttrString(CAL_ATTR_PIM_COLLECTION_HREF, &value) == B_OK
+		&& node.WriteAttr(CAL_ATTR_PIM_LAST_SYNC, B_INT64_TYPE, 0, &lastSync,
 			sizeof(lastSync)) == (ssize_t)sizeof(lastSync);
 }
 

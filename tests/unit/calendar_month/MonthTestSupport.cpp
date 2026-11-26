@@ -19,7 +19,7 @@
 
 #include "UnitTest.h"
 
-#include "../../support/MailStoreTestUtil.h"
+#include "../../support/ScratchUtil.h"
 #include "../../../src/calendar/model/CalEventReader.h"
 #include "../../../src/calendar/ui/MonthView.h"
 

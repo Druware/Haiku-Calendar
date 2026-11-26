@@ -23,7 +23,7 @@
 #include <Path.h>
 #include <Roster.h>
 
-#include <EnhancedMail/BuildConfig.h>
+#include <HaikuCalendar/BuildConfig.h>
 
 #include "UnitTest.h"
 
@@ -103,7 +103,7 @@ public:
 
 	BMessenger Messenger() const
 	{
-		return BMessenger(kEmCalendarSignature, fTeam);
+		return BMessenger(kCalCalendarSignature, fTeam);
 	}
 
 	bool WaitForExit(bigtime_t timeout, int* exitCode)

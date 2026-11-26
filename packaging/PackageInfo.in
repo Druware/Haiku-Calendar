@@ -16,9 +16,9 @@ provides {
 	app:haiku_calendar = @PACKAGE_VERSION@
 	app:haiku_calendar_event = @PACKAGE_VERSION@
 }
-# The kit is linked statically: no enhanced_mail requirement, so the package
-# installs on a machine without the daemon. haiku provides the system
-# libraries the kit links (libbe, libmail, libbnetapi, libnetwork).
+# libcal is linked statically: no other Druware package is required, so
+# the package installs on a machine without the mail daemon. haiku provides
+# the system libraries the programs link (libbe, libtracker).
 requires {
 	haiku >= r1~beta6_hrev60072_799
 	lib:libstdc++

@@ -6,7 +6,7 @@
 
 // CalImport (package CA-12, section 5.5): the items of a calendar file,
 // the refusals (series, unusable events), floating times, the event Add
-// writes through EmPimStore::CreateLocalEvent, the file reader's limits
+// writes through CalPimStore::CreateLocalEvent, the file reader's limits
 // and the calendar root test.
 
 
@@ -15,8 +15,8 @@
 #include <File.h>
 #include <Node.h>
 
-#include <EnhancedMail/EventAttributes.h>
-#include <EnhancedMail/PimFiles.h>
+#include <HaikuCalendar/EventAttributes.h>
+#include <HaikuCalendar/PimFiles.h>
 
 #include "UnitTest.h"
 
@@ -69,10 +69,10 @@ parse(const std::string& text, std::vector<CalImportItem>* items,
 
 
 std::string
-written(const EmICalComponent& calendar)
+written(const CalICalComponent& calendar)
 {
 	BString text;
-	if (EmICalendar::Write(calendar, &text) != B_OK)
+	if (CalICalendar::Write(calendar, &text) != B_OK)
 		return std::string();
 	return text.String();
 }
@@ -169,7 +169,7 @@ TEST(ImportRefusesSeriesAndUnusableEvents)
 	CHECK(rig.SetUp("refused"));
 	CalSource calendar = ed_source(rig.local, kOpnLocalName);
 	for (size_t i = 0; i < 6; i++) {
-		EmICalComponent event;
+		CalICalComponent event;
 		CHECK_STATUS(CalImport::MakeEvent(items[i], kOpnNow, &event),
 			B_NOT_ALLOWED);
 		CalWriteResult result;
@@ -242,16 +242,16 @@ TEST(ImportAddWritesANewLocalEvent)
 	CHECK(contains(content, "X-EXAMPLE-FLAG;X-P=1:keep me"));
 	CHECK(contains(content, "TRIGGER:-PT15M"));
 	CHECK(!contains(content, "METHOD"));
-	EmICalComponent parsed;
+	CalICalComponent parsed;
 	CHECK(ed_parse(content, &parsed));
-	const EmICalComponent* event = parsed.Component("VEVENT");
+	const CalICalComponent* event = parsed.Component("VEVENT");
 	CHECK(event != NULL);
 	BString uid = event->Property("UID")->Text();
 	CHECK(uid.Length() >= 32);
 
 	// The attributes of a create: CAL:* derived, no PIM:* identity.
 	CHECK_STR_EQ(ed_attr_text(files[0], "BEOS:TYPE").c_str(),
-		EM_PIM_EVENT_TYPE);
+		CAL_EVENT_TYPE);
 	CHECK_STR_EQ(ed_attr_text(files[0], "CAL:summary").c_str(), "Lunch");
 	CHECK_STR_EQ(ed_attr_text(files[0], "CAL:calendar").c_str(),
 		kOpnLocalName);

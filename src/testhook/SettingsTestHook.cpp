@@ -12,7 +12,7 @@ SettingsTestRow::~SettingsTestRow()
 }
 
 
-#ifdef EM_DEV_BUILD
+#ifdef CAL_DEV_BUILD
 
 
 #include <string.h>
@@ -40,7 +40,7 @@ SettingsTestRow::~SettingsTestRow()
 #include "../calendar/UiNames.h"
 
 
-EM_DEV_ONLY_TRANSLATION_UNIT(SettingsTestHook);
+CAL_DEV_ONLY_TRANSLATION_UNIT(SettingsTestHook);
 
 
 namespace {
@@ -851,4 +851,4 @@ SettingsTestHook::_Wait(const BMessage* request)
 }
 
 
-#endif	// EM_DEV_BUILD
+#endif	// CAL_DEV_BUILD

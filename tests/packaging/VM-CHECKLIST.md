@@ -7,8 +7,8 @@ Packages: `enhanced_mail-0.1.0~test5-1-x86_64.hpkg` and `enhanced_mail_devel-0.1
 ## U-HC1 Fresh install
 
 1. Copy `enhanced_mail` test5, `enhanced_mail_devel` and `haiku_calendar` into `~/config/packages`; restart.
-2. `open application/x-vnd.Druware-EnhancedMailCalendar` and `open application/x-vnd.Druware-EnhancedMailEvent` start the programs; `roster` shows them from `/boot/home/config/apps/HaikuCalendar/`.
-3. `catattr META:PPATH ~/config/settings/mime_db/application/x-vnd.druware-enhancedmailcalendar` (and `...event`) name `/boot/home/config/apps/HaikuCalendar/...`.
+2. `open application/x-vnd.Druware-Calendar` and `open application/x-vnd.Druware-CalendarEvent` start the programs; `roster` shows them from `/boot/home/config/apps/HaikuCalendar/`.
+3. `catattr META:PPATH ~/config/settings/mime_db/application/x-vnd.druware-calendar` (and `...calendarevent`) name `/boot/home/config/apps/HaikuCalendar/...`.
 4. The Deskbar's Applications menu has "Haiku Calendar" and "Haiku Calendar Event"; `~/config/var/log/HaikuCalendar-package.log` has the post-install "done" line.
 
 ## U-HC2 Upgrade from enhanced_mail test4
@@ -26,7 +26,7 @@ Packages: `enhanced_mail-0.1.0~test5-1-x86_64.hpkg` and `enhanced_mail_devel-0.1
 ## U-HC4 Remove enhanced_mail while haiku_calendar is installed
 
 1. From U-HC1: remove the `enhanced_mail` hpkg.
-2. `haiku_calendar` stays active (it has no `enhanced_mail` requirement: the kit is linked in); `open application/x-vnd.Druware-EnhancedMailCalendar` starts the Calendar on local files in `~/Calendar`. Record anything else `pkgman` or the package daemon report.
+2. `haiku_calendar` stays active (it has no `enhanced_mail` requirement: the kit is linked in); `open application/x-vnd.Druware-Calendar` starts the Calendar on local files in `~/Calendar`. Record anything else `pkgman` or the package daemon report.
 
 ## Manual steps
 

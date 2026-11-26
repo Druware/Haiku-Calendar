@@ -15,8 +15,8 @@
 #include <Node.h>
 #include <Path.h>
 
-#include <EnhancedMail/EventAttributes.h>
-#include <EnhancedMail/NoteMessage.h>
+#include <HaikuCalendar/EventAttributes.h>
+#include <HaikuCalendar/Util.h>
 
 #include "CalClock.h"
 #include "CalSources.h"
@@ -28,7 +28,7 @@ namespace {
 
 // Reads and parses the file at ref.
 status_t
-read_calendar(const entry_ref& ref, EmICalComponent* calendar, BString* error)
+read_calendar(const entry_ref& ref, CalICalComponent* calendar, BString* error)
 {
 	BFile file(&ref, B_READ_ONLY);
 	status_t status = file.InitCheck();
@@ -37,7 +37,7 @@ read_calendar(const entry_ref& ref, EmICalComponent* calendar, BString* error)
 		status = file.GetSize(&size);
 	if (status != B_OK)
 		return status;
-	if (size > (off_t)kEmPimMaxFileBytes)
+	if (size > (off_t)kCalMaxFileBytes)
 		return B_BUFFER_OVERFLOW;
 	std::string text((size_t)size, '\0');
 	if (size > 0) {
@@ -47,12 +47,12 @@ read_calendar(const entry_ref& ref, EmICalComponent* calendar, BString* error)
 		if (bytes != (ssize_t)size)
 			return B_IO_ERROR;
 	}
-	return EmICalendar::Parse(text.data(), text.size(), calendar, error);
+	return CalICalendar::Parse(text.data(), text.size(), calendar, error);
 }
 
 
 bool
-same_version(const EmPimEventVersion& a, const EmPimEventVersion& b)
+same_version(const CalPimEventVersion& a, const CalPimEventVersion& b)
 {
 	return a.href == b.href && a.hash == b.hash && a.node == b.node;
 }
@@ -80,7 +80,7 @@ move_entry(const entry_ref& from, const entry_ref& to, entry_ref* result)
 
 
 // A free name in directory for a file named leaf elsewhere, with the
-// " (2)" rule of EmPimStore::UniqueName.
+// " (2)" rule of CalPimStore::UniqueName.
 status_t
 unique_ref(const char* directory, const char* leaf, entry_ref* ref)
 {
@@ -92,7 +92,7 @@ unique_ref(const char* directory, const char* leaf, entry_ref* ref)
 		stem.Truncate(stem.Length() - 4);
 	}
 	BString name;
-	status_t status = EmPimStore::UniqueName(directory, stem.String(),
+	status_t status = CalPimStore::UniqueName(directory, stem.String(),
 		extension.String(), NULL, &name);
 	if (status != B_OK)
 		return status;
@@ -146,11 +146,11 @@ CalEventWriter::Load(const entry_ref& ref, CalLoadedEvent* loaded,
 	// read, the newer content pairs with the older version and the next
 	// save is refused, never the other way round.
 	CalLoadedEvent result;
-	status_t status = EmPimStore::ReadEventVersion(ref, &result.version);
+	status_t status = CalPimStore::ReadEventVersion(ref, &result.version);
 	if (status == B_OK)
 		status = read_calendar(ref, &result.calendar, error);
 	if (status == B_OK)
-		status = EmPimStore::ReadSyncAttributes(ref, &result.sync);
+		status = CalPimStore::ReadSyncAttributes(ref, &result.sync);
 	if (status == B_OK)
 		status = _CalendarName(ref, &result.calendarName);
 	if (status == B_OK) {
@@ -165,7 +165,7 @@ CalEventWriter::Load(const entry_ref& ref, CalLoadedEvent* loaded,
 
 status_t
 CalEventWriter::Update(const entry_ref& ref, const CalEventDraft& draft,
-	const EmPimEventVersion& baseVersion, CalWriteResult* result,
+	const CalPimEventVersion& baseVersion, CalWriteResult* result,
 	const CalSource* calendar)
 {
 	if (result == NULL || draft.Validate() != CAL_DRAFT_VALID)
@@ -224,17 +224,17 @@ CalEventWriter::Create(const CalSource& calendar, const CalEventDraft& draft,
 	CalWriteResult written;
 	written.kind = CAL_WRITE_CREATE;
 	written.calendarNameAfter = calendar.calendarName;
-	EmICalendar::InitCalendar(&written.after);
+	CalICalendar::InitCalendar(&written.after);
 
-	EmICalDateTime stamp;
-	status_t status = EmICalendar::FromEpoch(fClock.Now(), &stamp);
+	CalICalDateTime stamp;
+	status_t status = CalICalendar::FromEpoch(fClock.Now(), &stamp);
 	if (status != B_OK)
 		return status;
-	EmICalComponent event("VEVENT");
-	EmICalProperty uid("UID", "");
-	uid.SetText(EmNewUuid().String());
+	CalICalComponent event("VEVENT");
+	CalICalProperty uid("UID", "");
+	uid.SetText(CalNewUuid().String());
 	event.AddProperty(uid);
-	event.AddProperty(EmICalendar::DateTimeProperty("DTSTAMP", stamp));
+	event.AddProperty(CalICalendar::DateTimeProperty("DTSTAMP", stamp));
 	written.after.AddComponent(event);
 	status = draft.ApplyTo(&written.after, fZone);
 	if (status != B_OK)
@@ -242,8 +242,8 @@ CalEventWriter::Create(const CalSource& calendar, const CalEventDraft& draft,
 
 	// No account id: the daemon's scan stamps the file when the calendar
 	// is synced, and a local calendar's event stays without PIM:*.
-	EmPimWritten done;
-	status = EmPimStore::CreateLocalEvent(calendar.path.String(), "",
+	CalPimWritten done;
+	status = CalPimStore::CreateLocalEvent(calendar.path.String(), "",
 		written.after, calendar.calendarName.String(), &done, &written.error);
 	if (status != B_OK) {
 		result->error = written.error;
@@ -253,8 +253,8 @@ CalEventWriter::Create(const CalSource& calendar, const CalEventDraft& draft,
 	written.previousRef = done.ref;
 	// Unreadable right after the write (it was replaced or removed): an
 	// empty version, so the next save of it is refused as a mismatch.
-	if (EmPimStore::ReadEventVersion(done.ref, &written.version) != B_OK)
-		written.version = EmPimEventVersion();
+	if (CalPimStore::ReadEventVersion(done.ref, &written.version) != B_OK)
+		written.version = CalPimEventVersion();
 	*result = written;
 	return B_OK;
 }
@@ -265,8 +265,8 @@ CalEventWriter::Delete(const entry_ref& ref, CalWriteResult* result)
 {
 	if (result == NULL)
 		return B_BAD_VALUE;
-	EmPimSyncAttributes sync;
-	status_t status = EmPimStore::ReadSyncAttributes(ref, &sync);
+	CalPimSyncAttributes sync;
+	status_t status = CalPimStore::ReadSyncAttributes(ref, &sync);
 	if (status != B_OK)
 		return status;
 	// The daemon would leave the server's series alone (P5 3.10).
@@ -285,9 +285,9 @@ CalEventWriter::Delete(const entry_ref& ref, CalWriteResult* result)
 
 
 status_t
-CalEventWriter::Save(const entry_ref& ref, const EmPimEventVersion& expected,
-	const EmICalComponent& calendar, const char* calendarName,
-	const entry_ref* moveTo, entry_ref* written, EmPimEventVersion* version,
+CalEventWriter::Save(const entry_ref& ref, const CalPimEventVersion& expected,
+	const CalICalComponent& calendar, const char* calendarName,
+	const entry_ref* moveTo, entry_ref* written, CalPimEventVersion* version,
 	BString* error)
 {
 	if (written == NULL || version == NULL)
@@ -302,14 +302,14 @@ CalEventWriter::Save(const entry_ref& ref, const EmPimEventVersion& expected,
 	if (moveTo != NULL && !(*moveTo == ref)) {
 		// Only a file the daemon does not track may change calendar: the
 		// daemon has no move between calendars (section 4.1).
-		EmPimSyncAttributes sync;
-		EmPimEventVersion current;
-		status_t status = EmPimStore::ReadSyncAttributes(ref, &sync);
+		CalPimSyncAttributes sync;
+		CalPimEventVersion current;
+		status_t status = CalPimStore::ReadSyncAttributes(ref, &sync);
 		if (status != B_OK)
 			return status;
 		if (sync.readonly || !sync.account.IsEmpty() || !sync.href.IsEmpty())
 			return B_NOT_ALLOWED;
-		status = EmPimStore::ReadEventVersion(ref, &current);
+		status = CalPimStore::ReadEventVersion(ref, &current);
 		if (status != B_OK)
 			return status;
 		if (!same_version(current, expected))
@@ -320,8 +320,8 @@ CalEventWriter::Save(const entry_ref& ref, const EmPimEventVersion& expected,
 		moved = true;
 	}
 
-	EmPimWritten done;
-	status_t status = EmPimStore::SaveEventEdit(target, expected, calendar,
+	CalPimWritten done;
+	status_t status = CalPimStore::SaveEventEdit(target, expected, calendar,
 		calendarName, &done, error);
 	if (status != B_OK) {
 		if (moved) {
@@ -334,8 +334,8 @@ CalEventWriter::Save(const entry_ref& ref, const EmPimEventVersion& expected,
 	}
 	*written = done.ref;
 	// As in Create: an unreadable version makes the next save a mismatch.
-	if (EmPimStore::ReadEventVersion(done.ref, version) != B_OK)
-		*version = EmPimEventVersion();
+	if (CalPimStore::ReadEventVersion(done.ref, version) != B_OK)
+		*version = CalPimEventVersion();
 	return B_OK;
 }
 
@@ -345,7 +345,7 @@ CalEventWriter::Trash(const entry_ref& ref, entry_ref* trashed)
 {
 	if (trashed == NULL)
 		return B_BAD_VALUE;
-	return EmPimStore::MoveToTrash(ref,
+	return CalPimStore::MoveToTrash(ref,
 		fTrashDirectory.IsEmpty() ? NULL : fTrashDirectory.String(), trashed);
 }
 
@@ -365,10 +365,10 @@ status_t
 CalEventWriter::_CalendarName(const entry_ref& ref, BString* name) const
 {
 	BNode node(&ref);
-	EmEventAttributes attributes;
+	CalEventAttributes attributes;
 	status_t status = node.InitCheck();
 	if (status == B_OK)
-		status = EmEventAttributes::Read(node, &attributes);
+		status = CalEventAttributes::Read(node, &attributes);
 	if (status != B_OK)
 		return status;
 	if (!attributes.calendar.IsEmpty()) {

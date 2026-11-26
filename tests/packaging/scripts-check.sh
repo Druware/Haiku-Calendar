@@ -50,8 +50,8 @@ CONFIG=$ROOT/boot/home/config
 APPDIR=$CONFIG/apps/HaikuCalendar
 DB=$CONFIG/settings/mime_db
 LOGFILE=$CONFIG/var/log/HaikuCalendar-package.log
-CALENDAR_ENTRY=$DB/application/x-vnd.druware-enhancedmailcalendar
-EVENT_ENTRY=$DB/application/x-vnd.druware-enhancedmailevent
+CALENDAR_ENTRY=$DB/application/x-vnd.druware-calendar
+EVENT_ENTRY=$DB/application/x-vnd.druware-calendarevent
 
 FAILURES=0
 CASES=0
@@ -154,8 +154,8 @@ expect_same()
 # The real state that no run may change.
 real_state()
 {
-	for e in application/x-vnd.druware-enhancedmailcalendar \
-			application/x-vnd.druware-enhancedmailevent; do
+	for e in application/x-vnd.druware-calendar \
+			application/x-vnd.druware-calendarevent; do
 		printf '%s=%s\n' "$e" "$(attr_value \
 			"/boot/home/config/settings/mime_db/$e" META:PPATH)"
 	done
@@ -188,16 +188,16 @@ make_program()
 	addattr -t mime BEOS:APP_SIG "$2" "$1"
 }
 make_program "$APPDIR/Calendar" \
-	application/x-vnd.Druware-EnhancedMailCalendar
+	application/x-vnd.Druware-Calendar
 make_program "$APPDIR/Event" \
-	application/x-vnd.Druware-EnhancedMailEvent
+	application/x-vnd.Druware-CalendarEvent
 APPDIR_P=$(cd "$APPDIR" && pwd -P)
 
 # The user chose the Calendar for calendar files (its menu item): no script
 # may change that.
 : > "$DB/text/calendar"
 addattr -t mime META:TYPE text/calendar "$DB/text/calendar"
-addattr -c MSIG META:PREF_APP application/x-vnd.Druware-EnhancedMailCalendar \
+addattr -c MSIG META:PREF_APP application/x-vnd.Druware-Calendar \
 	"$DB/text/calendar"
 
 # ---- cases
@@ -234,7 +234,7 @@ expect_status 0
 expect_attr "$CALENDAR_ENTRY" META:PPATH "$APPDIR_P/Calendar"
 expect_attr "$EVENT_ENTRY" META:PPATH "$APPDIR_P/Event"
 expect_attr "$DB/text/calendar" META:PREF_APP \
-	application/x-vnd.Druware-EnhancedMailCalendar
+	application/x-vnd.Druware-Calendar
 grep -q 'post-install: haiku_calendar post-install done' "$LOGFILE" \
 	|| fail "the log $LOGFILE lacks the done line"
 expect_no_output "WARNING"
@@ -259,9 +259,9 @@ mv "$SCRATCH/Event.away" "$APPDIR/Event"
 expect_no_calls
 end
 
-# A hint of another copy of Event (a test4 enhanced_mail next to this
-# package): not ours, so it stays.
-OTHER_EVENT=/boot/home/config/apps/EnhancedMail/EnhancedMailEvent
+# A hint of another copy of Event (another package next to this one): not
+# ours, so it stays.
+OTHER_EVENT=/boot/home/config/apps/OtherCalendar/Event
 
 begin "pre-uninstall dry run changes nothing"
 before=$(snapshot)
@@ -279,9 +279,9 @@ script "$PRE"
 expect_status 0
 expect_attr "$CALENDAR_ENTRY" META:PPATH ""
 expect_attr "$EVENT_ENTRY" META:PPATH "$OTHER_EVENT"
-expect_output "the app hint of application/x-vnd.Druware-EnhancedMailEvent is $OTHER_EVENT, not the package's; left"
+expect_output "the app hint of application/x-vnd.Druware-CalendarEvent is $OTHER_EVENT, not the package's; left"
 expect_attr "$DB/text/calendar" META:PREF_APP \
-	application/x-vnd.Druware-EnhancedMailCalendar
+	application/x-vnd.Druware-Calendar
 expect_output "not quitting the programs (EM_PKG_ROOT is set)"
 grep -q 'pre-uninstall: haiku_calendar pre-uninstall done' "$LOGFILE" \
 	|| fail "the log $LOGFILE lacks the done line"

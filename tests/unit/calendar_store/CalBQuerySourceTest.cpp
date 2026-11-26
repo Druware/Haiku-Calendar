@@ -37,9 +37,9 @@
 #include <fs_index.h>
 #include <fs_query.h>
 
-#include <EnhancedMail/PimFiles.h>
+#include <HaikuCalendar/PimFiles.h>
 
-#include "../../support/MailStoreTestUtil.h"
+#include "../../support/ScratchUtil.h"
 #include "UnitTest.h"
 
 #include "support/StoreTestSupport.h"
@@ -266,7 +266,7 @@ struct Tree {
 
 	std::string Write(const char* file, const char* uid, int64 start,
 		int64 end, bool replace = false, const char* summary = "Event",
-		EmPimSyncAttributes sync = EmPimSyncAttributes())
+		CalPimSyncAttributes sync = CalPimSyncAttributes())
 	{
 		return write_event(cal, file, event_ics(uid, start, end, summary),
 			sync, replace);
@@ -309,7 +309,7 @@ TEST(CalBQuerySourceRangeIsExactBothWays)
 		kFrom + 1000 * kDay + kHour).empty());
 	CHECK(!write_event(tree.trash, "trashed.ics",
 		event_ics("trashed", kFrom + kHour, kFrom + 2 * kHour, "T"),
-		EmPimSyncAttributes()).empty());
+		CalPimSyncAttributes()).empty());
 	std::string visible = tree.Write("dot.ics", "dot", kFrom + kHour,
 		kFrom + 2 * kHour);
 	CHECK(!visible.empty());
@@ -376,7 +376,7 @@ TEST(CalBQuerySourceLiveShapesWithWatchAll)
 		B_OK);
 	CHECK_STR_EQ(joined(names_below(hits, tree.scratch)).c_str(), "");
 
-	// A new file (EmPimStore::WriteFile): the temporary starts to match
+	// A new file (CalPimStore::WriteFile): the temporary starts to match
 	// once its attributes are written, then it is renamed: one move.
 	std::string path = tree.Write("a.ics", "a", kFrom + kHour,
 		kFrom + 2 * kHour);
@@ -404,17 +404,17 @@ TEST(CalBQuerySourceLiveShapesWithWatchAll)
 	collector->Clear();
 	entry_ref ref;
 	CHECK(ref_of(path, &ref));
-	CHECK_STATUS(EmPimStore::SetDirty(ref, true), B_OK);
+	CHECK_STATUS(CalPimStore::SetDirty(ref, true), B_OK);
 	CHECK(wait_for_update(collector, directories, B_ATTR_CHANGED, first));
 	snooze(kQuiet);
 	updates = updates_of(collector, directories);
 	CHECK_EQ(updates.size(), (size_t)1);
-	CHECK_STR_EQ(updates[0].attribute.c_str(), EM_ATTR_PIM_DIRTY);
+	CHECK_STR_EQ(updates[0].attribute.c_str(), CAL_ATTR_PIM_DIRTY);
 	CHECK_EQ(updates[0].directory, tree.calNode);
 	CHECK(updates[0].name.empty());
 	// Writing the same value again is no change at all.
 	collector->Clear();
-	CHECK_STATUS(EmPimStore::SetDirty(ref, true), B_OK);
+	CHECK_STATUS(CalPimStore::SetDirty(ref, true), B_OK);
 	snooze(kQuiet);
 	CHECK_EQ(updates_of(collector, directories).size(), (size_t)0);
 
@@ -486,7 +486,7 @@ TEST(CalBQuerySourceLiveShapesWithWatchAll)
 	collector->Clear();
 	CHECK(ref_of(renamed, &ref));
 	entry_ref trashed;
-	CHECK_STATUS(EmPimStore::MoveToTrash(ref, tree.trash.c_str(), &trashed),
+	CHECK_STATUS(CalPimStore::MoveToTrash(ref, tree.trash.c_str(), &trashed),
 		B_OK);
 	CHECK(wait_for_update(collector, directories, B_ENTRY_MOVED, third,
 		trashed.name));
@@ -507,7 +507,7 @@ TEST(CalBQuerySourceLiveShapesWithWatchAll)
 		kTo + 10 * kDay + kHour);
 	CHECK(!far.empty());
 	CHECK(ref_of(far, &ref));
-	CHECK_STATUS(EmPimStore::SetDirty(ref, true), B_OK);
+	CHECK_STATUS(CalPimStore::SetDirty(ref, true), B_OK);
 	snooze(kQuiet);
 	CHECK_EQ(updates_of(collector, directories).size(), (size_t)0);
 
@@ -557,8 +557,8 @@ TEST(CalBQueryPlainLiveQueryShapes)
 	collector->Clear();
 	entry_ref ref;
 	CHECK(ref_of(path, &ref));
-	CHECK_STATUS(EmPimStore::SetDirty(ref, true), B_OK);
-	CHECK_STATUS(EmPimStore::SetError(ref, "failed"), B_OK);
+	CHECK_STATUS(CalPimStore::SetDirty(ref, true), B_OK);
+	CHECK_STATUS(CalPimStore::SetError(ref, "failed"), B_OK);
 	snooze(kQuiet);
 	CHECK_EQ(updates_of(collector, directories).size(), (size_t)0);
 
@@ -629,7 +629,7 @@ TEST(CalEventStoreFollowsRealFiles)
 	CHECK(tree.Ready());
 	if (!tree.indexed)
 		SKIP("the scratch volume cannot have the CAL:start index");
-	EmPimSyncAttributes sync;
+	CalPimSyncAttributes sync;
 	sync.account = "em-00000000cafe";
 	sync.href = "AAMk-a=";
 	sync.etag = "ck-1";
@@ -637,7 +637,7 @@ TEST(CalEventStoreFollowsRealFiles)
 		kFrom + 2 * kHour, false, "Alpha", sync);
 	std::string b = tree.Write("b.ics", "b", kFrom + 3 * kHour,
 		kFrom + 4 * kHour, false, "Beta");
-	EmPimSyncAttributes series;
+	CalPimSyncAttributes series;
 	series.readonly = true;
 	CHECK(!write_event(tree.cal, "master.ics",
 		event_ics("s", kFrom + kHour, kFrom + 2 * kHour, "Series", false,
@@ -688,7 +688,7 @@ TEST(CalEventStoreFollowsRealFiles)
 	// Marked dirty: an attribute change only.
 	entry_ref ref;
 	CHECK(ref_of(a, &ref));
-	CHECK_STATUS(EmPimStore::SetDirty(ref, true), B_OK);
+	CHECK_STATUS(CalPimStore::SetDirty(ref, true), B_OK);
 	CHECK(collector->WaitFor(3, kWait));
 	CHECK_EQ(collector->At(2).GetInt32(kCalFieldChanged, -1), (int32)1);
 	CHECK(store->FindEvent(CalKey("a"), &event));
@@ -696,7 +696,7 @@ TEST(CalEventStoreFollowsRealFiles)
 
 	// Moved to the Trash.
 	CHECK(ref_of(b, &ref));
-	CHECK_STATUS(EmPimStore::MoveToTrash(ref, tree.trash.c_str(), NULL),
+	CHECK_STATUS(CalPimStore::MoveToTrash(ref, tree.trash.c_str(), NULL),
 		B_OK);
 	bigtime_t deadline = system_time() + kWait;
 	while (store->FindEvent(CalKey("b"), NULL)) {

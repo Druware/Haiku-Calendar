@@ -490,3 +490,36 @@ TEST(CalSettingsSettersRefuseInvalidValues)
 	settings.SetSidebarWidth(180);
 	CHECK_EQ(settings.SidebarWidth(), 180.0f);
 }
+
+
+// The one-time copy from the daemon's settings directory
+// (standalone-calendar.md 3.3): only when the new directory has no file,
+// and the old file is left.
+TEST(CalSettingsCopyOnce)
+{
+	std::string from = search_scratch("settings-copy-from");
+	std::string to = search_scratch("settings-copy-to");
+	CHECK(!from.empty() && !to.empty());
+	std::string target = to + "/new";
+
+	// Nothing to copy: nothing written.
+	CHECK_STATUS(CalSettings::CopyOnce(from.c_str(), target.c_str()), B_OK);
+	CHECK(!exists(settings_path(target)));
+
+	CalSettings old;
+	old.SetDefaultCalendar("Local/Calendar");
+	CHECK_STATUS(old.Save(from.c_str()), B_OK);
+	CHECK_STATUS(CalSettings::CopyOnce(from.c_str(), target.c_str()), B_OK);
+	CalSettings copied;
+	CHECK_STATUS(copied.Load(target.c_str()), B_OK);
+	CHECK_STR_EQ(copied.DefaultCalendar().String(), "Local/Calendar");
+	CHECK(exists(settings_path(from)));
+
+	// Once: a file of the new directory is never replaced.
+	copied.SetDefaultCalendar("Home/Family");
+	CHECK_STATUS(copied.Save(target.c_str()), B_OK);
+	CHECK_STATUS(CalSettings::CopyOnce(from.c_str(), target.c_str()), B_OK);
+	CalSettings kept;
+	CHECK_STATUS(kept.Load(target.c_str()), B_OK);
+	CHECK_STR_EQ(kept.DefaultCalendar().String(), "Home/Family");
+}

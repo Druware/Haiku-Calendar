@@ -22,8 +22,8 @@
 #include <StringView.h>
 #include <TextControl.h>
 
-#include <EnhancedMail/Protocol.h>
-#include <EnhancedMail/PimTypes.h>
+#include "../../../src/calendar/model/CalDaemon.h"
+#include <HaikuCalendar/PimTypes.h>
 
 #include "UnitTest.h"
 
@@ -810,8 +810,8 @@ TEST(MainWindowSyncNow)
 	CHECK(invoke_item(rig, kUiMainCalendarSync));
 	CHECK_EQ(rig.sink.sent.size(), (size_t)1);
 	const BMessage& sent = rig.sink.sent[0];
-	CHECK_EQ(sent.what, (uint32)kEmMsgCheckNow);
-	CHECK_EQ(sent.GetInt32("service", -1), (int32)EM_SERVICE_CALENDAR);
+	CHECK_EQ(sent.what, (uint32)kCalDaemonMsgCheckNow);
+	CHECK_EQ(sent.GetInt32("service", -1), (int32)kCalDaemonServiceCalendar);
 	CHECK(sent.GetBool("manual", false));
 	CHECK(!sent.HasString("account"));
 	WindowState now;

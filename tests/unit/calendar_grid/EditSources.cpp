@@ -11,4 +11,4 @@
 
 
 #include "../calendar_edit/EditSupport.cpp"
-#include "../../support/MailStoreTestUtil.cpp"
+#include "../../support/ScratchUtil.cpp"

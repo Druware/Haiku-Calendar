@@ -8,11 +8,12 @@
 // docs/design/calendar-app.md, area calendar_edit): an update of a synced
 // event keeps the identity, the base hash, CAL:last_modified, a user
 // attribute and the name, sets PIM:dirty and never writes LAST-MODIFIED;
-// the daemon's scan sees one DIRTY entry and no duplicate; a second edit
+// the file keeps the href with a content off the base hash (what the
+// daemon's scan takes as a dirty edit); a second edit
 // works from the re-read version; a file a pull replaced is a mismatch and
 // stays untouched; a view-only event is refused; create names the file
-// uniquely and the scan sees a create (a local calendar's has no PIM:*);
-// delete goes into a scratch Trash where FindInTrash finds it; an event of
+// uniquely and writes no PIM:* (what the daemon's scan takes as a
+// create); delete goes into a scratch Trash with the identity; an event of
 // a local calendar moves to another calendar, a synced one may not.
 
 
@@ -24,9 +25,8 @@
 
 #include <Path.h>
 
-#include <EnhancedMail/ICalendar.h>
-#include <EnhancedMail/PimFiles.h>
-#include <EnhancedMail/PimState.h>
+#include <HaikuCalendar/ICalendar.h>
+#include <HaikuCalendar/PimFiles.h>
 
 #include "EditSupport.h"
 #include "UnitTest.h"
@@ -73,11 +73,9 @@ TEST(WriterUpdateKeepsIdentityAndMarksDirty)
 	std::string original = ed_event_text("Lunch");
 	std::string path = ed_store_synced(dir, kName, original);
 	CHECK(!path.empty());
-	BString serverHash = ed_attr_text(path, EM_ATTR_PIM_HASH).c_str();
+	BString serverHash = ed_attr_text(path, CAL_ATTR_PIM_HASH).c_str();
 	CHECK(serverHash == ed_hash(ed_content(path)));
 	ino_t before = ed_inode(path);
-	EmPimServiceState state;
-	CHECK_STATUS(state.SetItem(ed_item(path)), B_OK);
 
 	Rig rig;
 	CalLoadedEvent loaded;
@@ -117,15 +115,15 @@ TEST(WriterUpdateKeepsIdentityAndMarksDirty)
 
 	// The identity and the base hash as the pull left them; dirty; no
 	// error; CAL:last_modified and the user's attribute kept.
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_ACCOUNT), std::string(kEdAccount));
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_HREF), std::string(kEdHref));
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_ETAG), std::string(kEdEtag));
-	CHECK_EQ(ed_attr_number(path, EM_ATTR_PIM_MODIFIED), kEdNoon);
-	CHECK_EQ(ed_attr_number(path, EM_ATTR_PIM_SYNTHESISED), (int64)1);
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_HASH),
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_ACCOUNT), std::string(kEdAccount));
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_HREF), std::string(kEdHref));
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_ETAG), std::string(kEdEtag));
+	CHECK_EQ(ed_attr_number(path, CAL_ATTR_PIM_MODIFIED), kEdNoon);
+	CHECK_EQ(ed_attr_number(path, CAL_ATTR_PIM_SYNTHESISED), (int64)1);
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_HASH),
 		std::string(serverHash.String()));
-	CHECK_EQ(ed_attr_number(path, EM_ATTR_PIM_DIRTY), (int64)1);
-	CHECK(!ed_has_attr(path, EM_ATTR_PIM_ERROR));
+	CHECK_EQ(ed_attr_number(path, CAL_ATTR_PIM_DIRTY), (int64)1);
+	CHECK(!ed_has_attr(path, CAL_ATTR_PIM_ERROR));
 	CHECK_EQ(ed_attr_number(path, "CAL:last_modified"), kEdLastModified);
 	CHECK_EQ(ed_attr_text(path, "META:x"), std::string("fax"));
 	CHECK_EQ(ed_attr_text(path, "CAL:summary"), std::string("Lunch at one"));
@@ -135,25 +133,10 @@ TEST(WriterUpdateKeepsIdentityAndMarksDirty)
 	CHECK(result.version.hash == serverHash);
 	CHECK_STR_EQ(result.version.href.String(), kEdHref);
 
-	// The daemon's scan: one DIRTY entry for the href, never a create or
-	// an orphan; one file; adopting it leaves one item (no duplicate).
+	// What the daemon's scan reads: one file with the href, and a content
+	// whose hash is no longer the base hash (a content edit).
 	CHECK_EQ(ed_entries(dir).size(), (size_t)1);
-	EmPimScanRequest request = ed_scan_request(dir, &state);
-	EmPimScanResult scan;
-	CHECK_STATUS(EmPimStore::Scan(request, &scan), B_OK);
-	CHECK_EQ(scan.entries.size(), (size_t)1);
-	CHECK_EQ(scan.Count(EM_PIM_SCAN_DIRTY), (int32)1);
-	CHECK_EQ(scan.Count(EM_PIM_SCAN_CREATE), (int32)0);
-	CHECK_EQ(scan.Count(EM_PIM_SCAN_ORPHAN), (int32)0);
-	CHECK_EQ(scan.Count(EM_PIM_SCAN_DUPLICATE), (int32)0);
-	CHECK_EQ(scan.Count(EM_PIM_SCAN_MISSING), (int32)0);
-	CHECK_STR_EQ(scan.entries[0].href.String(), kEdHref);
-	CHECK((scan.entries[0].flags & EM_PIM_SCAN_DIRTY_CONTENT) != 0);
-	int32 adopted = -1;
-	CHECK_STATUS(EmPimStore::AdoptFromScan(scan, &state, &adopted), B_OK);
-	CHECK_EQ(adopted, (int32)0);
-	CHECK_EQ(state.CountItems(), (int32)1);
-	CHECK_EQ(state.FindItem(kEdHref)->node, ed_inode(path));
+	CHECK(ed_hash(content) != serverHash);
 	remove_scratch("calendar-edit-update");
 }
 
@@ -185,8 +168,8 @@ TEST(WriterSecondEditFromReReadVersion)
 		&second), B_OK);
 	CHECK(contains(ed_content(path), "SUMMARY:Second\r\n"));
 	CHECK(contains(ed_written(second.before), "SUMMARY:First\r\n"));
-	CHECK_EQ(ed_attr_number(path, EM_ATTR_PIM_DIRTY), (int64)1);
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_HREF), std::string(kEdHref));
+	CHECK_EQ(ed_attr_number(path, CAL_ATTR_PIM_DIRTY), (int64)1);
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_HREF), std::string(kEdHref));
 	CHECK_EQ(ed_entries(dir).size(), (size_t)1);
 	remove_scratch("calendar-edit-second");
 }
@@ -214,17 +197,17 @@ TEST(WriterPulledFileIsMismatch)
 		&result), B_MISMATCHED_VALUES);
 	CHECK_EQ(ed_inode(path), node);
 	CHECK_EQ(ed_content(path), content);
-	CHECK(!ed_has_attr(path, EM_ATTR_PIM_DIRTY));
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_ETAG), std::string("ck-ed-2"));
+	CHECK(!ed_has_attr(path, CAL_ATTR_PIM_DIRTY));
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_ETAG), std::string("ck-ed-2"));
 
 	// "Keep my version": the version read again, the draft kept; the save
 	// is a checked edit on top of the server's version.
-	EmPimEventVersion version;
-	CHECK_STATUS(EmPimStore::ReadEventVersion(ed_ref(path), &version), B_OK);
+	CalPimEventVersion version;
+	CHECK_STATUS(CalPimStore::ReadEventVersion(ed_ref(path), &version), B_OK);
 	CHECK_STATUS(rig.writer.Update(ed_ref(path), draft, version, &result),
 		B_OK);
 	CHECK(contains(ed_content(path), "SUMMARY:Mine\r\n"));
-	CHECK_EQ(ed_attr_number(path, EM_ATTR_PIM_DIRTY), (int64)1);
+	CHECK_EQ(ed_attr_number(path, CAL_ATTR_PIM_DIRTY), (int64)1);
 	CHECK(result.version.hash == ed_hash(content));
 	remove_scratch("calendar-edit-pulled");
 }
@@ -252,7 +235,7 @@ TEST(WriterViewOnlyIsRefused)
 	CHECK_STATUS(rig.writer.Delete(ed_ref(path), &result), B_NOT_ALLOWED);
 	CHECK_EQ(ed_inode(path), node);
 	CHECK_EQ(ed_content(path), content);
-	CHECK(!ed_has_attr(path, EM_ATTR_PIM_DIRTY));
+	CHECK(!ed_has_attr(path, CAL_ATTR_PIM_DIRTY));
 	remove_scratch("calendar-edit-readonly");
 }
 
@@ -283,7 +266,7 @@ TEST(WriterRefusesInvalidDraft)
 TEST(WriterCreateInSyncedCalendar)
 {
 	std::string dir = reset_scratch("calendar-edit-create");
-	CHECK_STATUS(EmPimStore::SetCollectionAttributes(dir.c_str(),
+	CHECK_STATUS(CalPimStore::SetCollectionAttributes(dir.c_str(),
 		kEdCollection, kEdNoon), B_OK);
 	Rig rig;
 	CalSource source = ed_source(dir, "Work");
@@ -319,19 +302,10 @@ TEST(WriterCreateInSyncedCalendar)
 	CHECK(contains(content, "DTSTART:20261110T120000Z\r\n"));
 	CHECK(contains(content, "DTEND:20261110T130000Z\r\n"));
 	CHECK(contains(content, "TRIGGER:-PT15M\r\n"));
-	CHECK(contains(content, "PRODID:-//Druware//EnhancedMail//EN\r\n"));
+	CHECK(contains(content, "PRODID:-//Druware//HaikuCalendar//EN\r\n"));
 	CHECK(!contains(content, "LAST-MODIFIED"));
 	CHECK_EQ(first.version.node.node, ed_inode(path));
 	CHECK(first.version.href.IsEmpty());
-
-	// The daemon's scan takes both as creates and stamps them.
-	EmPimServiceState state;
-	EmPimScanRequest request = ed_scan_request(dir, &state);
-	EmPimScanResult scan;
-	CHECK_STATUS(EmPimStore::Scan(request, &scan), B_OK);
-	CHECK_EQ(scan.entries.size(), (size_t)2);
-	CHECK_EQ(scan.Count(EM_PIM_SCAN_CREATE), (int32)2);
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_ACCOUNT), std::string(kEdAccount));
 	remove_scratch("calendar-edit-create");
 }
 
@@ -385,15 +359,9 @@ TEST(WriterDeleteMovesToTrash)
 	CHECK_EQ(trashed, trash + "/" + kName);
 	CHECK_EQ(path_of(result.previousRef), path);
 	// The identity travels with it, so the daemon pushes the deletion.
-	CHECK_EQ(ed_attr_text(trashed, EM_ATTR_PIM_HREF), std::string(kEdHref));
-	std::vector<BPath> directories;
-	directories.push_back(BPath(trash.c_str()));
-	std::map<BString, entry_ref> found;
-	CHECK_STATUS(EmPimStore::FindInTrash(directories, kEdAccount, &found),
-		B_OK);
-	CHECK_EQ(found.size(), (size_t)1);
-	CHECK(found.find(kEdHref) != found.end());
-	CHECK_EQ(path_of(found[kEdHref]), trashed);
+	CHECK_EQ(ed_attr_text(trashed, CAL_ATTR_PIM_HREF), std::string(kEdHref));
+	CHECK_EQ(ed_attr_text(trashed, CAL_ATTR_PIM_ACCOUNT),
+		std::string(kEdAccount));
 
 	// Gone: the error, not a crash.
 	CHECK(rig.writer.Delete(ed_ref(path), &result) != B_OK);
@@ -453,7 +421,7 @@ TEST(WriterMovesLocalEventToOtherCalendar)
 		loaded.version, &refused, &workSource), B_NOT_ALLOWED);
 	CHECK(path_exists(synced));
 	CHECK_EQ(ed_inode(synced), node);
-	CHECK(!ed_has_attr(synced, EM_ATTR_PIM_DIRTY));
+	CHECK(!ed_has_attr(synced, CAL_ATTR_PIM_DIRTY));
 	CHECK_EQ(ed_entries(work).size(), (size_t)2);
 	remove_scratch("calendar-edit-relocate");
 }

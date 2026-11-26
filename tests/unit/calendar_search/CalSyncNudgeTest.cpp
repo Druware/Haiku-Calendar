@@ -4,7 +4,7 @@
  */
 
 
-// CalSyncNudge: one kEmMsgCheckNow per 10 s, the folded trailing nudge,
+// CalSyncNudge: one kCalDaemonMsgCheckNow per 10 s, the folded trailing nudge,
 // with a fixed clock and a recording sink; and CalDaemonNudgeSink against
 // this runner's own application (section 4.3 item 4 of
 // docs/design/calendar-app.md, area calendar_search).
@@ -18,8 +18,7 @@
 #include <MessageFilter.h>
 #include <OS.h>
 
-#include <EnhancedMail/Defs.h>
-#include <EnhancedMail/Protocol.h>
+#include "../../../src/calendar/model/CalDaemon.h"
 
 #include "UnitTest.h"
 
@@ -67,21 +66,21 @@ is_calendar_check_now(const BMessage& message)
 	bool manual = false;
 	type_code type;
 	int32 count = 0;
-	return message.what == kEmMsgCheckNow
+	return message.what == kCalDaemonMsgCheckNow
 		&& message.FindInt32("service", &service) == B_OK
-		&& service == (int32)EM_SERVICE_CALENDAR
+		&& service == (int32)kCalDaemonServiceCalendar
 		&& message.FindBool("manual", &manual) == B_OK && manual
 		&& message.GetInfo("account", &type, &count) == B_NAME_NOT_FOUND
 		&& message.CountNames(B_ANY_TYPE) == 2;
 }
 
 
-// Captures kEmMsgCheckNow messages that reach be_app and drops them.
+// Captures kCalDaemonMsgCheckNow messages that reach be_app and drops them.
 class CaptureFilter : public BMessageFilter {
 public:
 	CaptureFilter()
 		:
-		BMessageFilter(B_ANY_DELIVERY, B_ANY_SOURCE, kEmMsgCheckNow),
+		BMessageFilter(B_ANY_DELIVERY, B_ANY_SOURCE, kCalDaemonMsgCheckNow),
 		fArrived(create_sem(0, "nudge arrived"))
 	{
 	}

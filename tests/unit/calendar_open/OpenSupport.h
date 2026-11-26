@@ -11,7 +11,7 @@
 // without Show(), locked with a timeout, its views found by name
 // (UiNames.h). Its file work runs on a real cal:io looper holding a
 // CalEventIo. Every tree is a scratch directory below the build tree
-// (MailStoreTestUtil's reset_scratch): ~/calendar, ~/calendar-dev and
+// (ScratchUtil's reset_scratch): ~/calendar, ~/calendar-dev and
 // ~/config are never touched, and the MIME tests use a fake database or a
 // scratch type, never text/calendar.
 

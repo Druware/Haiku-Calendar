@@ -29,8 +29,8 @@ set -u
 HOME=/boot/home
 export HOME
 
-CALENDAR_SIG=application/x-vnd.Druware-EnhancedMailCalendar
-EVENT_SIG=application/x-vnd.Druware-EnhancedMailEvent
+CALENDAR_SIG=application/x-vnd.Druware-Calendar
+EVENT_SIG=application/x-vnd.Druware-CalendarEvent
 SIGS="$CALENDAR_SIG $EVENT_SIG"
 STOP_WAIT=30
 

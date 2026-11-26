@@ -91,7 +91,7 @@ TEST(MoveWriterMovesATimedEvent)
 	std::string path = ed_store_synced(dir, kName, ed_event_text("Lunch"));
 	CHECK(!path.empty());
 	std::string original = ed_content(path);
-	std::string serverHash = ed_attr_text(path, EM_ATTR_PIM_HASH);
+	std::string serverHash = ed_attr_text(path, CAL_ATTR_PIM_HASH);
 	Rig rig;
 
 	// A day and half an hour later.
@@ -115,12 +115,12 @@ TEST(MoveWriterMovesATimedEvent)
 	CHECK(!contains(content, "LAST-MODIFIED"));
 	CHECK_EQ(ed_attr_number(path, "CAL:start"), times.start);
 	CHECK_EQ(ed_attr_number(path, "CAL:end"), times.end);
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_HREF), std::string(kEdHref));
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_ETAG), std::string(kEdEtag));
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_ACCOUNT),
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_HREF), std::string(kEdHref));
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_ETAG), std::string(kEdEtag));
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_ACCOUNT),
 		std::string(kEdAccount));
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_HASH), serverHash);
-	CHECK_EQ(ed_attr_number(path, EM_ATTR_PIM_DIRTY), (int64)1);
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_HASH), serverHash);
+	CHECK_EQ(ed_attr_number(path, CAL_ATTR_PIM_DIRTY), (int64)1);
 	// The same file, by name: no second event file.
 	CHECK_EQ(ed_entries(dir).size(), (size_t)1);
 	CHECK_EQ(path_of(result.ref), path);
@@ -165,7 +165,7 @@ TEST(MoveWriterMakesAnEventAllDayAndBack)
 	CHECK_EQ(rig.sink.sent, (int32)1);
 	CHECK(rig.nudge.Pending());
 	CHECK_EQ(rig.undo.CountUndo(), (int32)2);
-	CHECK_EQ(ed_attr_text(path, EM_ATTR_PIM_HREF), std::string(kEdHref));
+	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_HREF), std::string(kEdHref));
 	CHECK_EQ(ed_entries(dir).size(), (size_t)1);
 	remove_scratch("calendar-grid-allday");
 }
@@ -185,7 +185,7 @@ TEST(MoveWriterRefusesAViewOnlyEvent)
 		B_NOT_ALLOWED);
 	CHECK_EQ(delay, (int64)-1);
 	CHECK_EQ(ed_content(path), original);
-	CHECK(!ed_has_attr(path, EM_ATTR_PIM_DIRTY));
+	CHECK(!ed_has_attr(path, CAL_ATTR_PIM_DIRTY));
 	CHECK_EQ(ed_attr_number(path, "CAL:start"), kEdNoon);
 	CHECK(!rig.undo.CanUndo());
 	CHECK_EQ(rig.sink.sent, (int32)0);

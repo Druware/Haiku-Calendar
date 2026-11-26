@@ -17,7 +17,7 @@
 #include <TypeConstants.h>
 #include <fs_attr.h>
 
-#include <EnhancedMail/PimFiles.h>
+#include <HaikuCalendar/PimFiles.h>
 
 
 namespace {
@@ -321,15 +321,15 @@ CalSourceModel::_Scan(std::vector<CalSource>* sources, int32* unreadable,
 			source.calendarName = calendarName;
 			source.path = path.Path();
 			attr_info info;
-			if (calendar.GetAttrInfo(EM_ATTR_PIM_COLLECTION_HREF, &info)
+			if (calendar.GetAttrInfo(CAL_ATTR_PIM_COLLECTION_HREF, &info)
 					== B_OK && info.type == B_STRING_TYPE
-				&& calendar.ReadAttrString(EM_ATTR_PIM_COLLECTION_HREF,
+				&& calendar.ReadAttrString(CAL_ATTR_PIM_COLLECTION_HREF,
 					&source.collectionHref) != B_OK)
 				source.collectionHref = "";
 			int64 lastSync;
-			if (calendar.GetAttrInfo(EM_ATTR_PIM_LAST_SYNC, &info) == B_OK
+			if (calendar.GetAttrInfo(CAL_ATTR_PIM_LAST_SYNC, &info) == B_OK
 				&& info.type == B_INT64_TYPE && info.size == sizeof(lastSync)
-				&& calendar.ReadAttr(EM_ATTR_PIM_LAST_SYNC, B_INT64_TYPE, 0,
+				&& calendar.ReadAttr(CAL_ATTR_PIM_LAST_SYNC, B_INT64_TYPE, 0,
 					&lastSync, sizeof(lastSync)) == (ssize_t)sizeof(lastSync))
 				source.lastSync = lastSync;
 			sources->push_back(source);

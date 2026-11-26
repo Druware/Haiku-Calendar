@@ -8,8 +8,8 @@
 
 // The sync nudge (section 4.3 item 4 of docs/design/calendar-app.md,
 // package CA-5): after a successful write the Calendar asks the daemon for
-// one calendar sync of every account, a kEmMsgCheckNow with int32 "service"
-// = EM_SERVICE_CALENDAR, bool "manual" = true and no "account", and awaits
+// one calendar sync of every account, a kCalDaemonMsgCheckNow with int32 "service"
+// = kCalDaemonServiceCalendar, bool "manual" = true and no "account", and awaits
 // no reply. At most one nudge goes out per interval (10 s); writes inside
 // the interval are folded into one nudge at its end. With the daemon
 // stopped the send fails and nothing else happens (Q20).
@@ -42,7 +42,7 @@ public:
 
 
 // Sends to the running application with the given signature
-// (kEmDaemonSignature, or the --daemon option of dev builds), looked up at
+// (kCalDaemonSignature, or the --daemon option of dev builds), looked up at
 // every send so that a daemon started later is found. The daemon's B_REPLY
 // goes to replyTo, which must accept and drop it (the cal:io looper); an
 // invalid replyTo would send it to be_app. A daemon that is not running is

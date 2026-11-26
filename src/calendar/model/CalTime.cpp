@@ -9,8 +9,8 @@
 #include <string.h>
 #include <time.h>
 
-#include <EnhancedMail/EventAttributes.h>
-#include <EnhancedMail/ICalendar.h>
+#include <HaikuCalendar/EventAttributes.h>
+#include <HaikuCalendar/ICalendar.h>
 
 
 namespace {
@@ -439,7 +439,7 @@ CalSystemZone::OffsetAt(int64 utc) const
 CalKitZone::CalKitZone(const char* name)
 	:
 	fName(name),
-	fStatus(name != NULL && EmEventZones::IsKnown(name)
+	fStatus(name != NULL && CalEventZones::IsKnown(name)
 		? B_OK : B_NAME_NOT_FOUND),
 	fStandardOffset(0)
 {
@@ -493,7 +493,7 @@ CalKitZone::ToUtc(const CalDateTime& local) const
 		return wall;
 
 	CalDateTime fields = CalUtcFields(wall);
-	EmICalDateTime value;
+	CalICalDateTime value;
 	value.year = fields.date.year;
 	value.month = fields.date.month;
 	value.day = fields.date.day;
@@ -501,7 +501,7 @@ CalKitZone::ToUtc(const CalDateTime& local) const
 	value.minute = fields.minute;
 	value.second = fields.second;
 	int64 utc;
-	if (EmEventZones::ToUtc(fName.String(), value, &utc) == B_OK)
+	if (CalEventZones::ToUtc(fName.String(), value, &utc) == B_OK)
 		return utc;
 	return wall - fStandardOffset;
 }

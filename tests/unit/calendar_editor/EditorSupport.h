@@ -11,7 +11,7 @@
 // Show(), locked with a timeout, its views found by name (UiNames.h and
 // EventWindow.h) and driven through them. Its file work runs on a real
 // cal:io looper holding a CalEventIo over a CalEventWriter; every calendar
-// is a scratch directory below the build tree (MailStoreTestUtil's
+// is a scratch directory below the build tree (ScratchUtil's
 // reset_scratch), never ~/calendar.
 
 

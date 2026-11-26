@@ -13,8 +13,8 @@
 #include <Node.h>
 #include <NodeInfo.h>
 
-#include <EnhancedMail/EventAttributes.h>
-#include <EnhancedMail/PimFiles.h>
+#include <HaikuCalendar/EventAttributes.h>
+#include <HaikuCalendar/PimFiles.h>
 
 #include "CalEvent.h"
 
@@ -40,18 +40,18 @@ read_once(const entry_ref& ref, CalEvent* event)
 		return B_BAD_TYPE;
 	if (status != B_OK)
 		return status;
-	if (strcasecmp(type, EM_PIM_EVENT_TYPE) != 0)
+	if (strcasecmp(type, CAL_EVENT_TYPE) != 0)
 		return B_BAD_TYPE;
 
-	EmEventAttributes attributes;
-	status = EmEventAttributes::Read(node, &attributes);
+	CalEventAttributes attributes;
+	status = CalEventAttributes::Read(node, &attributes);
 	if (status != B_OK)
 		return status;
 	if (!attributes.hasStart)
 		return B_NAME_NOT_FOUND;
 
-	EmPimSyncAttributes sync;
-	status = EmPimSyncAttributes::Read(node, &sync);
+	CalPimSyncAttributes sync;
+	status = CalPimSyncAttributes::Read(node, &sync);
 	if (status != B_OK)
 		return status;
 

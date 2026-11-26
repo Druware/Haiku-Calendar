@@ -17,7 +17,7 @@
 #include <UnicodeChar.h>
 #include <Volume.h>
 
-#include <EnhancedMail/NoteMessage.h>
+#include <HaikuCalendar/Util.h>
 
 #include "CalTime.h"
 
@@ -160,7 +160,7 @@ CalSearch::BuildPattern(const char* text, BString* pattern)
 	if (pattern == NULL)
 		return B_BAD_VALUE;
 	pattern->SetTo("");
-	if (text == NULL || !EmIsValidUtf8(text, strlen(text)))
+	if (text == NULL || !CalIsValidUtf8(text, strlen(text)))
 		return B_BAD_VALUE;
 
 	std::vector<uint32> characters;

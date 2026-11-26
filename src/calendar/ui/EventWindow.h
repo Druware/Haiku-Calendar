@@ -57,8 +57,8 @@
 #include <String.h>
 #include <Window.h>
 
-#include <EnhancedMail/ICalendar.h>
-#include <EnhancedMail/PimFiles.h>
+#include <HaikuCalendar/ICalendar.h>
+#include <HaikuCalendar/PimFiles.h>
 
 #include "../model/CalEventDraft.h"
 #include "../model/CalEventWriter.h"
@@ -158,17 +158,17 @@ public:
 	virtual	void				MessageReceived(BMessage* message);
 
 	// The fields of a loaded event in a message, and back: "content"
-	// (EmICalendar::Write of the parsed file), the version, the sync
+	// (CalICalendar::Write of the parsed file), the version, the sync
 	// attributes the window shows, "calendar_name" and "ref".
 	static	void				AddLoaded(BMessage* message,
 									const CalLoadedEvent& loaded,
 									const BString& content,
 									const entry_ref& ref);
 	static	void				AddVersion(BMessage* message,
-									const EmPimEventVersion& version);
-	static	EmPimEventVersion	GetVersion(const BMessage* message);
+									const CalPimEventVersion& version);
+	static	CalPimEventVersion	GetVersion(const BMessage* message);
 	static	void				GetSync(const BMessage* message,
-									EmPimSyncAttributes* sync);
+									CalPimSyncAttributes* sync);
 	// The draft's fields; the times as GetTimes gives them (the draft must
 	// be valid). GetDraft makes a draft whose times are exactly those.
 	static	status_t			AddDraft(BMessage* message,
@@ -361,10 +361,10 @@ private:
 			bool				fListening;
 
 			entry_ref			fRef;
-			EmPimEventVersion	fVersion;
-			EmPimSyncAttributes	fSync;
+			CalPimEventVersion	fVersion;
+			CalPimSyncAttributes	fSync;
 			BString				fBaseContent;	// as loaded (Write of it)
-			EmICalComponent		fCalendar;		// as loaded
+			CalICalComponent	fCalendar;		// as loaded
 			CalEventDraft		fBase;			// the draft as loaded
 			BString				fCalendarName;
 			BString				fRrule;			// the master's

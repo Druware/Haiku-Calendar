@@ -25,14 +25,15 @@
 #include <StringFormat.h>
 #include <Window.h>
 
-#include <EnhancedMail/BuildConfig.h>
-#include <EnhancedMail/Logger.h>
-#include <EnhancedMail/Paths.h>
-#include <EnhancedMail/PimFiles.h>
+#include <HaikuCalendar/BuildConfig.h>
+#include <HaikuCalendar/Log.h>
+#include <HaikuCalendar/Paths.h>
+#include <HaikuCalendar/PimFiles.h>
 
 #include "MainWindow.h"
 #include "UiNames.h"
 #include "model/CalClock.h"
+#include "model/CalDaemon.h"
 #include "model/CalEvent.h"
 #include "model/CalEventDraft.h"
 #include "model/CalEventReader.h"
@@ -214,7 +215,7 @@ private:
 
 CalendarOptions::CalendarOptions()
 	:
-	daemonSignature(kEmDaemonSignature),
+	daemonSignature(kCalDaemonSignature),
 	hasNow(false),
 	now(0),
 	testHook(false)
@@ -224,7 +225,7 @@ CalendarOptions::CalendarOptions()
 
 CalendarApp::CalendarApp(CalViewFactory* views)
 	:
-	BApplication(kEmCalendarSignature),
+	BApplication(kCalCalendarSignature),
 	fViewFactory(views),
 	fArgvSeen(false),
 	fOptionsStatus(B_OK),
@@ -248,7 +249,7 @@ CalendarApp::CalendarApp(CalViewFactory* views)
 	fNextDelete(1),
 	fEventWindows(0),
 	fReady(false)
-#ifdef EM_DEV_BUILD
+#ifdef CAL_DEV_BUILD
 	, fHook(NULL)
 #endif
 {
@@ -257,7 +258,7 @@ CalendarApp::CalendarApp(CalViewFactory* views)
 
 CalendarApp::~CalendarApp()
 {
-#ifdef EM_DEV_BUILD
+#ifdef CAL_DEV_BUILD
 	delete fHook;
 #endif
 	// The window is gone (it quit before Run() returned), so nothing
@@ -302,7 +303,7 @@ status_t
 CalendarApp::ParseOptions(int32 argc, const char* const* argv,
 	CalendarOptions* options)
 {
-#ifdef EM_DEV_BUILD
+#ifdef CAL_DEV_BUILD
 	for (int32 i = 1; i < argc; i++) {
 		const char* option = argv[i];
 		if (strncmp(option, "--", 2) != 0) {
@@ -448,8 +449,8 @@ CalendarApp::ArgvReceived(int32 argc, char** argv)
 			text.ReplaceFirst("%error%", strerror(status));
 			if (fReady)
 				_Hint(text);
-			EmLogger::Write(kEmLogWarning, NULL, NULL, "calendar.app",
-				status, NULL, 0, "cannot open an argument");
+			CalLog::Write(kCalLogWarning, "calendar.app",
+				status, "cannot open an argument");
 			continue;
 		}
 		if (fReady)
@@ -478,16 +479,16 @@ CalendarApp::ReadyToRun()
 {
 	fArgvSeen = true;
 	if (fOptionsStatus != B_OK) {
-		EmLogger::Write(kEmLogError, NULL, NULL, "calendar.app", B_BAD_VALUE,
-			NULL, 0, "invalid options");
+		CalLog::Write(kCalLogError, "calendar.app", B_BAD_VALUE,
+			"invalid options");
 		fExitStatus = 2;
 		PostMessage(B_QUIT_REQUESTED);
 		return;
 	}
 	status_t status = _Setup();
 	if (status != B_OK) {
-		EmLogger::Write(kEmLogError, NULL, NULL, "calendar.app", status,
-			NULL, 0, "cannot start");
+		CalLog::Write(kCalLogError, "calendar.app", status,
+			"cannot start");
 		fExitStatus = 1;
 		PostMessage(B_QUIT_REQUESTED);
 		return;
@@ -563,7 +564,7 @@ CalendarApp::MessageReceived(BMessage* message)
 			// The daemon's answer to a sync request: nothing to do.
 			break;
 
-#ifdef EM_DEV_BUILD
+#ifdef CAL_DEV_BUILD
 		case kSettingsTestCommand:
 			if (fHook != NULL) {
 				fHook->HandleDetached(DetachCurrentMessage());
@@ -588,7 +589,7 @@ CalendarApp::MessageReceived(BMessage* message)
 }
 
 
-#ifdef EM_DEV_BUILD
+#ifdef CAL_DEV_BUILD
 void
 CalendarApp::_TestDescribe(BMessage* message)
 {
@@ -643,16 +644,23 @@ CalendarApp::TestOpen(const BMessage& request)
 status_t
 CalendarApp::_Setup()
 {
-	// The settings directory first: its accounts choose the root.
-	if (!fOptions.settingsDir.IsEmpty())
+	// The settings directories first: the daemon's accounts choose the
+	// root. --settings-dir stands for both; otherwise calendar.settings is
+	// copied once from the daemon's directory (standalone-calendar.md 3.3).
+	BPath daemonSettings;
+	if (!fOptions.settingsDir.IsEmpty()) {
 		fSettingsDirectory.SetTo(fOptions.settingsDir.String());
-	else if (EmPaths::SettingsDirectory(&fSettingsDirectory, true) != B_OK)
+		daemonSettings = fSettingsDirectory;
+	} else if (CalPaths::SettingsDirectory(&fSettingsDirectory, true) != B_OK
+		|| CalDaemonSettingsDirectory(&daemonSettings) != B_OK)
 		return B_ENTRY_NOT_FOUND;
+	else
+		CalSettings::CopyOnce(daemonSettings.Path(), fSettingsDirectory.Path());
 	if (fSettingsDirectory.InitCheck() != B_OK)
 		return B_ENTRY_NOT_FOUND;
 	if (!fOptions.calendarRoot.IsEmpty())
 		fRoot.SetTo(fOptions.calendarRoot.String());
-	else if (CalChooseRoot(fSettingsDirectory.Path(), &fRoot,
+	else if (CalChooseRoot(daemonSettings.Path(), &fRoot,
 			&fAccountCalendars) != B_OK)
 		return B_ENTRY_NOT_FOUND;
 	if (fRoot.InitCheck() != B_OK)
@@ -728,7 +736,7 @@ CalendarApp::_Setup()
 	fSources->StartMonitoring(fWindow);
 	_UpdateCalendarFilesItem();
 
-#ifdef EM_DEV_BUILD
+#ifdef CAL_DEV_BUILD
 	if (fOptions.testHook)
 		fHook = new SettingsTestHook(this);
 #endif
@@ -972,8 +980,8 @@ CalendarApp::_SaveSettings()
 	BAutolock lock(fSettingsLock);
 	status_t status = fSettings.Save(fSettingsDirectory.Path());
 	if (status != B_OK) {
-		EmLogger::Write(kEmLogWarning, NULL, NULL, "calendar.app", status,
-			NULL, 0, "cannot save the settings");
+		CalLog::Write(kCalLogWarning, "calendar.app", status,
+			"cannot save the settings");
 	}
 	return status;
 }
@@ -1118,8 +1126,8 @@ CalendarApp::_CalendarFiles()
 	{
 		BAutolock lock(fSettingsLock);
 		before = fSettings;
-		status = CalPreferredApp::StopUsing(fMime, EM_PIM_EVENT_TYPE,
-			kEmCalendarSignature, &fSettings, &restored);
+		status = CalPreferredApp::StopUsing(fMime, CAL_EVENT_TYPE,
+			kCalCalendarSignature, &fSettings, &restored);
 	}
 	if (status == B_OK && _SaveSettings() != B_OK) {
 		// Not remembered on disk: the settings keep the choice in effect,
@@ -1153,8 +1161,8 @@ CalendarApp::_CalendarFilesAnswered(BMessage* message)
 	{
 		BAutolock lock(fSettingsLock);
 		before = fSettings;
-		status = CalPreferredApp::Use(fMime, EM_PIM_EVENT_TYPE,
-			kEmCalendarSignature, &fSettings);
+		status = CalPreferredApp::Use(fMime, CAL_EVENT_TYPE,
+			kCalCalendarSignature, &fSettings);
 	}
 	if (status == B_OK) {
 		status = _SaveSettings();
@@ -1162,7 +1170,7 @@ CalendarApp::_CalendarFilesAnswered(BMessage* message)
 			// The previous application could not be remembered: give the
 			// type back now rather than lose it.
 			BAutolock lock(fSettingsLock);
-			if (fMime.SetPreferredApp(EM_PIM_EVENT_TYPE,
+			if (fMime.SetPreferredApp(CAL_EVENT_TYPE,
 					fSettings.PreviousCalendarApp().String()) == B_OK)
 				fSettings = before;
 		}

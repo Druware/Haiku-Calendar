@@ -16,11 +16,12 @@
 #include <Font.h>
 #include <Looper.h>
 
-#include <EnhancedMail/BuildConfig.h>
-#include <EnhancedMail/Logger.h>
-#include <EnhancedMail/Paths.h>
+#include <HaikuCalendar/BuildConfig.h>
+#include <HaikuCalendar/Log.h>
+#include <HaikuCalendar/Paths.h>
 
 #include "model/CalClock.h"
+#include "model/CalDaemon.h"
 #include "model/CalEventWriter.h"
 #include "model/CalImport.h"
 #include "model/CalLocale.h"
@@ -72,14 +73,14 @@ public:
 
 EventOptions::EventOptions()
 	:
-	daemonSignature(kEmDaemonSignature)
+	daemonSignature(kCalDaemonSignature)
 {
 }
 
 
 EventApp::EventApp()
 	:
-	BApplication(kEmEventSignature),
+	BApplication(kCalEventSignature),
 	fArgvSeen(false),
 	fOptionsStatus(B_OK),
 	fExitStatus(0),
@@ -146,7 +147,7 @@ status_t
 EventApp::ParseOptions(int32 argc, const char* const* argv,
 	EventOptions* options)
 {
-#ifdef EM_DEV_BUILD
+#ifdef CAL_DEV_BUILD
 	for (int32 i = 1; i < argc; i++) {
 		const char* option = argv[i];
 		if (strncmp(option, "--", 2) != 0) {
@@ -276,8 +277,8 @@ EventApp::ArgvReceived(int32 argc, char** argv)
 			if (fReady)
 				_Problem(text);
 			else
-				EmLogger::Write(kEmLogWarning, NULL, NULL, "event.app",
-					status, NULL, 0, "cannot open an argument");
+				CalLog::Write(kCalLogWarning, "event.app",
+					status, "cannot open an argument");
 			continue;
 		}
 		if (fReady)
@@ -307,16 +308,15 @@ EventApp::ReadyToRun()
 {
 	fArgvSeen = true;
 	if (fOptionsStatus != B_OK) {
-		EmLogger::Write(kEmLogError, NULL, NULL, "event.app", B_BAD_VALUE,
-			NULL, 0, "invalid options");
+		CalLog::Write(kCalLogError, "event.app", B_BAD_VALUE,
+			"invalid options");
 		fExitStatus = 2;
 		PostMessage(B_QUIT_REQUESTED);
 		return;
 	}
 	status_t status = _Setup();
 	if (status != B_OK) {
-		EmLogger::Write(kEmLogError, NULL, NULL, "event.app", status, NULL,
-			0, "cannot start");
+		CalLog::Write(kCalLogError, "event.app", status, "cannot start");
 		fExitStatus = 1;
 		PostMessage(B_QUIT_REQUESTED);
 		return;
@@ -349,8 +349,8 @@ EventApp::MessageReceived(BMessage* message)
 			status_t status = RememberCalendar(fSettingsDirectory.Path(),
 				message->GetString("key", ""));
 			if (status != B_OK && status != B_BAD_VALUE) {
-				EmLogger::Write(kEmLogWarning, NULL, NULL, "event.app",
-					status, NULL, 0, "cannot save the settings");
+				CalLog::Write(kCalLogWarning, "event.app",
+					status, "cannot save the settings");
 			}
 			break;
 		}
@@ -361,8 +361,8 @@ EventApp::MessageReceived(BMessage* message)
 			if (!message->GetBool("ask_again", true)
 				&& RememberNoDeleteQuestion(fSettingsDirectory.Path())
 					!= B_OK) {
-				EmLogger::Write(kEmLogWarning, NULL, NULL, "event.app",
-					B_ERROR, NULL, 0, "cannot save the settings");
+				CalLog::Write(kCalLogWarning, "event.app",
+					B_ERROR, "cannot save the settings");
 			}
 			break;
 		case kImportWindowMsgImported:
@@ -381,16 +381,23 @@ EventApp::MessageReceived(BMessage* message)
 status_t
 EventApp::_Setup()
 {
-	// The settings directory first: its accounts choose the root.
-	if (!fOptions.settingsDir.IsEmpty())
+	// The settings directories first: the daemon's accounts choose the
+	// root. --settings-dir stands for both; otherwise calendar.settings is
+	// copied once from the daemon's directory (standalone-calendar.md 3.3).
+	BPath daemonSettings;
+	if (!fOptions.settingsDir.IsEmpty()) {
 		fSettingsDirectory.SetTo(fOptions.settingsDir.String());
-	else if (EmPaths::SettingsDirectory(&fSettingsDirectory, true) != B_OK)
+		daemonSettings = fSettingsDirectory;
+	} else if (CalPaths::SettingsDirectory(&fSettingsDirectory, true) != B_OK
+		|| CalDaemonSettingsDirectory(&daemonSettings) != B_OK)
 		return B_ENTRY_NOT_FOUND;
+	else
+		CalSettings::CopyOnce(daemonSettings.Path(), fSettingsDirectory.Path());
 	if (fSettingsDirectory.InitCheck() != B_OK)
 		return B_ENTRY_NOT_FOUND;
 	if (!fOptions.calendarRoot.IsEmpty())
 		fRoot.SetTo(fOptions.calendarRoot.String());
-	else if (CalChooseRoot(fSettingsDirectory.Path(), &fRoot,
+	else if (CalChooseRoot(daemonSettings.Path(), &fRoot,
 			&fAccountCalendars) != B_OK)
 		return B_ENTRY_NOT_FOUND;
 	if (fRoot.InitCheck() != B_OK)

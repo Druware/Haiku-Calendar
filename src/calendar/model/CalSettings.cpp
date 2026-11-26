@@ -168,6 +168,20 @@ CalSettings::Load(const char* directory)
 }
 
 
+/*static*/ status_t
+CalSettings::CopyOnce(const char* from, const char* to)
+{
+	BPath target(to, kFileName);
+	BEntry existing(target.Path());
+	if (target.InitCheck() != B_OK || existing.Exists())
+		return B_OK;
+	CalSettings settings;
+	if (settings.Load(from) != B_OK)
+		return B_OK;
+	return settings.Save(to);
+}
+
+
 status_t
 CalSettings::Save(const char* directory) const
 {

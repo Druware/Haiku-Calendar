@@ -17,8 +17,8 @@
 
 #include <string>
 
-#include <EnhancedMail/EventAttributes.h>
-#include <EnhancedMail/ICalendar.h>
+#include <HaikuCalendar/EventAttributes.h>
+#include <HaikuCalendar/ICalendar.h>
 
 #include "EditSupport.h"
 #include "UnitTest.h"
@@ -129,10 +129,10 @@ replaced(std::string text, const char* from, const char* to)
 
 // The one event of a written calendar parsed again.
 bool
-derive(const EmICalComponent& calendar, EmEventAttributes* derived)
+derive(const CalICalComponent& calendar, CalEventAttributes* derived)
 {
 	BString error;
-	return EmEventAttributes::Derive(calendar, "", derived, &error) == B_OK;
+	return CalEventAttributes::Derive(calendar, "", derived, &error) == B_OK;
 }
 
 
@@ -223,7 +223,7 @@ TEST(DraftUtf8Cuts)
 		"ab");
 
 	// The cuts on write: title and location 254 bytes, notes 64 KiB.
-	EmICalComponent calendar;
+	CalICalComponent calendar;
 	CHECK(ed_parse(ed_event_text("Lunch"), &calendar));
 	CalFixedZone zone(0);
 	CalEventDraft draft;
@@ -232,7 +232,7 @@ TEST(DraftUtf8Cuts)
 	draft.location = euros;
 	draft.notes.SetTo('n', 70000);
 	CHECK_STATUS(draft.ApplyTo(&calendar, zone), B_OK);
-	EmICalComponent* event = &calendar.Components()[0];
+	CalICalComponent* event = &calendar.Components()[0];
 	CHECK_EQ(event->Property("SUMMARY")->Text().Length(), (int32)252);
 	CHECK_EQ(event->Property("LOCATION")->Text().Length(), (int32)252);
 	CHECK_EQ(event->Property("DESCRIPTION")->Text().Length(),
@@ -243,7 +243,7 @@ TEST(DraftUtf8Cuts)
 
 TEST(DraftFromCalendar)
 {
-	EmICalComponent calendar;
+	CalICalComponent calendar;
 	CHECK(ed_parse(kRichText, &calendar));
 	// Berlin is UTC+1 in November: 12:00 there is 11:00Z, shown at 06:00 in
 	// a zone five hours west of UTC.
@@ -265,12 +265,12 @@ TEST(DraftFromCalendar)
 
 	CHECK_STATUS(CalEventDraft::FromCalendar(calendar, zone, NULL),
 		B_BAD_VALUE);
-	EmICalComponent notCalendar("VEVENT");
+	CalICalComponent notCalendar("VEVENT");
 	CHECK_STATUS(CalEventDraft::FromCalendar(notCalendar, zone, &draft),
 		B_BAD_VALUE);
 	// No VEVENT: Derive's refusal.
-	EmICalComponent empty;
-	EmICalendar::InitCalendar(&empty);
+	CalICalComponent empty;
+	CalICalendar::InitCalendar(&empty);
 	CHECK_STATUS(CalEventDraft::FromCalendar(empty, zone, &draft),
 		B_BAD_DATA);
 }
@@ -278,7 +278,7 @@ TEST(DraftFromCalendar)
 
 TEST(DraftUnchangedLeavesFileAsIs)
 {
-	EmICalComponent calendar;
+	CalICalComponent calendar;
 	CHECK(ed_parse(kRichText, &calendar));
 	std::string original = ed_written(calendar);
 	CHECK(!original.empty());
@@ -293,7 +293,7 @@ TEST(DraftUnchangedLeavesFileAsIs)
 
 TEST(DraftKeepsUnknownPropertiesAndComponents)
 {
-	EmICalComponent calendar;
+	CalICalComponent calendar;
 	CHECK(ed_parse(kRichText, &calendar));
 	std::string original = ed_written(calendar);
 	CalFixedZone zone(3600);
@@ -302,7 +302,7 @@ TEST(DraftKeepsUnknownPropertiesAndComponents)
 
 	// A title edit changes exactly that line.
 	draft.title = "Lunch at one";
-	EmICalComponent titled(calendar);
+	CalICalComponent titled(calendar);
 	CHECK_STATUS(draft.ApplyTo(&titled, zone), B_OK);
 	CHECK_EQ(ed_written(titled), replaced(original,
 		"SUMMARY:Lunch\\, with Bob\r\n", "SUMMARY:Lunch at one\r\n"));
@@ -312,7 +312,7 @@ TEST(DraftKeepsUnknownPropertiesAndComponents)
 	// override come through byte for byte, and no LAST-MODIFIED appears.
 	draft.start = wall(2026, 11, 10, 13);
 	draft.end = wall(2026, 11, 10, 14, 30);
-	EmICalComponent moved(calendar);
+	CalICalComponent moved(calendar);
 	CHECK_STATUS(draft.ApplyTo(&moved, zone), B_OK);
 	std::string text = ed_written(moved);
 	CHECK(contains(text, "DTSTART:20261110T120000Z\r\n"));
@@ -329,7 +329,7 @@ TEST(DraftKeepsUnknownPropertiesAndComponents)
 	CHECK(contains(text, "LOCATION:Canteen\r\n"));
 	CHECK(contains(text, "DESCRIPTION:Line one\\nLine two\r\n"));
 	CHECK(!contains(text, "LAST-MODIFIED"));
-	EmEventAttributes derived;
+	CalEventAttributes derived;
 	CHECK(derive(moved, &derived));
 	CHECK_EQ(derived.start, utc(2026, 11, 10, 12));
 	CHECK_EQ(derived.end, utc(2026, 11, 10, 13, 30));
@@ -338,7 +338,7 @@ TEST(DraftKeepsUnknownPropertiesAndComponents)
 	// Emptied fields are removed, not written empty.
 	draft.location = "";
 	draft.notes = "";
-	EmICalComponent emptied(calendar);
+	CalICalComponent emptied(calendar);
 	CHECK_STATUS(draft.ApplyTo(&emptied, zone), B_OK);
 	text = ed_written(emptied);
 	CHECK(!contains(text, "LOCATION"));
@@ -353,12 +353,12 @@ TEST(DraftKeepsUnknownPropertiesAndComponents)
 	// Refusals leave the calendar alone.
 	CalEventDraft bad = draft;
 	bad.end = wall(2026, 11, 10, 12);
-	EmICalComponent untouched(calendar);
+	CalICalComponent untouched(calendar);
 	CHECK_STATUS(bad.ApplyTo(&untouched, zone), B_BAD_VALUE);
 	CHECK_EQ(ed_written(untouched), original);
 	CHECK_STATUS(draft.ApplyTo(NULL, zone), B_BAD_VALUE);
-	EmICalComponent noEvent;
-	EmICalendar::InitCalendar(&noEvent);
+	CalICalComponent noEvent;
+	CalICalendar::InitCalendar(&noEvent);
 	CHECK_STATUS(draft.ApplyTo(&noEvent, zone), B_BAD_DATA);
 }
 
@@ -366,7 +366,7 @@ TEST(DraftKeepsUnknownPropertiesAndComponents)
 TEST(DraftAllDayAndTimedWriting)
 {
 	CalFixedZone west(-8 * 3600);
-	EmICalComponent calendar;
+	CalICalComponent calendar;
 	CHECK(ed_parse(ed_event_text("Trip", "DURATION:PT1H\r\n"), &calendar));
 	// The test event has both DTEND and DURATION only here; drop DTEND so
 	// that the file is a DURATION event.
@@ -383,7 +383,7 @@ TEST(DraftAllDayAndTimedWriting)
 	CHECK(contains(text, "DTSTART;VALUE=DATE:20261110\r\n"));
 	CHECK(contains(text, "DTEND;VALUE=DATE:20261113\r\n"));
 	CHECK(!contains(text, "DURATION"));
-	EmEventAttributes derived;
+	CalEventAttributes derived;
 	CHECK(derive(calendar, &derived));
 	CHECK(derived.allDay);
 	CHECK_EQ(derived.start, utc(2026, 11, 10));
@@ -426,7 +426,7 @@ TEST(DraftAlarms)
 	CalFixedZone zone(0);
 
 	// Add: one DISPLAY alarm with a trigger before the start.
-	EmICalComponent calendar;
+	CalICalComponent calendar;
 	CHECK(ed_parse(ed_event_text("Lunch"), &calendar));
 	CalEventDraft draft;
 	CHECK_STATUS(CalEventDraft::FromCalendar(calendar, zone, &draft), B_OK);
@@ -437,14 +437,14 @@ TEST(DraftAlarms)
 	CHECK(contains(text, "BEGIN:VALARM\r\nACTION:DISPLAY\r\n"
 		"TRIGGER:-PT15M\r\nDESCRIPTION:Lunch\r\nEND:VALARM\r\n"));
 	int32 minutes = -1;
-	CHECK_STATUS(EmICalendar::AlarmMinutesBefore(calendar.Components()[0],
+	CHECK_STATUS(CalICalendar::AlarmMinutesBefore(calendar.Components()[0],
 		&minutes), B_OK);
 	CHECK_EQ(minutes, (int32)15);
 	CHECK_STATUS(CalEventDraft::FromCalendar(calendar, zone, &draft), B_OK);
 	CHECK_EQ(draft.alertMinutes, (int32)15);
 
 	// Change: only the trigger of the existing alarm, its other lines kept.
-	EmICalComponent existing;
+	CalICalComponent existing;
 	CHECK(ed_parse(ed_event_text("Lunch", "BEGIN:VALARM\r\nACTION:DISPLAY\r\n"
 		"DESCRIPTION:Mine\r\nTRIGGER:-PT10M\r\nX-ALARM:keep\r\n"
 		"END:VALARM\r\n"), &existing));
@@ -483,14 +483,14 @@ TEST(DraftAlarms)
 			"TRIGGER;VALUE=DATE-TIME:20261110T110000Z\r\nEND:VALARM\r\n",
 	};
 	for (size_t i = 0; i < sizeof(customs) / sizeof(customs[0]); i++) {
-		EmICalComponent custom;
+		CalICalComponent custom;
 		CHECK(ed_parse(ed_event_text("Lunch", customs[i]), &custom));
 		std::string before = ed_written(custom);
 		CHECK_STATUS(CalEventDraft::FromCalendar(custom, zone, &draft), B_OK);
 		CHECK_EQ(draft.alertMinutes, kCalAlertCustom);
 		const int32 alerts[] = { kCalAlertCustom, kCalAlertNone, 15 };
 		for (size_t j = 0; j < sizeof(alerts) / sizeof(alerts[0]); j++) {
-			EmICalComponent copy(custom);
+			CalICalComponent copy(custom);
 			draft.alertMinutes = alerts[j];
 			CHECK_STATUS(draft.ApplyTo(&copy, zone), B_OK);
 			CHECK_EQ(ed_written(copy), before);
@@ -506,7 +506,7 @@ TEST(DraftRepeatedHourKeepsTime)
 {
 	CalKitZone zone("America/Los_Angeles");
 	CHECK_STATUS(zone.InitCheck(), B_OK);
-	EmICalComponent calendar;
+	CalICalComponent calendar;
 	std::string text = replaced(replaced(ed_event_text("Late"),
 		"DTSTART:20261110T120000Z", "DTSTART:20261101T093000Z"),
 		"DTEND:20261110T130000Z", "DTEND:20261101T100000Z");

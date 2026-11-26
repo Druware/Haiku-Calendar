@@ -68,7 +68,7 @@
 #include <Message.h>
 #include <String.h>
 
-#include <EnhancedMail/BuildConfig.h>
+#include <HaikuCalendar/BuildConfig.h>
 
 
 class BListView;
@@ -93,7 +93,7 @@ public:
 };
 
 
-#ifdef EM_DEV_BUILD
+#ifdef CAL_DEV_BUILD
 
 
 static const uint32 kSettingsTestCommand = 'SeTc';
@@ -154,7 +154,7 @@ private:
 };
 
 
-#endif	// EM_DEV_BUILD
+#endif	// CAL_DEV_BUILD
 
 
 #endif	// SETTINGS_TEST_HOOK_H

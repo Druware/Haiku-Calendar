@@ -35,7 +35,7 @@
 #include "CalTime.h"
 
 
-class EmICalComponent;
+class CalICalComponent;
 
 
 // alertMinutes values besides the minutes before the start (0: at the start).
@@ -81,11 +81,11 @@ public:
 
 	// The draft of the event of a parsed VCALENDAR (the first VEVENT
 	// without RECURRENCE-ID, else the first VEVENT, as
-	// EmEventAttributes::Derive picks it). Its times are those Derive gives,
+	// CalEventAttributes::Derive picks it). Its times are those Derive gives,
 	// converted with zone (not for an all-day event). B_BAD_VALUE for a NULL
 	// draft or a component that is not a VCALENDAR; Derive's refusal (no
 	// VEVENT, a bad or unknown-zone DTSTART, ...) as returned.
-	static	status_t			FromCalendar(const EmICalComponent& calendar,
+	static	status_t			FromCalendar(const CalICalComponent& calendar,
 									const CalZone& zone,
 									CalEventDraft* draft);
 
@@ -102,7 +102,7 @@ public:
 	// B_BAD_VALUE for an invalid draft or a component that is not a
 	// VCALENDAR, B_BAD_DATA when it has no VEVENT; *calendar is unchanged
 	// then.
-			status_t			ApplyTo(EmICalComponent* calendar,
+			status_t			ApplyTo(CalICalComponent* calendar,
 									const CalZone& zone) const;
 
 	// text cut to at most limit bytes, never inside a UTF-8 sequence.

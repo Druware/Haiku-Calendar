@@ -2,9 +2,9 @@
  * Copyright 2026, Druware.
  * Distributed under the terms of the MIT License.
  *
- * Template: the build replaces @SIGNATURE@ with kEmCalendarSignature from
+ * Template: the build replaces @SIGNATURE@ with kCalCalendarSignature from
  * the generated BuildConfig.h and @MAJOR@ @MIDDLE@ @MINOR@ with the parts
- * of EM_VERSION. The icon is imported from artwork/hvif (rc gets that
+ * of HC_VERSION. The icon is imported from artwork/hvif (rc gets that
  * directory with -I), so the binary carries the artwork's bytes
  * (docs/design/calendar-app.md 5.6).
  */

@@ -13,7 +13,7 @@
 
 
 #include "../calendar_edit/EditSupport.cpp"
-#include "../../support/MailStoreTestUtil.cpp"
+#include "../../support/ScratchUtil.cpp"
 
 #include "EditorSupport.h"
 
@@ -21,8 +21,8 @@
 #include <Node.h>
 #include <StringView.h>
 
-#include <EnhancedMail/PimFiles.h>
-#include <EnhancedMail/Protocol.h>
+#include <HaikuCalendar/PimFiles.h>
+#include "../../../src/calendar/model/CalDaemon.h"
 
 #include "UnitTest.h"
 
@@ -135,7 +135,7 @@ status_t
 EdtNudgeSink::Send(BMessage* message)
 {
 	std::lock_guard<std::mutex> _(fLock);
-	if (message->what == kEmMsgCheckNow)
+	if (message->what == kCalDaemonMsgCheckNow)
 		fCount++;
 	return B_OK;
 }
@@ -237,7 +237,7 @@ EdtRig::~EdtRig()
 	if (app != NULL && app->Lock())
 		app->Quit();
 	delete sources;
-	EmPimStore::SetWriteFaultForTesting(EmPimStore::FAULT_NONE);
+	CalPimStore::SetWriteFaultForTesting(CalPimStore::FAULT_NONE);
 	if (!name.empty())
 		remove_scratch(name.c_str());
 }
@@ -258,7 +258,7 @@ EdtRig::SetUp(const char* testName)
 	if (!ed_make_dir(account) || !ed_make_dir(synced) || !ed_make_dir(local)
 		|| !ed_make_dir(trips) || !ed_make_dir(trash))
 		return false;
-	if (EmPimStore::SetCollectionAttributes(synced.c_str(), kEdCollection,
+	if (CalPimStore::SetCollectionAttributes(synced.c_str(), kEdCollection,
 			kEdNoon) != B_OK)
 		return false;
 	sources = new CalSourceModel(root.c_str());

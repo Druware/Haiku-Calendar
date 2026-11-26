@@ -2,7 +2,7 @@
 # Distributed under the terms of the MIT License.
 #
 # Event, the Event application (docs/design/note-event-apps.md
-# Part C). Built by the top-level "apps" target after the kit. Its own
+# Part C). Built by the top-level "apps" target after libcal. Its own
 # sources are the *.cpp of this directory; the event window, the model and
 # the icons are the Calendar's (src/calendar/shared.mk), compiled again
 # into objects of this application.
@@ -27,20 +27,20 @@ EVENT_CXXFLAGS := $(CXXFLAGS) -I$(SRC_DIR) $(CAL_SHARED_FLAGS)
 
 RDEF := $(OBJ_DIR)/Event.rdef
 RSRC := $(OBJ_DIR)/Event.rsrc
-VERSION_PARTS := $(subst ., ,$(EM_VERSION))
+VERSION_PARTS := $(subst ., ,$(HC_VERSION))
 
-LIBS := $(LINK_KIT) -lbe -ltracker -llocalestub -lroot
+LIBS := $(LIBCAL) -lbe -ltracker -llocalestub -lroot
 
 COLLECTCATKEYS ?= collectcatkeys
 CATKEYS_OUT ?= $(SRC_DIR)/locales/en.catkeys
 # The release signature without "application/", as in the Calendar.
-CATALOG_SIGNATURE := x-vnd.Druware-EnhancedMailEvent
+CATALOG_SIGNATURE := x-vnd.Druware-CalendarEvent
 CATKEYS_PRE := $(OBJ_DIR)/catkeys.pre
 
 .PHONY: all catkeys
 all: $(APP)
 
-$(APP): $(OBJECTS) $(RSRC) $(KIT_LIB)
+$(APP): $(OBJECTS) $(RSRC) $(LIBCAL)
 	@mkdir -p $(dir $@)
 	$(CXX) -o $@ $(OBJECTS) $(LIBS)
 	$(XRES) -o $@ $(RSRC)
@@ -65,8 +65,8 @@ endif
 $(RDEF): $(SRC_DIR)/Event.rdef.in $(BUILD_CONFIG_H) \
 		$(TOP)/config.mk
 	@mkdir -p $(dir $@)
-	@signature=$$(sed -n 's/^static const char\* const kEmEventSignature = "\(.*\)";$$/\1/p' $(BUILD_CONFIG_H)); \
-	test -n "$$signature" || { echo "kEmEventSignature not found in $(BUILD_CONFIG_H)" >&2; exit 1; }; \
+	@signature=$$(sed -n 's/^static const char\* const kCalEventSignature = "\(.*\)";$$/\1/p' $(BUILD_CONFIG_H)); \
+	test -n "$$signature" || { echo "kCalEventSignature not found in $(BUILD_CONFIG_H)" >&2; exit 1; }; \
 	sed $(RDEF_FILTER) -e "s|@SIGNATURE@|$$signature|" \
 		-e 's|@MAJOR@|$(word 1,$(VERSION_PARTS))|' \
 		-e 's|@MIDDLE@|$(word 2,$(VERSION_PARTS))|' \

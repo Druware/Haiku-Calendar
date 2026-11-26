@@ -29,7 +29,7 @@
 #include <TextControl.h>
 #include <TextView.h>
 
-#include <EnhancedMail/EventAttributes.h>
+#include <HaikuCalendar/EventAttributes.h>
 
 #include "../UiNames.h"
 #include "../ViewInterface.h"
@@ -658,7 +658,7 @@ CalEventIo::AddLoaded(BMessage* message, const CalLoadedEvent& loaded,
 
 
 /*static*/ void
-CalEventIo::AddVersion(BMessage* message, const EmPimEventVersion& version)
+CalEventIo::AddVersion(BMessage* message, const CalPimEventVersion& version)
 {
 	message->AddString(kVersionHref, version.href);
 	message->AddString(kVersionHash, version.hash);
@@ -667,10 +667,10 @@ CalEventIo::AddVersion(BMessage* message, const EmPimEventVersion& version)
 }
 
 
-/*static*/ EmPimEventVersion
+/*static*/ CalPimEventVersion
 CalEventIo::GetVersion(const BMessage* message)
 {
-	EmPimEventVersion version;
+	CalPimEventVersion version;
 	version.href = message->GetString(kVersionHref, "");
 	version.hash = message->GetString(kVersionHash, "");
 	version.node.device = message->GetInt32(kVersionDevice, -1);
@@ -680,9 +680,9 @@ CalEventIo::GetVersion(const BMessage* message)
 
 
 /*static*/ void
-CalEventIo::GetSync(const BMessage* message, EmPimSyncAttributes* sync)
+CalEventIo::GetSync(const BMessage* message, CalPimSyncAttributes* sync)
 {
-	*sync = EmPimSyncAttributes();
+	*sync = CalPimSyncAttributes();
 	sync->account = message->GetString(kSyncAccount, "");
 	sync->href = message->GetString(kSyncHref, "");
 	sync->etag = message->GetString(kSyncEtag, "");
@@ -741,7 +741,7 @@ CalEventIo::_LoadText(const entry_ref& ref, CalLoadedEvent* loaded,
 {
 	status_t status = fWriter.Load(ref, loaded, error);
 	if (status == B_OK)
-		status = EmICalendar::Write(loaded->calendar, content, error);
+		status = CalICalendar::Write(loaded->calendar, content, error);
 	return status;
 }
 
@@ -774,7 +774,7 @@ CalEventIo::_Save(BMessage* message)
 	reply.AddInt32(kCalIoFieldKind, CAL_WRITE_EDIT);
 	entry_ref ref;
 	CalEventDraft draft;
-	EmPimEventVersion version = GetVersion(message);
+	CalPimEventVersion version = GetVersion(message);
 	BString base = message->GetString(kCalIoFieldContent, "");
 	status_t status = message->FindRef(kCalIoFieldRef, &ref);
 	if (status == B_OK)
@@ -873,12 +873,12 @@ CalEventIo::_Check(BMessage* message)
 {
 	BMessage reply(kCalIoChecked);
 	entry_ref ref;
-	EmPimEventVersion expected = GetVersion(message);
+	CalPimEventVersion expected = GetVersion(message);
 	BString base = message->GetString(kCalIoFieldContent, "");
-	EmPimEventVersion current;
+	CalPimEventVersion current;
 	status_t status = message->FindRef(kCalIoFieldRef, &ref);
 	if (status == B_OK)
-		status = EmPimStore::ReadEventVersion(ref, &current);
+		status = CalPimStore::ReadEventVersion(ref, &current);
 	bool changed = status == B_OK && (current.href != expected.href
 		|| current.hash != expected.hash || current.node != expected.node);
 	if (changed) {
@@ -1473,14 +1473,14 @@ EventWindow::_Loaded(BMessage* reply)
 	BString detail = reply->GetString(kCalIoFieldError, "");
 
 	if (purpose == kPurposeMaster) {
-		EmICalComponent master;
-		EmEventAttributes derived;
+		CalICalComponent master;
+		CalEventAttributes derived;
 		BString content = reply->GetString(kCalIoFieldContent, "");
 		BString error;
 		if (status == B_OK
-			&& EmICalendar::Parse(content.String(), content.Length(),
+			&& CalICalendar::Parse(content.String(), content.Length(),
 				&master, &error) == B_OK
-			&& EmEventAttributes::Derive(master, "", &derived, &error)
+			&& CalEventAttributes::Derive(master, "", &derived, &error)
 				== B_OK) {
 			fRrule = derived.rrule;
 			_UpdateInfo();
@@ -1505,10 +1505,10 @@ EventWindow::_Loaded(BMessage* reply)
 	_SetStale(false);
 
 	// The repeat rule of an occurrence is its master's (section 3.4).
-	EmEventAttributes derived;
+	CalEventAttributes derived;
 	BString error;
 	if (purpose == kPurposeOpen && fContext.store != NULL
-		&& EmEventAttributes::Derive(fCalendar, "", &derived, &error) == B_OK
+		&& CalEventAttributes::Derive(fCalendar, "", &derived, &error) == B_OK
 		&& derived.hasRecurrenceId) {
 		CalEvent master;
 		if (fContext.store->FindEvent(CalKey(derived.uid.String()), &master)
@@ -1537,7 +1537,7 @@ EventWindow::_Adopt(const BMessage* reply, bool keepDraft)
 	fBaseContent = reply->GetString(kCalIoFieldContent, "");
 
 	BString error;
-	status_t status = EmICalendar::Parse(fBaseContent.String(),
+	status_t status = CalICalendar::Parse(fBaseContent.String(),
 		fBaseContent.Length(), &fCalendar, &error);
 	CalEventDraft draft;
 	if (status == B_OK)
@@ -1621,10 +1621,10 @@ void
 EventWindow::_UpdateNote()
 {
 	BString text;
-	EmEventAttributes derived;
+	CalEventAttributes derived;
 	BString error;
 	bool hasDerived = !fIsNew
-		&& EmEventAttributes::Derive(fCalendar, "", &derived, &error) == B_OK;
+		&& CalEventAttributes::Derive(fCalendar, "", &derived, &error) == B_OK;
 	if (fViewOnly) {
 		text = B_TRANSLATE("This event repeats. Changes to repeating events "
 			"are not supported yet; use Outlook on the web to change it.");
@@ -1650,10 +1650,10 @@ EventWindow::_UpdateNote()
 void
 EventWindow::_UpdateInfo()
 {
-	EmEventAttributes derived;
+	CalEventAttributes derived;
 	BString error;
 	bool hasDerived = !fIsNew
-		&& EmEventAttributes::Derive(fCalendar, "", &derived, &error) == B_OK;
+		&& CalEventAttributes::Derive(fCalendar, "", &derived, &error) == B_OK;
 
 	BString people;
 	if (hasDerived && !derived.organizer.IsEmpty()) {

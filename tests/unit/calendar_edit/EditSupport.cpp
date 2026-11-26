@@ -15,7 +15,6 @@
 #include <Path.h>
 #include <TypeConstants.h>
 
-#include <EnhancedMail/Defs.h>
 
 
 const char* const kEdAccount = "em-00000000beef";
@@ -42,10 +41,10 @@ ed_event_text(const char* summary, const char* extra)
 
 
 bool
-ed_parse(const std::string& text, EmICalComponent* calendar)
+ed_parse(const std::string& text, CalICalComponent* calendar)
 {
 	BString error;
-	status_t status = EmICalendar::Parse(text.data(), text.size(), calendar,
+	status_t status = CalICalendar::Parse(text.data(), text.size(), calendar,
 		&error);
 	if (status != B_OK)
 		printf("    Parse: %s\n", error.String());
@@ -54,11 +53,11 @@ ed_parse(const std::string& text, EmICalComponent* calendar)
 
 
 std::string
-ed_written(const EmICalComponent& calendar)
+ed_written(const CalICalComponent& calendar)
 {
 	BString text;
 	BString error;
-	if (EmICalendar::Write(calendar, &text, &error) != B_OK) {
+	if (CalICalendar::Write(calendar, &text, &error) != B_OK) {
 		printf("    Write: %s\n", error.String());
 		return "";
 	}
@@ -69,17 +68,17 @@ ed_written(const EmICalComponent& calendar)
 BString
 ed_hash(const std::string& text)
 {
-	return EmPimStore::ContentHash(text.data(), text.size());
+	return CalPimStore::ContentHash(text.data(), text.size());
 }
 
 
 namespace {
 
 
-EmPimSyncAttributes
+CalPimSyncAttributes
 pulled_sync(bool readonly, const char* etag)
 {
-	EmPimSyncAttributes sync;
+	CalPimSyncAttributes sync;
 	sync.account = kEdAccount;
 	sync.href = kEdHref;
 	sync.etag = etag;
@@ -111,12 +110,12 @@ std::string
 ed_store_synced(const std::string& dir, const char* name,
 	const std::string& text, bool readonly)
 {
-	EmICalComponent calendar;
+	CalICalComponent calendar;
 	if (!ed_parse(text, &calendar))
 		return "";
-	EmPimWritten written;
+	CalPimWritten written;
 	BString error;
-	if (EmPimStore::WriteEvent(dir.c_str(), name, false, calendar, "Calendar",
+	if (CalPimStore::WriteEvent(dir.c_str(), name, false, calendar, "Calendar",
 			pulled_sync(readonly, kEdEtag), &written, &error) != B_OK) {
 		printf("    WriteEvent: %s\n", error.String());
 		return "";
@@ -130,7 +129,7 @@ ed_store_synced(const std::string& dir, const char* name,
 		|| node.WriteAttr("CAL:last_modified", B_INT64_TYPE, 0,
 			&lastModified, sizeof(lastModified))
 			!= (ssize_t)sizeof(lastModified)
-		|| node.WriteAttrString(EM_ATTR_PIM_ERROR, &failure) != B_OK
+		|| node.WriteAttrString(CAL_ATTR_PIM_ERROR, &failure) != B_OK
 		|| node.WriteAttrString("META:x", &user) != B_OK)
 		return "";
 	return path;
@@ -142,12 +141,12 @@ ed_simulate_pull(const std::string& path, const std::string& text)
 {
 	std::string dir;
 	std::string name;
-	EmICalComponent calendar;
+	CalICalComponent calendar;
 	if (!split(path, &dir, &name) || !ed_parse(text, &calendar))
 		return false;
-	EmPimWritten written;
+	CalPimWritten written;
 	BString error;
-	return EmPimStore::WriteEvent(dir.c_str(), name.c_str(), true, calendar,
+	return CalPimStore::WriteEvent(dir.c_str(), name.c_str(), true, calendar,
 		"Calendar", pulled_sync(false, "ck-ed-2"), &written, &error) == B_OK;
 }
 
@@ -283,38 +282,3 @@ ed_source(const std::string& path, const char* name)
 	return source;
 }
 
-
-EmPimItem
-ed_item(const std::string& path)
-{
-	EmPimItem item;
-	item.href = kEdHref;
-	item.kind = EM_PIM_ITEM_EVENT;
-	item.collection = kEdCollection;
-	item.name = BPath(path.c_str()).Leaf();
-	struct stat st;
-	if (stat(path.c_str(), &st) == 0) {
-		item.device = st.st_dev;
-		item.node = st.st_ino;
-	}
-	item.changeKey = kEdEtag;
-	std::string hash;
-	if (read_string_attr(path, EM_ATTR_PIM_HASH, &hash))
-		item.hash = hash.c_str();
-	return item;
-}
-
-
-EmPimScanRequest
-ed_scan_request(const std::string& dir, const EmPimServiceState* state)
-{
-	EmPimScanRequest request;
-	request.account = kEdAccount;
-	request.service = EM_SERVICE_CALENDAR;
-	request.state = state;
-	EmPimScanRoot root;
-	root.collection = kEdCollection;
-	root.path = dir.c_str();
-	request.roots.push_back(root);
-	return request;
-}
