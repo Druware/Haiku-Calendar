@@ -10,7 +10,7 @@
 #   -p  scratch name; the tree goes to $EM_BOX_ROOT/build/hc-<pkg>/ on the box
 #       (default: scratch). Each implementer uses its own name.
 #   -t  make targets (default: "all test")
-# Environment: EM_BOX (default user@192.168.68.50; the box's address is
+# Environment: EM_BOX (default user@192.168.68.44; the box's address is
 # DHCP-assigned and may move: set EM_BOX), EM_BOX_KEY (default
 # ~/.ssh/id_ed25519_haiku), EM_BOX_ROOT (the box-side root, default
 # /Data/Sources; the same default as tests/integration/lib.sh).
@@ -37,7 +37,7 @@ case "$PKG" in
 		;;
 esac
 
-BOX=${EM_BOX:-user@192.168.68.50}
+BOX=${EM_BOX:-user@192.168.68.44}
 KEY=${EM_BOX_KEY:-$HOME/.ssh/id_ed25519_haiku}
 DEST="${EM_BOX_ROOT:-/Data/Sources}/build/hc-$PKG"
 ROOT=$(cd "$(dirname "$0")/.." && pwd) || exit 2
