@@ -626,9 +626,11 @@ TEST(ServerAddOnExceptionIsAFailedRefresh)
 	CHECK(write_settings(tree, &list));
 	Server server;
 	CHECK(server.StartReady(tree));
+	// The error is written before busy is cleared: wait for both.
 	CHECK(wait_until([&] {
 		return string_attr(tree.Folder("Thrower"), CAL_ATTR_SUB_ERROR)
-			== "The add-on 'fake' failed unexpectedly"; }));
+				== "The add-on 'fake' failed unexpectedly"
+			&& !has_attr(tree.Folder("Thrower"), CAL_ATTR_SUB_BUSY); }));
 	CHECK(tree.LogHas("ERROR sync.sched subscription "
 		+ std::string(list[0].id.String())
 		+ ": add-on 'fake' failed unexpectedly"));
@@ -736,7 +738,11 @@ TEST(ServerLogHasNoAddressOrPath)
 	Server server;
 	CHECK(server.StartReady(tree));
 	CHECK(wait_until([&] {
+		// All four first refreshes done, so none is busy for the forced ones.
 		return count_text(tree.LogText(), ": refresh") == 4
+			&& !has_attr(tree.Folder("Good"), CAL_ATTR_SUB_BUSY)
+			&& !has_attr(tree.Folder("Failing"), CAL_ATTR_SUB_BUSY)
+			&& !has_attr(tree.Folder("Refused"), CAL_ATTR_SUB_BUSY)
 			&& !has_attr(tree.Folder("Thrower"), CAL_ATTR_SUB_BUSY)
 			&& has_attr(tree.Folder("Thrower"), CAL_ATTR_SUB_ERROR); }));
 	CHECK_STATUS(server.Send(kCalSyncMsgRefresh, NULL, true), B_OK);

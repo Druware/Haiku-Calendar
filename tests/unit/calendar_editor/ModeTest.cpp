@@ -75,7 +75,7 @@ TEST(RootLocalRootNeverReadsTheOldTree)
 		std::string old = std::string(home.Path()) + "/" + kOldRoots[i];
 		if (!path_exists(old))
 			made.push_back(old);
-		CHECK(ed_make_dir(old));
+		CHECK(path_exists(old) || ed_make_dir(old));
 		CHECK(ed_make_dir(old + "/RootTestAccount"));
 		CHECK(ed_make_dir(old + "/" + kMarker));
 	}
