@@ -22,10 +22,8 @@
 namespace {
 
 
-const size_t kMaxInput = 4 * 1024 * 1024;
 const size_t kMaxLine = 1024 * 1024;
 const int32 kMaxDepth = 8;
-const size_t kMaxLines = 20000;
 const size_t kFoldOctets = 75;
 const int64 kMaxDurationSeconds = 1000000000000LL;	// 10^12
 
@@ -806,8 +804,8 @@ namespace {
 
 // Splits the input into unfolded logical lines (RFC 5545 3.1).
 bool
-unfold(const char* text, size_t length, std::vector<Line>* lines,
-	std::string* error)
+unfold(const char* text, size_t length, size_t maxLines,
+	std::vector<Line>* lines, std::string* error)
 {
 	size_t i = 0;
 	if (length >= 3 && memcmp(text, "\xef\xbb\xbf", 3) == 0)
@@ -839,8 +837,10 @@ unfold(const char* text, size_t length, std::vector<Line>* lines,
 			}
 			current.append(text + i + 1, contentLength - 1);
 		} else {
-			if (lines->size() >= kMaxLines) {
-				*error = line_error("more than 20000 lines", number);
+			if (lines->size() >= maxLines) {
+				char what[64];
+				snprintf(what, sizeof(what), "more than %zu lines", maxLines);
+				*error = line_error(what, number);
 				return false;
 			}
 			if (contentLength > kMaxLine) {
@@ -870,7 +870,7 @@ struct OpenComponent {
 
 status_t
 CalICalendar::Parse(const char* text, size_t length,
-	CalICalComponent* calendar, BString* error)
+	CalICalComponent* calendar, BString* error, const CalICalLimits& limits)
 {
 	if (calendar == NULL || error == NULL || (text == NULL && length != 0))
 		return B_BAD_VALUE;
@@ -884,11 +884,14 @@ CalICalendar::Parse(const char* text, size_t length,
 	bool closed = false;
 	size_t index = 0;
 
-	if (length > kMaxInput) {
-		message = "input larger than 4 MiB";
+	if (length > limits.maxInput) {
+		char what[64];
+		snprintf(what, sizeof(what), "input larger than %zu MiB",
+			limits.maxInput / (1024 * 1024));
+		message = what;
 		goto failed;
 	}
-	if (!unfold(text, length, &lines, &message))
+	if (!unfold(text, length, limits.maxLines, &lines, &message))
 		goto failed;
 
 	for (index = 0; index < lines.size(); index++) {
@@ -1175,6 +1178,85 @@ CalICalendar::InitCalendar(CalICalComponent* calendar)
 	calendar->AddProperty(
 		CalICalProperty("PRODID", "-//Druware//HaikuCalendar//EN"));
 	calendar->AddProperty(CalICalProperty("VERSION", "2.0"));
+}
+
+
+namespace {
+
+
+// The TZID parameter values of the event's properties.
+void
+zones_named(const CalICalComponent& event, std::vector<BString>* zones)
+{
+	const std::vector<CalICalProperty>& properties = event.Properties();
+	for (size_t i = 0; i < properties.size(); i++) {
+		const char* tzid = properties[i].Parameter("TZID");
+		if (tzid == NULL || tzid[0] == '\0')
+			continue;
+		bool known = false;
+		for (size_t j = 0; j < zones->size() && !known; j++)
+			known = (*zones)[j] == tzid;
+		if (!known)
+			zones->push_back(tzid);
+	}
+}
+
+
+// The TZID of a raw VTIMEZONE: its first line "TZID:<value>" or
+// "TZID;<parameters>:<value>" outside a nested component.
+BString
+vtimezone_id(const CalICalComponent& component)
+{
+	const std::vector<BString>& lines = component.RawLines();
+	int32 depth = 0;
+	for (size_t i = 0; i < lines.size(); i++) {
+		const BString& line = lines[i];
+		if (line.IFindFirst("BEGIN:") == 0) {
+			depth++;
+			continue;
+		}
+		if (line.IFindFirst("END:") == 0) {
+			depth--;
+			continue;
+		}
+		if (depth != 0 || line.Length() < 5
+			|| strncasecmp(line.String(), "TZID", 4) != 0
+			|| (line[4] != ':' && line[4] != ';'))
+			continue;
+		int32 colon = line.FindFirst(':');
+		if (colon < 0)
+			return BString();
+		BString value;
+		line.CopyInto(value, colon + 1, line.Length() - colon - 1);
+		return value;
+	}
+	return BString();
+}
+
+
+}	// namespace
+
+
+void
+CalICalendar::SplitEvent(const CalICalComponent& source,
+	const CalICalComponent& event, CalICalComponent* calendar)
+{
+	if (calendar == NULL)
+		return;
+	std::vector<const CalICalComponent*> zones
+		= source.ComponentsNamed("VTIMEZONE");
+	std::vector<BString> named;
+	zones_named(event, &named);
+	for (size_t j = 0; j < zones.size(); j++) {
+		BString id = vtimezone_id(*zones[j]);
+		for (size_t k = 0; k < named.size(); k++) {
+			if (!id.IsEmpty() && id == named[k]) {
+				calendar->AddComponent(*zones[j]);
+				break;
+			}
+		}
+	}
+	calendar->AddComponent(event);
 }
 
 

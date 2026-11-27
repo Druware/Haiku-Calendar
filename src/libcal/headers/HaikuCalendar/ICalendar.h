@@ -28,8 +28,9 @@
 // kept as written. Refused with B_BAD_DATA and a message naming the line:
 // invalid UTF-8, control characters other than a tab, a line without a
 // name or a colon, a bad parameter, unbalanced BEGIN/END, anything before
-// BEGIN:VCALENDAR or after its END, and the limits (4 MiB of input, 1 MiB
-// per unfolded line, nesting depth 8, 20000 content lines).
+// BEGIN:VCALENDAR or after its END, and the limits (by default 4 MiB of
+// input and 20000 content lines, CalICalLimits; 1 MiB per unfolded line
+// and nesting depth 8 always).
 //
 // Writer (Write). CRLF line ends, lines folded at 75 octets (never inside
 // a UTF-8 sequence), parameter values quoted when they contain ':', ';' or
@@ -167,16 +168,32 @@ private:
 // #pragma mark - CalICalendar
 
 
+// The input limits of Parse. The defaults suit one event file or an
+// import; the sync server raises them for a feed (standalone-calendar.md
+// 5.2).
+struct CalICalLimits {
+			size_t			maxInput = 4 * 1024 * 1024;	// bytes
+			size_t			maxLines = 20000;			// content lines, unfolded
+};
+
+
 class CalICalendar {
 public:
 	static	status_t		Parse(const char* text, size_t length,
-								CalICalComponent* calendar, BString* error);
+								CalICalComponent* calendar, BString* error,
+								const CalICalLimits& limits = CalICalLimits());
 								// B_OK with the VCALENDAR root; B_BAD_DATA with a message ("... at line 12", the physical line) and *calendar reset to an empty VCALENDAR; B_BAD_VALUE for NULL arguments (text may be NULL when length is 0, which is B_BAD_DATA: no VCALENDAR)
 	static	status_t		Write(const CalICalComponent& calendar,
 								BString* out, BString* error = NULL);
 								// B_OK and *out replaced; B_BAD_VALUE with a message naming the property and *out untouched
 	static	void			InitCalendar(CalICalComponent* calendar);
 								// an empty VCALENDAR with PRODID:-//Druware//HaikuCalendar//EN and VERSION:2.0
+	// One event of a calendar on its own (an import, a feed): appends to
+	// *calendar the VTIMEZONE components of source whose TZID one of
+	// event's TZID parameters names (in source order), then event.
+	static	void			SplitEvent(const CalICalComponent& source,
+								const CalICalComponent& event,
+								CalICalComponent* calendar);
 
 	// TEXT escaping (RFC 5545 3.3.11). Unescape turns \\ \; \, \n \N into
 	// their characters, drops the backslash of any other escape and keeps a

@@ -6,9 +6,6 @@
 
 #include "CalImport.h"
 
-#include <string.h>
-#include <strings.h>
-
 #include <Entry.h>
 #include <File.h>
 #include <Mime.h>
@@ -97,56 +94,6 @@ anchor_floating(CalICalComponent* event, const CalZone& zone)
 }
 
 
-// The TZID parameter values of the event's properties.
-void
-zones_named(const CalICalComponent& event, std::vector<BString>* zones)
-{
-	const std::vector<CalICalProperty>& properties = event.Properties();
-	for (size_t i = 0; i < properties.size(); i++) {
-		const char* tzid = properties[i].Parameter("TZID");
-		if (tzid == NULL || tzid[0] == '\0')
-			continue;
-		bool known = false;
-		for (size_t j = 0; j < zones->size() && !known; j++)
-			known = (*zones)[j] == tzid;
-		if (!known)
-			zones->push_back(tzid);
-	}
-}
-
-
-// The TZID of a raw VTIMEZONE: its first line "TZID:<value>" or
-// "TZID;<parameters>:<value>" outside a nested component.
-BString
-vtimezone_id(const CalICalComponent& component)
-{
-	const std::vector<BString>& lines = component.RawLines();
-	int32 depth = 0;
-	for (size_t i = 0; i < lines.size(); i++) {
-		const BString& line = lines[i];
-		if (line.IFindFirst("BEGIN:") == 0) {
-			depth++;
-			continue;
-		}
-		if (line.IFindFirst("END:") == 0) {
-			depth--;
-			continue;
-		}
-		if (depth != 0 || line.Length() < 5
-			|| strncasecmp(line.String(), "TZID", 4) != 0
-			|| (line[4] != ':' && line[4] != ';'))
-			continue;
-		int32 colon = line.FindFirst(':');
-		if (colon < 0)
-			return BString();
-		BString value;
-		line.CopyInto(value, colon + 1, line.Length() - colon - 1);
-		return value;
-	}
-	return BString();
-}
-
-
 bool
 is_absent(status_t status)
 {
@@ -228,8 +175,6 @@ CalImport::Parse(const char* text, size_t length, const CalZone& zone,
 	if (status != B_OK)
 		return status;
 
-	std::vector<const CalICalComponent*> zones
-		= root.ComponentsNamed("VTIMEZONE");
 	std::vector<const CalICalComponent*> events
 		= root.ComponentsNamed("VEVENT");
 	for (size_t i = 0; i < events.size(); i++) {
@@ -241,18 +186,7 @@ CalImport::Parse(const char* text, size_t length, const CalZone& zone,
 		anchor_floating(&event, zone);
 
 		CalICalendar::InitCalendar(&item.calendar);
-		std::vector<BString> named;
-		zones_named(event, &named);
-		for (size_t j = 0; j < zones.size(); j++) {
-			BString id = vtimezone_id(*zones[j]);
-			for (size_t k = 0; k < named.size(); k++) {
-				if (!id.IsEmpty() && id == named[k]) {
-					item.calendar.AddComponent(*zones[j]);
-					break;
-				}
-			}
-		}
-		item.calendar.AddComponent(event);
+		CalICalendar::SplitEvent(root, event, &item.calendar);
 
 		const CalICalProperty* summary = event.Property("SUMMARY");
 		if (summary != NULL)

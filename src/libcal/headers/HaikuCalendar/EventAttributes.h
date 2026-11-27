@@ -17,11 +17,12 @@
 //
 // Times. CAL:start, CAL:end, CAL:recurrence_id and CAL:last_modified are
 // UTC epoch seconds. A UTC value is taken as is; a TZID value is converted
-// with CalEventZones and an unknown zone is B_NOT_SUPPORTED (never guessed);
-// a floating value and a DATE (midnight) are resolved in the floating zone
-// given to Derive (NULL or "" means UTC). CAL:end is DTEND, else DTSTART
-// plus DURATION, else DTSTART plus one day for a DATE and DTSTART itself
-// for a DATE-TIME (RFC 5545 3.6.1). An end before the start is B_BAD_DATA.
+// with CalEventZones, else with the resolver given to Derive (if any), and
+// an unknown zone is B_NOT_SUPPORTED (never guessed); a floating value and
+// a DATE (midnight) are resolved in the floating zone given to Derive (NULL
+// or "" means UTC). CAL:end is DTEND, else DTSTART plus DURATION, else
+// DTSTART plus one day for a DATE and DTSTART itself for a DATE-TIME (RFC
+// 5545 3.6.1). An end before the start is B_BAD_DATA.
 //
 // Values. CAL:description is the unescaped DESCRIPTION cut to at most 1024
 // bytes at a UTF-8 character boundary. CAL:tz is the TZID of DTSTART, else
@@ -73,6 +74,24 @@ public:
 };
 
 
+// #pragma mark - CalZoneResolver
+
+
+// Time zones CalEventZones does not know (standalone-calendar.md 5.7):
+// Derive asks a resolver, when it is given one, for a zone name
+// CalEventZones::ToUtc answers with B_NAME_NOT_FOUND. ToUtc has the
+// contract of CalEventZones::ToUtc: B_NAME_NOT_FOUND for a zone the
+// resolver does not know either (never guessed).
+class CalZoneResolver {
+public:
+	virtual					~CalZoneResolver();
+
+	virtual	status_t		ToUtc(const char* zone,
+								const CalICalDateTime& local,
+								int64* utcSeconds) const = 0;
+};
+
+
 // #pragma mark - CalEventAttributes
 
 
@@ -83,7 +102,8 @@ public:
 	static	status_t		Derive(const CalICalComponent& calendar,
 								const char* calendarName,
 								CalEventAttributes* out, BString* error,
-								const char* floatingZone = NULL);
+								const char* floatingZone = NULL,
+								const CalZoneResolver* resolver = NULL);
 								// B_OK; B_BAD_DATA (no VEVENT, no or bad DTSTART, bad DTEND or DURATION, end before start, bad RECURRENCE-ID or LAST-MODIFIED), B_NOT_SUPPORTED (a zone not in CalEventZones, or before its rules), B_BAD_VALUE (NULL out or error, calendar not a VCALENDAR); *error says which property
 
 			status_t		ToMessage(BMessage* attributes) const;

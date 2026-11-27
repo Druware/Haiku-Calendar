@@ -67,6 +67,10 @@ class CalICalComponent;
 #define CAL_ATTR_SUBSCRIPTION			"CAL:subscription"		// string, the subscription id, on a calendar directory
 #define CAL_ATTR_SUB_ERROR				"CAL:sub_error"			// string, the last refresh failure, on a calendar directory
 #define CAL_ATTR_SUB_BUSY				"CAL:sub_busy"			// int32 1 while a refresh runs, on a calendar directory
+#define CAL_ATTR_SUB_ATTEMPT			"CAL:sub_attempt"		// int64, epoch seconds of the last refresh attempt, on a calendar directory
+#define CAL_ATTR_SUB_ETAG				"CAL:sub_etag"			// string, the ETag of the last 200 answer, on a calendar directory
+#define CAL_ATTR_SUB_MODIFIED			"CAL:sub_modified"		// string, the Last-Modified of the last 200 answer, on a calendar directory
+#define CAL_ATTR_SUB_FAILURES			"CAL:sub_failures"		// int32, consecutive failed refreshes, on a calendar directory
 
 
 #define CAL_EVENT_TYPE		"text/calendar"

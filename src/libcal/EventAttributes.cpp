@@ -147,7 +147,8 @@ set_error(BString* error, const char* text, const char* property)
 // A date or time value of a property as UTC epoch seconds.
 status_t
 resolve(const CalICalDateTime& value, const char* floatingZone,
-	const char* property, int64* seconds, BString* error)
+	const CalZoneResolver* resolver, const char* property, int64* seconds,
+	BString* error)
 {
 	if (value.utc)
 		return CalICalendar::ToEpoch(value, seconds);
@@ -156,6 +157,8 @@ resolve(const CalICalDateTime& value, const char* floatingZone,
 	if (zone == NULL || zone[0] == '\0')
 		return CalICalendar::ToEpoch(value, seconds);
 	status_t status = CalEventZones::ToUtc(zone, value, seconds);
+	if (status == B_NAME_NOT_FOUND && resolver != NULL)
+		status = resolver->ToUtc(zone, value, seconds);
 	if (status == B_OK)
 		return B_OK;
 	if (status == B_NAME_NOT_FOUND || status == B_NOT_SUPPORTED) {
@@ -173,15 +176,15 @@ resolve(const CalICalDateTime& value, const char* floatingZone,
 
 status_t
 read_time(const CalICalComponent& event, const char* name,
-	const char* floatingZone, CalICalDateTime* value, int64* seconds,
-	BString* error)
+	const char* floatingZone, const CalZoneResolver* resolver,
+	CalICalDateTime* value, int64* seconds, BString* error)
 {
 	const CalICalProperty* property = event.Property(name);
 	if (CalICalendar::ParseDateTime(*property, value) != B_OK) {
 		set_error(error, "bad date or time", name);
 		return B_BAD_DATA;
 	}
-	return resolve(*value, floatingZone, name, seconds, error);
+	return resolve(*value, floatingZone, resolver, name, seconds, error);
 }
 
 
@@ -304,6 +307,14 @@ CalEventZones::ToUtc(const char* zoneName, const CalICalDateTime& local,
 }
 
 
+// #pragma mark - CalZoneResolver
+
+
+CalZoneResolver::~CalZoneResolver()
+{
+}
+
+
 // #pragma mark - CalEventAttributes
 
 
@@ -324,7 +335,7 @@ CalEventAttributes::CalEventAttributes()
 status_t
 CalEventAttributes::Derive(const CalICalComponent& calendar,
 	const char* calendarName, CalEventAttributes* out, BString* error,
-	const char* floatingZone)
+	const char* floatingZone, const CalZoneResolver* resolver)
 {
 	if (out == NULL || error == NULL || calendar.Name() != "VCALENDAR")
 		return B_BAD_VALUE;
@@ -369,8 +380,8 @@ CalEventAttributes::Derive(const CalICalComponent& calendar,
 		return B_BAD_DATA;
 	}
 	CalICalDateTime startValue;
-	status_t status = read_time(*event, "DTSTART", floatingZone, &startValue,
-		&result.start, error);
+	status_t status = read_time(*event, "DTSTART", floatingZone, resolver,
+		&startValue, &result.start, error);
 	if (status != B_OK)
 		return status;
 	result.hasStart = true;
@@ -378,7 +389,7 @@ CalEventAttributes::Derive(const CalICalComponent& calendar,
 
 	if (event->Property("DTEND") != NULL) {
 		CalICalDateTime endValue;
-		status = read_time(*event, "DTEND", floatingZone, &endValue,
+		status = read_time(*event, "DTEND", floatingZone, resolver, &endValue,
 			&result.end, error);
 		if (status != B_OK)
 			return status;
@@ -407,8 +418,8 @@ CalEventAttributes::Derive(const CalICalComponent& calendar,
 
 	if (event->Property("RECURRENCE-ID") != NULL) {
 		CalICalDateTime value;
-		status = read_time(*event, "RECURRENCE-ID", floatingZone, &value,
-			&result.recurrenceId, error);
+		status = read_time(*event, "RECURRENCE-ID", floatingZone, resolver,
+			&value, &result.recurrenceId, error);
 		if (status != B_OK)
 			return status;
 		result.hasRecurrenceId = true;
@@ -433,8 +444,8 @@ CalEventAttributes::Derive(const CalICalComponent& calendar,
 
 	if (event->Property("LAST-MODIFIED") != NULL) {
 		CalICalDateTime value;
-		status = read_time(*event, "LAST-MODIFIED", floatingZone, &value,
-			&result.lastModified, error);
+		status = read_time(*event, "LAST-MODIFIED", floatingZone, resolver,
+			&value, &result.lastModified, error);
 		if (status != B_OK)
 			return status;
 		result.hasLastModified = true;
