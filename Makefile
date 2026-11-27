@@ -39,7 +39,7 @@ endif
 
 SUBMAKE = $(MAKE) TOP=$(TOP) BUILD_DIR=$(BUILD_DIR) RELEASE=$(RELEASE)
 
-APP_DIRS := src/event src/calendar src/sync
+APP_DIRS := src/event src/calendar src/sync src/addons/sources/ical
 
 .PHONY: all gen lib apps test test-package catkeys check-release-clean \
 	check-provenance package clean FORCE

@@ -44,3 +44,22 @@ CXXFLAGS += -std=gnu++17 -Wall -Wextra -Werror
 # -pipe: the compiler keeps intermediate files out of the temp directory.
 CXXFLAGS += -pipe
 CXXFLAGS += -I$(TOP)/src/libcal/headers -I$(GEN_DIR)
+
+# Source add-ons (standalone-calendar.md 7.5): build/<config>/addons/sources/
+# <id>, position independent with hidden visibility; only the entry points
+# of <HaikuCalendar/SourceAbi.h> are exported.
+ADDON_DIR := $(BUILD_DIR)/addons/sources
+ADDON_CXXFLAGS = $(CXXFLAGS) -fPIC -fvisibility=hidden
+
+# The legacy HTTP client of the ical add-on (standalone-calendar.md 8.2,
+# docs/spikes/standalone-calendar.md U1): the private headers, through
+# -isystem because they do not compile warning-free, and the private static
+# archives, none of whose symbols the add-on exports. libnetservices.a
+# needs BPrivate::HashString and BPrivate::MD5_* from libshared.a; BUrl,
+# BSecureSocket and BNetworkAddress live in libbnetapi. Used only by the
+# add-on's HTTP seam and its tests; the apps and the server never link it.
+HAIKU_PRIVATE_HEADERS ?= /boot/system/develop/headers/private
+HTTP_PRIVATE_INCLUDES := -isystem $(HAIKU_PRIVATE_HEADERS)/netservices \
+	-isystem $(HAIKU_PRIVATE_HEADERS)/shared
+KIT_HTTP_LIBS := -Wl,--exclude-libs=libnetservices.a:libshared.a \
+	-lnetservices -lshared -lbnetapi -lnetwork

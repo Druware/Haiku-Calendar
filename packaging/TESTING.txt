@@ -54,3 +54,19 @@ WHAT IS NOT TESTED
 - The package itself, its install, its removal and an upgrade from enhanced_mail test4.
 - The Calendar has had only a short live trial.
 - Printing is not built in this version.
+
+
+DEVELOPER CHECKS: THE SUBSCRIPTION ADD-ON
+-----------------------------------------
+
+Not for testers of the package: subscriptions are not in this package yet. These are the manual checks of the ical add-on (the part that downloads subscribed calendars), run from a source tree on each architecture with internet access:
+
+    make all
+    EM_IT_HOST=1 build/dev/bin/UnitTests-sync_ical 'Real*'
+
+- RealHttpsFeed: a real https feed (the public US holiday feed of www.officeholidays.com, about 42 KB) entered as webcal://, fetched over https with strict certificate checks; fetched again with its Last-Modified and answered "not modified"; entered as http:// and redirected to https://. The add-on's log names the host only.
+- RealBadCertificatesRefused: expired.badssl.com, self-signed.badssl.com, wrong.host.badssl.com and untrusted-root.badssl.com are all refused with "The server's certificate was refused".
+
+Results (2026-11-27):
+- arm64 (RenkuOS VM, hrev60072+1146): both pass.
+- x86_64 (hrev60072+1318): both pass.

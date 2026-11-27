@@ -13,7 +13,7 @@
 # FIXTURE_OUT_DIR (under the build directory; also passed to the area's
 # tests as EM_TEST_FIXTURE_DIR). It adds its outputs to FIXTURES_<area>,
 # which the runner's run target depends on, and may append libraries to
-# UNIT_LIBS_<area>.
+# UNIT_LIBS_<area> and compiler flags to UNIT_CXXFLAGS_<area>.
 #
 #   make run              all runners; every runner runs even if one fails
 #   make run-<area>       one runner; TEST_ARGS="<name or pattern> ..."
@@ -65,6 +65,7 @@ FIXTURE_SRC_DIR := $(TESTS_DIR)/unit/$(1)/fixtures
 FIXTURE_OUT_DIR := $(BUILD_DIR)/tests/fixtures/$(1)
 FIXTURES_$(1) :=
 UNIT_LIBS_$(1) :=
+UNIT_CXXFLAGS_$(1) :=
 -include $(TESTS_DIR)/unit/$(1)/fixtures/fixtures.mk
 
 OBJECTS_$(1) := $$(patsubst $(TESTS_DIR)/unit/$(1)/%.cpp,\
@@ -78,7 +79,7 @@ $(BIN_DIR)/UnitTests-$(1): $$(OBJECTS_$(1)) $(HARNESS_OBJ) $(LIBCAL)
 
 $(OBJ_ROOT)/unit/$(1)/%.o: $(TESTS_DIR)/unit/$(1)/%.cpp $(BUILD_CONFIG_H)
 	@mkdir -p $$(dir $$@)
-	$(CXX) $(TEST_CXXFLAGS) -DEM_TEST_AREA='"$(1)"' \
+	$(CXX) $(TEST_CXXFLAGS) $$(UNIT_CXXFLAGS_$(1)) -DEM_TEST_AREA='"$(1)"' \
 		-DEM_TEST_FIXTURE_DIR='"$(BUILD_DIR)/tests/fixtures/$(1)"' \
 		-MMD -MP -c -o $$@ $$<
 

@@ -409,8 +409,11 @@ TEST(ServerRefusesBadAddOns)
 		"is not valid"));
 	CHECK(tree.LogHas("WARNING sync.addon add-on file 'mismatch' refused: "
 		"its id is not its file name"));
+	// fake, and the ical add-on of this dev build (kCalDevAddOnRoot).
 	std::string log = tree.LogText();
-	CHECK_EQ(count_text(log, " loaded"), (int32)1);
+	CHECK(tree.LogHas("add-on 'fake' 1-a loaded"));
+	CHECK(tree.LogHas("add-on 'ical' "));
+	CHECK_EQ(count_text(log, " loaded"), (int32)2);
 }
 
 
