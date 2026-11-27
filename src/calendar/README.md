@@ -8,7 +8,7 @@ Calendar, the Calendar application (user-visible name "Calendar", signature `kCa
 - `UiNames.h`: the name of every window and control; tests and acceptance scripts address them by these names.
 - `model/`: UI-free logic (time, events, sources, queries, store, editing, search, settings, import), unit-tested without windows.
 - `layout/`: the layout maths of section 6 (CA-3).
-- `ui/`: views and windows.
+- `ui/`: views and windows; `ui/SubscriptionsWindow.*` are the subscription windows of `standalone-calendar.md` section 9, whose file work is `model/CalSubscriptionIo.*` on cal:io.
 
 The files in `model/` and `ui/` start as stubs of package CA-0 (declarations only, no bodies) and are replaced by their owning packages (section 8.2), which keep the names and signatures.
 

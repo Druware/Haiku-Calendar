@@ -51,6 +51,9 @@ struct CalSource {
 									// CheckWritable refuses the directory)
 	BString		subscriptionId;		// CAL:subscription, "" when absent
 	BString		subError;			// CAL:sub_error, "" when absent
+	int32		subFailures;		// CAL:sub_failures, 0 when absent: with
+									// subError set, a failed refresh; without,
+									// a warning (events skipped)
 	bool		busy;				// CAL:sub_busy set: a refresh runs
 	bool		enabled;			// true unless SetEnabled turned it off
 	int32		colourIndex;		// -1: automatic (the settings' choice
@@ -97,6 +100,10 @@ public:
 	// looper).
 			status_t			StartMonitoring(const BMessenger& listener);
 			void				StopMonitoring();
+	// One more messenger that gets kCalMsgSourcesChanged while monitoring
+	// (a window that shows subscription state); one that is no longer
+	// valid is dropped at the next notification.
+			void				AddListener(const BMessenger& listener);
 
 	virtual	void				MessageReceived(BMessage* message);
 
@@ -114,7 +121,7 @@ private:
 			std::map<BString, bool> fEnabled;
 			std::map<BString, int32> fColourIndex;
 			bool				fWatching;
-			BMessenger			fListener;
+			std::vector<BMessenger> fListeners;
 };
 
 

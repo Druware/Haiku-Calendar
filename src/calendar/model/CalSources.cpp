@@ -52,6 +52,7 @@ same_listing(const std::vector<CalSource>& a,
 			|| a[i].readOnly != b[i].readOnly
 			|| a[i].subscriptionId != b[i].subscriptionId
 			|| a[i].subError != b[i].subError
+			|| a[i].subFailures != b[i].subFailures
 			|| a[i].busy != b[i].busy)
 			return false;
 	}
@@ -95,6 +96,7 @@ CalSource::CalSource()
 	:
 	lastSync(0),
 	readOnly(false),
+	subFailures(0),
 	busy(false),
 	enabled(true),
 	colourIndex(-1)
@@ -235,7 +237,7 @@ CalSourceModel::StartMonitoring(const BMessenger& listener)
 		return B_BAD_VALUE;
 	{
 		BAutolock _(fLock);
-		fListener = listener;
+		fListeners.assign(1, listener);
 		fWatching = true;
 	}
 	status_t status = Rescan();
@@ -252,7 +254,15 @@ CalSourceModel::StopMonitoring()
 	if (fWatching)
 		stop_watching(this);
 	fWatching = false;
-	fListener = BMessenger();
+	fListeners.clear();
+}
+
+
+void
+CalSourceModel::AddListener(const BMessenger& listener)
+{
+	BAutolock _(fLock);
+	fListeners.push_back(listener);
 }
 
 
@@ -263,17 +273,24 @@ CalSourceModel::MessageReceived(BMessage* message)
 		BHandler::MessageReceived(message);
 		return;
 	}
-	BMessenger listener;
+	std::vector<BMessenger> listeners;
 	{
 		BAutolock _(fLock);
 		if (!fWatching)
 			return;
-		listener = fListener;
+		// The first is the StartMonitoring one; it stays.
+		for (size_t i = fListeners.size(); i-- > 1;) {
+			if (!fListeners[i].IsValid())
+				fListeners.erase(fListeners.begin() + i);
+		}
+		listeners = fListeners;
 	}
 	bool changed = false;
 	Rescan(&changed);
-	if (changed && listener.IsValid())
-		listener.SendMessage(kCalMsgSourcesChanged);
+	for (size_t i = 0; changed && i < listeners.size(); i++) {
+		if (listeners[i].IsValid())
+			listeners[i].SendMessage(kCalMsgSourcesChanged);
+	}
 }
 
 
@@ -353,6 +370,12 @@ CalSourceModel::_Scan(std::vector<CalSource>* sources, int32* unreadable,
 				&source.subscriptionId);
 			read_string_attribute(calendar, CAL_ATTR_SUB_ERROR,
 				&source.subError);
+			int32 failures;
+			if (calendar.GetAttrInfo(CAL_ATTR_SUB_FAILURES, &info) == B_OK
+				&& info.type == B_INT32_TYPE && info.size == sizeof(failures)
+				&& calendar.ReadAttr(CAL_ATTR_SUB_FAILURES, B_INT32_TYPE, 0,
+					&failures, sizeof(failures)) == (ssize_t)sizeof(failures))
+				source.subFailures = failures;
 			int32 busy;
 			source.busy = calendar.GetAttrInfo(CAL_ATTR_SUB_BUSY, &info)
 					== B_OK && info.type == B_INT32_TYPE

@@ -24,6 +24,7 @@
 #include "../UiNames.h"
 #include "../model/CalSettings.h"
 #include "CalendarListItem.h"
+#include "ColourMenuItem.h"
 #include "MiniMonthView.h"
 
 
@@ -37,8 +38,22 @@ namespace {
 // The context menu's own messages (string "key", int32 "colour").
 enum {
 	kMsgMenuShowOnly	= 'SbmO',
-	kMsgMenuColour		= 'SbmC'
+	kMsgMenuColour		= 'SbmC',
+	kMsgMenuRefresh		= 'SbmR',
+	kMsgMenuEdit		= 'SbmE',
+	kMsgMenuRemove		= 'SbmD'
 };
+
+
+// A context menu item carrying its name (kUiNameField) and the row's key.
+BMenuItem*
+named_item(const char* label, uint32 what, const char* name, const char* key)
+{
+	BMessage* message = new BMessage(what);
+	message->AddString(kUiNameField, name);
+	message->AddString(kSidebarFieldKey, key);
+	return new BMenuItem(label, message);
+}
 
 
 // An account row: a super item that is only its name.
@@ -49,59 +64,6 @@ public:
 		BStringItem(name, 0, true)
 	{
 	}
-};
-
-
-// A colour item of the context menu: a swatch before its label.
-class ColourMenuItem : public BMenuItem {
-public:
-	ColourMenuItem(const char* label, int32 colourIndex, BMessage* message)
-		:
-		BMenuItem(label, message),
-		fColourIndex(colourIndex)
-	{
-	}
-
-protected:
-	virtual void GetContentSize(float* width, float* height)
-	{
-		BMenuItem::GetContentSize(width, height);
-		*width += _Swatch() * 1.5f;
-	}
-
-	virtual void DrawContent()
-	{
-		BMenu* menu = Menu();
-		BPoint location = ContentLocation();
-		float side = _Swatch();
-		font_height fontHeight;
-		menu->GetFontHeight(&fontHeight);
-		float top = location.y + floorf((fontHeight.ascent
-			+ fontHeight.descent - side) / 2);
-		rgb_color saved = menu->HighColor();
-		if (fColourIndex >= 0) {
-			menu->SetHighColor(CalCalendarStripeColour(fColourIndex));
-			menu->FillRect(BRect(location.x, top, location.x + side - 1,
-				top + side - 1));
-		} else {
-			menu->SetHighColor(saved);
-			menu->StrokeRect(BRect(location.x, top, location.x + side - 1,
-				top + side - 1));
-		}
-		menu->SetHighColor(saved);
-		menu->MovePenTo(location.x + floorf(side * 1.5f), location.y);
-		BMenuItem::DrawContent();
-	}
-
-private:
-	float _Swatch() const
-	{
-		font_height fontHeight;
-		be_plain_font->GetHeight(&fontHeight);
-		return ceilf((fontHeight.ascent + fontHeight.descent) * 0.8f);
-	}
-
-	int32	fColourIndex;
 };
 
 
@@ -154,6 +116,19 @@ public:
 			}
 		}
 		BOutlineListView::KeyDown(bytes, numBytes);
+	}
+
+	// A subscription's last error (standalone-calendar.md 9).
+	virtual bool GetToolTipAt(BPoint where, BToolTip** _tip)
+	{
+		CalendarListItem* item = dynamic_cast<CalendarListItem*>(
+			ItemAt(IndexOf(where)));
+		BString text = item != NULL
+			? fSidebar->ToolTipText(item->Key().String()) : BString();
+		if (text.IsEmpty())
+			return false;
+		SetToolTip(text.String());
+		return BOutlineListView::GetToolTipAt(where, _tip);
 	}
 
 private:
@@ -325,14 +300,64 @@ SidebarView::FindItem(const char* key) const
 }
 
 
+BString
+SidebarView::ToolTipText(const char* key) const
+{
+	CalendarListItem* item = FindItem(key);
+	return item != NULL ? item->Source().subError : BString();
+}
+
+
+status_t
+SidebarView::RefreshNow(const char* key)
+{
+	return _PostSubscription(kSidebarMsgRefresh, key);
+}
+
+
+status_t
+SidebarView::EditSubscription(const char* key)
+{
+	return _PostSubscription(kSidebarMsgEdit, key);
+}
+
+
+status_t
+SidebarView::RemoveSubscription(const char* key)
+{
+	return _PostSubscription(kSidebarMsgRemove, key);
+}
+
+
 void
 SidebarView::ShowContextMenu(const char* key, BPoint screenWhere)
 {
+	BPopUpMenu* menu = BuildContextMenu(key);
+	if (menu == NULL)
+		return;
+	menu->SetAsyncAutoDestruct(true);
+	menu->Go(screenWhere, true, false, true);
+}
+
+
+BPopUpMenu*
+SidebarView::BuildContextMenu(const char* key)
+{
 	CalendarListItem* item = FindItem(key);
 	if (item == NULL)
-		return;
+		return NULL;
 	BPopUpMenu* menu = new BPopUpMenu("sidebar menu", false, false);
-	menu->SetAsyncAutoDestruct(true);
+
+	// A subscription's mirror: what the user can do with the subscription.
+	if (!item->Source().subscriptionId.IsEmpty()) {
+		menu->AddItem(named_item(B_TRANSLATE("Refresh now"), kMsgMenuRefresh,
+			kUiMainSidebarRefresh, key));
+		menu->AddItem(named_item(B_TRANSLATE("Edit subscription…"),
+			kMsgMenuEdit, kUiMainSidebarEdit, key));
+		menu->AddItem(named_item(B_TRANSLATE("Remove subscription…"),
+			kMsgMenuRemove, kUiMainSidebarRemove, key));
+		menu->AddSeparatorItem();
+	}
 
 	BMessage* showOnly = new BMessage(kMsgMenuShowOnly);
 	showOnly->AddString(kSidebarFieldKey, key);
@@ -364,7 +389,7 @@ SidebarView::ShowContextMenu(const char* key, BPoint screenWhere)
 	colours->SetTargetForItems(this);
 	menu->AddItem(colours);
 	menu->SetTargetForItems(this);
-	menu->Go(screenWhere, true, false, true);
+	return menu;
 }
 
 
@@ -388,6 +413,15 @@ SidebarView::MessageReceived(BMessage* message)
 		case kMsgMenuColour:
 			SetColour(key, message->GetInt32(kSidebarFieldColour, -1));
 			break;
+		case kMsgMenuRefresh:
+			RefreshNow(key);
+			break;
+		case kMsgMenuEdit:
+			EditSubscription(key);
+			break;
+		case kMsgMenuRemove:
+			RemoveSubscription(key);
+			break;
 		default:
 			BView::MessageReceived(message);
 			break;
@@ -399,4 +433,17 @@ void
 SidebarView::_Post(BMessage* message)
 {
 	fTarget.SendMessage(message);
+}
+
+
+status_t
+SidebarView::_PostSubscription(uint32 what, const char* key)
+{
+	CalendarListItem* item = FindItem(key);
+	if (item == NULL || item->Source().subscriptionId.IsEmpty())
+		return B_NAME_NOT_FOUND;
+	BMessage message(what);
+	message.AddString(kSidebarFieldKey, key);
+	_Post(&message);
+	return B_OK;
 }

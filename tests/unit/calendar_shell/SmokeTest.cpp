@@ -210,6 +210,13 @@ arguments(const std::string& directory, bool hook)
 }
 
 
+bool
+path_exists_here(const std::string& path)
+{
+	return BEntry(path.c_str()).Exists();
+}
+
+
 }	// namespace
 
 
@@ -423,6 +430,32 @@ TEST(CalendarAppDrivenThroughTheHook)
 	CHECK_EQ(stayed.ReadAttr("CAL:start", B_INT64_TYPE, 0, &kept,
 		sizeof(kept)), (ssize_t)sizeof(kept));
 	CHECK_EQ(kept, day + 12 * 3600);
+
+	// The subscriptions (standalone-calendar.md 9): with none, "Refresh
+	// subscriptions" is disabled; "Subscriptions…" opens the list window,
+	// Add… its dialog, Cancel closes that. Nothing is saved, so no sync
+	// program is started.
+	CHECK_STATUS(send(app, hook_request("click", kUiWindowMain,
+		kUiMainCalendarRefresh)), B_NOT_ALLOWED);
+	CHECK_STATUS(send(app, hook_request("click", kUiWindowMain,
+		kUiMainCalendarSubscriptions)), B_OK);
+	BMessage waitList = hook_request("wait", kUiWindowSubscriptions,
+		kUiSubscriptionsAdd);
+	waitList.AddString("until", "enabled");
+	waitList.AddInt32("timeout_ms", 10000);
+	CHECK_STATUS(send(app, waitList), B_OK);
+	CHECK_STATUS(send(app, hook_request("click", kUiWindowSubscriptions,
+		kUiSubscriptionsAdd)), B_OK);
+	BMessage waitDialog = hook_request("wait", kUiWindowSubscription,
+		kUiSubscriptionSave);
+	waitDialog.AddString("until", "enabled");
+	waitDialog.AddInt32("timeout_ms", 10000);
+	CHECK_STATUS(send(app, waitDialog), B_OK);
+	CHECK_STATUS(send(app, hook_request("click", kUiWindowSubscription,
+		kUiSubscriptionCancel)), B_OK);
+	CHECK_STATUS(send(app, hook_request("click", kUiWindowSubscriptions,
+		kUiSubscriptionsClose)), B_OK);
+	CHECK(!path_exists_here(directory + "/settings/subscriptions.settings"));
 
 	// "open" main is answered; the hook knows no other Calendar target.
 	BMessage open = hook_request("open");

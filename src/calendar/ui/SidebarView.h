@@ -17,7 +17,11 @@
 // context menu of a row offers "Show only this calendar" and the colour
 // (automatic or one of CalSettings::kColourCount). The rows change at
 // once; the target applies the
-// change to the model, the store and the settings.
+// change to the model, the store and the settings. The row of a
+// subscription's mirror (CalSource::subscriptionId) also offers "Refresh
+// now", "Edit subscription…" and "Remove subscription…"
+// (standalone-calendar.md 9), which only tell the target, and its tool
+// tip is the subscription's last error.
 
 
 #include <set>
@@ -31,6 +35,7 @@
 
 
 class BOutlineListView;
+class BPopUpMenu;
 class CalendarListItem;
 class MiniMonthView;
 
@@ -41,7 +46,12 @@ enum {
 	// string "key": only this calendar is on now, every other one off.
 	kSidebarMsgShowOnly		= 'SbSo',
 	// string "key", int32 "colour" (-1: automatic): a colour was chosen.
-	kSidebarMsgColour		= 'SbCl'
+	kSidebarMsgColour		= 'SbCl',
+	// string "key" of a subscription's mirror: refresh it, open its
+	// dialog, remove it (the target asks first).
+	kSidebarMsgRefresh		= 'SbRf',
+	kSidebarMsgEdit			= 'SbEd',
+	kSidebarMsgRemove		= 'SbRm'
 };
 
 
@@ -75,15 +85,28 @@ public:
 			BOutlineListView*	CalendarList() const { return fList; }
 			MiniMonthView*		MiniMonth() const { return fMiniMonth; }
 
+	// As the context menu's subscription items: B_NAME_NOT_FOUND for a key
+	// that is not a subscription's row.
+			status_t			RefreshNow(const char* key);
+			status_t			EditSubscription(const char* key);
+			status_t			RemoveSubscription(const char* key);
+	// The row's subscription error, "" for none.
+			BString				ToolTipText(const char* key) const;
+
 	// The context menu of the row of key, at a point on the screen.
 			void				ShowContextMenu(const char* key,
 									BPoint screenWhere);
+	// That menu (the caller owns it), its items targeting this view; NULL
+	// for an unknown key.
+			BPopUpMenu*			BuildContextMenu(const char* key);
 
 	virtual	void				AttachedToWindow();
 	virtual	void				MessageReceived(BMessage* message);
 
 private:
 			void				_Post(BMessage* message);
+			status_t			_PostSubscription(uint32 what,
+									const char* key);
 
 			BOutlineListView*	fList;
 			MiniMonthView*		fMiniMonth;

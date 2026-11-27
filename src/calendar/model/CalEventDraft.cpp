@@ -214,7 +214,8 @@ CalEventDraft::Validate() const
 
 /*static*/ status_t
 CalEventDraft::FromCalendar(const CalICalComponent& calendar,
-	const CalZone& zone, CalEventDraft* draft)
+	const CalZone& zone, CalEventDraft* draft,
+	const CalEventAttributes* stored)
 {
 	if (draft == NULL || calendar.Name() != "VCALENDAR")
 		return B_BAD_VALUE;
@@ -222,6 +223,10 @@ CalEventDraft::FromCalendar(const CalICalComponent& calendar,
 	BString error;
 	status_t status = CalEventAttributes::Derive(calendar, "", &derived,
 		&error);
+	if (status != B_OK && stored != NULL && stored->hasStart) {
+		derived = *stored;
+		status = B_OK;
+	}
 	if (status != B_OK)
 		return status;
 	const CalICalComponent* event = event_of(&calendar);

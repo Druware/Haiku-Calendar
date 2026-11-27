@@ -37,6 +37,7 @@
 #include "model/CalSearch.h"
 #include "model/CalSettings.h"
 #include "model/CalSources.h"
+#include "model/CalSubscriptionIo.h"
 #include "ui/CalIcons.h"
 #include "ui/MiniMonthView.h"
 #include "ui/SearchResultsView.h"
@@ -148,6 +149,7 @@ MainWindow::MainWindow(const MainWindowContext& context)
 	fHasSelection(false),
 	fSidebarVisible(true),
 	fSidebarItem(NULL),
+	fRefreshItem(NULL),
 	fPulse(NULL),
 	fResults(NULL),
 	fSearchWorker(NULL),
@@ -411,6 +413,25 @@ MainWindow::MessageReceived(BMessage* message)
 			_Colour(message->GetString(kSidebarFieldKey, ""),
 				message->GetInt32(kSidebarFieldColour, -1));
 			break;
+		case kSidebarMsgRefresh:
+			_SubscriptionRequest(kCalMsgRefreshSubscriptions,
+				message->GetString(kSidebarFieldKey, ""));
+			break;
+		case kSidebarMsgEdit:
+			_SubscriptionRequest(kCalMsgEditSubscription,
+				message->GetString(kSidebarFieldKey, ""));
+			break;
+		case kSidebarMsgRemove:
+			_SubscriptionRequest(kCalMsgRemoveSubscription,
+				message->GetString(kSidebarFieldKey, ""));
+			break;
+		case kCalMsgSubscriptionsChanged:
+			fRefreshItem->SetEnabled(
+				message->GetInt32(kCalSubFieldCount, 0) > 0);
+			// A colour the dialog set, also for a renamed subscription.
+			_ReloadSources();
+			_ReloadColours();
+			break;
 
 		case kCalMsgStatusHint:
 			_SetHint(message->GetString("text", ""));
@@ -625,6 +646,12 @@ MainWindow::_BuildMenus(BView** _menuBar)
 	BMenu* calendar = new BMenu(B_TRANSLATE("Calendar"));
 	_AddItem(calendar, B_TRANSLATE("New event"), kMsgNewEvent,
 		kUiMainCalendarNew, 'N');
+	_AddItem(calendar, B_TRANSLATE("Subscriptions…"), kCalMsgSubscriptions,
+		kUiMainCalendarSubscriptions)->SetTarget(fContext.application);
+	fRefreshItem = _AddItem(calendar, B_TRANSLATE("Refresh subscriptions"),
+		kCalMsgRefreshSubscriptions, kUiMainCalendarRefresh, 'R');
+	fRefreshItem->SetTarget(fContext.application);
+	fRefreshItem->SetEnabled(false);
 	_AddItem(calendar, B_TRANSLATE("Use Calendar for calendar files"),
 		kCalMsgCalendarFiles, kUiMainCalendarFiles)->SetTarget(
 			fContext.application);
@@ -875,6 +902,13 @@ MainWindow::_UpdateStatus()
 	int64 now = fContext.calendar->clock->Now();
 	if (anySynced)
 		parts.push_back(SyncStatusText(now, lastSync));
+	for (size_t i = 0; i < sources.size(); i++) {
+		if (!sources[i].subError.IsEmpty() && sources[i].subFailures > 0) {
+			parts.push_back(B_TRANSLATE("A subscription could not be "
+				"refreshed"));
+			break;
+		}
+	}
 
 	CalEventStore* store = fContext.calendar->store;
 	if (store != NULL) {
@@ -1013,6 +1047,13 @@ MainWindow::_Colour(const char* key, int32 colourIndex)
 		else
 			fContext.settings->SetColourIndex(key, colourIndex);
 	}
+	_ReloadColours();
+}
+
+
+void
+MainWindow::_ReloadColours()
+{
 	// The day and week views keep the colours they read; the others look
 	// them up when they draw.
 	for (int32 i = 0; i < 4; i++) {
@@ -1021,6 +1062,21 @@ MainWindow::_Colour(const char* key, int32 colourIndex)
 	}
 	if (ActiveView() != NULL)
 		ActiveView()->Invalidate();
+}
+
+
+// A sidebar item of a subscription's row, to the application with its id.
+void
+MainWindow::_SubscriptionRequest(uint32 what, const char* key)
+{
+	CalSource source;
+	if (!fContext.calendar->sources->FindSource(key, &source)
+		|| source.subscriptionId.IsEmpty())
+		return;
+	BMessage request(what);
+	request.AddString(kCalFieldSubscriptionId, source.subscriptionId);
+	request.AddString(kCalFieldSubscriptionName, source.calendarName);
+	fContext.application.SendMessage(&request);
 }
 
 

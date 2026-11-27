@@ -35,6 +35,7 @@
 #include "CalTime.h"
 
 
+class CalEventAttributes;
 class CalICalComponent;
 
 
@@ -84,10 +85,14 @@ public:
 	// CalEventAttributes::Derive picks it). Its times are those Derive gives,
 	// converted with zone (not for an all-day event). B_BAD_VALUE for a NULL
 	// draft or a component that is not a VCALENDAR; Derive's refusal (no
-	// VEVENT, a bad or unknown-zone DTSTART, ...) as returned.
+	// VEVENT, a bad or unknown-zone DTSTART, ...) as returned, unless
+	// stored (not NULL) has the times: the file's own CAL:start, CAL:end
+	// and CAL:allday are taken then (a subscription's event whose zone
+	// only the sync program's resolver knows, standalone-calendar.md 5.7).
 	static	status_t			FromCalendar(const CalICalComponent& calendar,
 									const CalZone& zone,
-									CalEventDraft* draft);
+									CalEventDraft* draft,
+									const CalEventAttributes* stored = NULL);
 
 	// The times from UTC values, as the views and CalMove give them
 	// (all-day: UTC midnights, end exclusive).

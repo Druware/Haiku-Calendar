@@ -285,6 +285,18 @@ TEST(CalendarCatkeysTargetWritesTheEnglishKeys)
 	// Strings of a call spread over several lines are collected too.
 	CHECK(keys.find("\nSearching may be slow: the calendar index is not set "
 		"up\tMainWindow\t") != std::string::npos);
+	// The subscriptions (standalone-calendar.md 9), and the address
+	// errors of libcal's IcalNormaliseUrl, marked for the catalog.
+	CHECK(keys.find("\nSubscriptions…\tMainWindow\t\tSubscriptions…\n")
+		!= std::string::npos);
+	CHECK(keys.find("\nRefresh subscriptions\tMainWindow\t\t")
+		!= std::string::npos);
+	CHECK(keys.find("\nRefresh now\tSidebarView\t\tRefresh now\n")
+		!= std::string::npos);
+	CHECK(keys.find("\nRefresh every:\tSubscriptionsWindow\t\t")
+		!= std::string::npos);
+	CHECK(keys.find("\nThe address has no host name\tCalSubscriptionIo\t\t")
+		!= std::string::npos);
 }
 
 

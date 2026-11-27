@@ -94,6 +94,10 @@ const char* const kSyncReadonly = "sync:readonly";
 const char* const kSyncDirty = "sync:dirty";
 const char* const kSyncSynthesised = "sync:synthesised";
 const char* const kSourceReadOnly = "source:readonly";
+// A mirror's stored CAL:start, CAL:end, CAL:allday (CalLoadedEvent::stored).
+const char* const kStoredStart = "stored:start";
+const char* const kStoredEnd = "stored:end";
+const char* const kStoredAllDay = "stored:allday";
 const char* const kDraftTitle = "draft:title";
 const char* const kDraftLocation = "draft:location";
 const char* const kDraftNotes = "draft:notes";
@@ -647,6 +651,11 @@ CalEventIo::AddLoaded(BMessage* message, const CalLoadedEvent& loaded,
 	message->AddBool(kSyncSynthesised, loaded.sync.synthesised);
 	message->AddString(kCalIoFieldCalendarName, loaded.calendarName);
 	message->AddBool(kSourceReadOnly, loaded.sourceReadOnly);
+	if (loaded.stored.hasStart) {
+		message->AddInt64(kStoredStart, loaded.stored.start);
+		message->AddInt64(kStoredEnd, loaded.stored.end);
+		message->AddBool(kStoredAllDay, loaded.stored.allDay);
+	}
 	message->AddRef(kCalIoFieldRef, &ref);
 }
 
@@ -1501,9 +1510,15 @@ EventWindow::_Adopt(const BMessage* reply, bool keepDraft)
 	BString error;
 	status_t status = CalICalendar::Parse(fBaseContent.String(),
 		fBaseContent.Length(), &fCalendar, &error);
+	CalEventAttributes stored;
+	stored.hasStart = reply->FindInt64(kStoredStart, &stored.start) == B_OK
+		&& reply->FindInt64(kStoredEnd, &stored.end) == B_OK;
+	stored.allDay = reply->GetBool(kStoredAllDay, false);
 	CalEventDraft draft;
-	if (status == B_OK)
-		status = CalEventDraft::FromCalendar(fCalendar, *fContext.zone, &draft);
+	if (status == B_OK) {
+		status = CalEventDraft::FromCalendar(fCalendar, *fContext.zone, &draft,
+			fSourceReadOnly ? &stored : NULL);
+	}
 	if (status != B_OK) {
 		// Load parsed the same text; this does not happen.
 		fState = kEventWindowFailed;

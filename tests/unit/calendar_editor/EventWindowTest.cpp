@@ -22,6 +22,7 @@
 #include <Path.h>
 
 #include <HaikuCalendar/EventAttributes.h>
+#include <HaikuCalendar/ICalendar.h>
 #include <HaikuCalendar/PimFiles.h>
 
 #include "EditorSupport.h"
@@ -559,6 +560,74 @@ TEST(EditorMirroredEventIsViewOnly)
 	}
 	CHECK_EQ(rig.CountUndo(), (int32)0);
 	CHECK_EQ(ed_entries(rig.trash).size(), (size_t)0);
+}
+
+
+// A mirrored event whose zone only the sync program's resolver knows (a
+// Windows name outside CalEventZones; fixtures/tokyo-zone.ics): Derive
+// refuses it, so the view-only window takes the times the sync program
+// stored in CAL:start and CAL:end. The same file outside a mirror still
+// fails to open: nothing but a mirror's own attributes is trusted.
+TEST(EditorMirroredEventInAResolverOnlyZone)
+{
+	EdtRig rig;
+	CHECK(rig.SetUp("editor-mirror-zone"));
+	std::string mirror = copy_holidays(rig.root);
+	CHECK(!mirror.empty());
+	std::string text;
+	CHECK(read_text_file(std::string(EM_TOP_DIR)
+		+ "/tests/unit/calendar_editor/fixtures/tokyo-zone.ics", &text));
+	CalICalComponent calendar;
+	CalEventAttributes derived;
+	BString error;
+	CHECK_STATUS(CalICalendar::Parse(text.c_str(), text.size(), &calendar,
+		&error), B_OK);
+	CHECK_STATUS(CalEventAttributes::Derive(calendar, "", &derived, &error),
+		B_NOT_SUPPORTED);
+
+	// 2026-11-10 23:00 to 24:00 in Tokyo (UTC+9) is 14:00 to 15:00 UTC.
+	const int64 start = 1794319200;
+	const int64 end = start + 3600;
+	std::string path = mirror + "/2026-11-10 Call with Tokyo.ics";
+	CHECK(write_file(path, text));
+	{
+		BNode node(path.c_str());
+		CHECK_STATUS(node.InitCheck(), B_OK);
+		int32 marked = 1;
+		bool allDay = false;
+		BString type("text/calendar");
+		CHECK(node.WriteAttrString("BEOS:TYPE", &type) == B_OK);
+		CHECK(node.WriteAttr(CAL_ATTR_READONLY, B_INT32_TYPE, 0, &marked,
+			sizeof(marked)) == (ssize_t)sizeof(marked));
+		CHECK(node.WriteAttr("CAL:start", B_INT64_TYPE, 0, &start,
+			sizeof(start)) == (ssize_t)sizeof(start));
+		CHECK(node.WriteAttr("CAL:end", B_INT64_TYPE, 0, &end, sizeof(end))
+			== (ssize_t)sizeof(end));
+		CHECK(node.WriteAttr("CAL:allday", B_BOOL_TYPE, 0, &allDay,
+			sizeof(allDay)) == (ssize_t)sizeof(allDay));
+	}
+	CHECK_STATUS(rig.sources->Rescan(), B_OK);
+
+	EventWindow* window = rig.Open(path);
+	CHECK(edt_wait_ready(window));
+	bool viewOnly = false;
+	with_lock(window, [&]() { viewOnly = window->IsViewOnly(); });
+	CHECK(viewOnly);
+	CHECK_STR_EQ(edt_text(window, kUiEventTitle).String(), "Call with Tokyo");
+	// In the rig's zone, UTC+1.
+	CHECK_STR_EQ(edt_text(window, kUiEventStartDate).String(), "10/11/2026");
+	CHECK_STR_EQ(edt_text(window, kUiEventStartTime).String(), "15:00");
+	CHECK_STR_EQ(edt_text(window, kUiEventEndDate).String(), "10/11/2026");
+	CHECK_STR_EQ(edt_text(window, kUiEventEndTime).String(), "16:00");
+	CHECK(!edt_enabled(window, kUiEventSave));
+	edt_close(window);
+
+	std::string local = rig.local + "/2026-11-10 Call with Tokyo.ics";
+	CHECK(write_file(local, text));
+	window = rig.Open(local);
+	CHECK(wait_until([&]() {
+		return edt_state(window) == kEventWindowFailed; }));
+	edt_close(window);
 }
 
 

@@ -172,9 +172,16 @@ CalEventWriter::Load(const entry_ref& ref, CalLoadedEvent* loaded,
 		if (result.sourceReadOnly)
 			status = B_OK;
 	}
+	if (status == B_OK && result.sourceReadOnly) {
+		// The sync program derived these with a zone resolver the apps do
+		// not have (TZ is process-global); unreadable means none.
+		BNode node(&ref);
+		if (node.InitCheck() == B_OK)
+			CalEventAttributes::Read(node, &result.stored);
+	}
 	if (status == B_OK) {
 		status = CalEventDraft::FromCalendar(result.calendar, fZone,
-			&result.draft);
+			&result.draft, result.sourceReadOnly ? &result.stored : NULL);
 	}
 	if (status == B_OK)
 		*loaded = result;

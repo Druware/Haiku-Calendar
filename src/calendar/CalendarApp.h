@@ -52,6 +52,13 @@
 // At start, when subscriptions.settings lists a subscription, the sync
 // server is started if it is not running (CalSyncClient::EnsureRunning,
 // standalone-calendar.md 6.2); --sync names its signature.
+//
+// Subscriptions (section 9). The main window sends kCalMsgSubscriptions
+// (the Subscriptions window, one at a time), kCalMsgRefreshSubscriptions,
+// kCalMsgEditSubscription (a SubscriptionEditWindow) and
+// kCalMsgRemoveSubscription (asked first). Their file work and the
+// messages to the sync program run on cal:io in the CalSubscriptionIo;
+// what its replies say goes to the status line.
 
 
 #include <map>
@@ -80,9 +87,11 @@ class CalGridMoveWriter;
 class CalUndoStack;
 struct CalEvent;
 struct EventWindowContext;
+struct SubscriptionsContext;
 class CalEventStore;
 class CalLocale;
 class CalSourceModel;
+class CalSubscriptionIo;
 class CalSyncClient;
 class CalViewFactory;
 class CalZone;
@@ -189,6 +198,11 @@ private:
 			void				_DeleteConfirmed(BMessage* message);
 			status_t			_SaveSettings();
 			void				_StartSync();
+			SubscriptionsContext _SubscriptionsContext();
+			void				_OpenSubscriptions();
+			void				_OpenSubscriptionEditor(const char* id);
+			void				_RemoveSubscription(BMessage* message);
+			void				_SubscriptionReplied(BMessage* reply);
 
 			void				_OpenFile(const entry_ref& ref);
 			void				_OpenOwnEvent(const entry_ref& ref);
@@ -218,6 +232,8 @@ private:
 			CalUndoStack*		fUndo;
 			CalEventIo*			fEventIo;
 			CalSyncClient*		fSync;
+			CalSubscriptionIo*	fSubscriptionIo;
+			BMessenger			fSubscriptionsWindow;
 			CalGridMoveWriter*	fMoveWriter;
 			BHandler*			fMoves;			// the drags' writes
 			BLocker				fSettingsLock;

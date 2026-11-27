@@ -12,21 +12,26 @@
 // status line, the mini month and the settings round trip.
 
 
+#include <algorithm>
+
 #include <Button.h>
 #include <CardLayout.h>
 #include <InterfaceDefs.h>
 #include <ListView.h>
 #include <MenuBar.h>
 #include <OutlineListView.h>
+#include <PopUpMenu.h>
 #include <StringItem.h>
 #include <StringView.h>
 #include <TextControl.h>
 
+#include <HaikuCalendar/PimFiles.h>
 #include <HaikuCalendar/PimTypes.h>
 
 #include "UnitTest.h"
 
 #include "ShellSupport.h"
+#include "../../../src/calendar/model/CalSubscriptionIo.h"
 #include "../../../src/calendar/ui/CalendarListItem.h"
 #include "../../../src/calendar/ui/MiniMonthView.h"
 #include "../../../src/calendar/ui/SegmentedControl.h"
@@ -201,7 +206,8 @@ TEST(MainWindowLaysOutAtFontSizes)
 				bad[j].c_str());
 		CHECK(bad.empty());
 		const char* const expected[] = {
-			kUiMainMenuBar, kUiMainCalendarNew, kUiMainCalendarQuit,
+			kUiMainMenuBar, kUiMainCalendarNew, kUiMainCalendarSubscriptions,
+			kUiMainCalendarRefresh, kUiMainCalendarQuit,
 			kUiMainViewDay, kUiMainViewWeek, kUiMainViewMonth, kUiMainViewYear,
 			kUiMainViewToday,
 			kUiMainViewPrevious, kUiMainViewNext, kUiMainViewSidebar,
@@ -435,7 +441,8 @@ TEST(MainWindowMenusCarryTheShortcuts)
 		const char*	name;
 		char		key;
 	} const expected[] = {
-		{ kUiMainCalendarNew, 'N' }, { kUiMainCalendarQuit, 'Q' },
+		{ kUiMainCalendarNew, 'N' }, { kUiMainCalendarRefresh, 'R' },
+		{ kUiMainCalendarQuit, 'Q' },
 		{ kUiMainViewDay, '1' }, { kUiMainViewWeek, '2' },
 		{ kUiMainViewMonth, '3' }, { kUiMainViewYear, '4' },
 		{ kUiMainViewToday, 'T' }, { kUiMainViewPrevious, B_LEFT_ARROW },
@@ -841,6 +848,121 @@ TEST(MainWindowStatusLine)
 	CHECK(state(rig, &now));
 	CHECK(now.status.FindFirst("Synced") < 0);
 	CHECK(now.status.FindFirst("not synced yet") < 0);
+}
+
+
+// Subscriptions (standalone-calendar.md 9): "Subscriptions…" and "Refresh
+// subscriptions" go to the application, the latter enabled only while
+// there is a subscription; a subscription's sidebar row has "Refresh now",
+// "Edit subscription…" and "Remove subscription…" (no other row has), which
+// reach the application with its id; its error is the row's tool tip and
+// a failed refresh adds a note to the status line.
+TEST(MainWindowSubscriptionItems)
+{
+	const char* const kId = "6f1c2a9e-3b7d-4e21-9a55-0c8d1e2f3a4b";
+	ShellRig rig;
+	CHECK(rig.Make("subscriptions"));
+	CHECK_STATUS(create_directory((rig.root + "/Subscriptions").c_str(),
+		0700), B_OK);
+	CHECK(make_calendar(rig.root, "Subscriptions", "Holidays"));
+	{
+		BNode node((rig.root + "/Subscriptions/Holidays").c_str());
+		int32 one = 1;
+		int32 failures = 2;
+		BString id(kId);
+		BString error("Not found (HTTP 404)");
+		CHECK(node.WriteAttr(CAL_ATTR_READONLY, B_INT32_TYPE, 0, &one,
+			sizeof(one)) == (ssize_t)sizeof(one));
+		CHECK_STATUS(node.WriteAttrString(CAL_ATTR_SUBSCRIPTION, &id), B_OK);
+		CHECK_STATUS(node.WriteAttrString(CAL_ATTR_SUB_ERROR, &error), B_OK);
+		CHECK(node.WriteAttr(CAL_ATTR_SUB_FAILURES, B_INT32_TYPE, 0,
+			&failures, sizeof(failures)) == (ssize_t)sizeof(failures));
+	}
+	CHECK_STATUS(rig.sources->Rescan(), B_OK);
+	CHECK(rig.Open());
+
+	bool enabled = true;
+	CHECK(rig.Locked([&]() {
+		enabled = find_item(rig.window, kUiMainCalendarRefresh)->IsEnabled();
+	}));
+	CHECK(!enabled);
+	BMessage count(kCalMsgSubscriptionsChanged);
+	count.AddInt32(kCalSubFieldCount, 1);
+	CHECK(post(rig, count));
+	CHECK(rig.Locked([&]() {
+		enabled = find_item(rig.window, kUiMainCalendarRefresh)->IsEnabled();
+	}));
+	CHECK(enabled);
+
+	CHECK(invoke_item(rig, kUiMainCalendarSubscriptions));
+	CHECK(wait_until([&]() {
+		return rig.application->Count(kCalMsgSubscriptions) == 1; }));
+	CHECK(invoke_item(rig, kUiMainCalendarRefresh));
+	CHECK(wait_until([&]() {
+		return rig.application->Count(kCalMsgRefreshSubscriptions) == 1; }));
+	BMessage request;
+	CHECK(rig.application->Last(kCalMsgRefreshSubscriptions, &request));
+	CHECK(!request.HasString(kCalFieldSubscriptionId));
+
+	// The rows' context menus.
+	CHECK(rig.Locked([&]() {
+		SidebarView* sidebar = rig.window->Sidebar();
+		BPopUpMenu* menu = sidebar->BuildContextMenu("Subscriptions/Holidays");
+		CHECK(menu != NULL);
+		std::vector<std::string> names;
+		item_names(menu, &names);
+		const char* const expected[] = { kUiMainSidebarRefresh,
+			kUiMainSidebarEdit, kUiMainSidebarRemove };
+		for (size_t i = 0; i < 3; i++) {
+			CHECK(std::find(names.begin(), names.end(), expected[i])
+				!= names.end());
+		}
+		CHECK_STR_EQ(menu->ItemAt(0)->Label(), "Refresh now");
+		// Chosen as the user would.
+		static_cast<BInvoker*>(menu->ItemAt(0))->Invoke();
+		delete menu;
+		menu = sidebar->BuildContextMenu("Home/Family");
+		CHECK(menu != NULL);
+		names.clear();
+		item_names(menu, &names);
+		CHECK(std::find(names.begin(), names.end(),
+			std::string(kUiMainSidebarRefresh)) == names.end());
+		delete menu;
+		CHECK_STATUS(sidebar->RefreshNow("Home/Family"), B_NAME_NOT_FOUND);
+		CHECK_STR_EQ(sidebar->ToolTipText("Subscriptions/Holidays").String(),
+			"Not found (HTTP 404)");
+		CHECK_STR_EQ(sidebar->ToolTipText("Home/Family").String(), "");
+	}));
+	CHECK(wait_until([&]() {
+		return rig.application->Count(kCalMsgRefreshSubscriptions) == 2; }));
+	CHECK(rig.application->Last(kCalMsgRefreshSubscriptions, &request));
+	CHECK_STR_EQ(request.GetString(kCalFieldSubscriptionId, ""), kId);
+
+	CHECK(rig.Locked([&]() {
+		SidebarView* sidebar = rig.window->Sidebar();
+		CHECK_STATUS(sidebar->EditSubscription("Subscriptions/Holidays"),
+			B_OK);
+		CHECK_STATUS(sidebar->RemoveSubscription("Subscriptions/Holidays"),
+			B_OK);
+	}));
+	CHECK(wait_until([&]() {
+		return rig.application->Count(kCalMsgRemoveSubscription) == 1; }));
+	CHECK(rig.application->Last(kCalMsgEditSubscription, &request));
+	CHECK_STR_EQ(request.GetString(kCalFieldSubscriptionId, ""), kId);
+	CHECK(rig.application->Last(kCalMsgRemoveSubscription, &request));
+	CHECK_STR_EQ(request.GetString(kCalFieldSubscriptionId, ""), kId);
+	CHECK_STR_EQ(request.GetString(kCalFieldSubscriptionName, ""),
+		"Holidays");
+
+	WindowState now;
+	CHECK(state(rig, &now));
+	CHECK(now.status.FindFirst("A subscription could not be refreshed") >= 0);
+	count.ReplaceInt32(kCalSubFieldCount, 0);
+	CHECK(post(rig, count));
+	CHECK(rig.Locked([&]() {
+		enabled = find_item(rig.window, kUiMainCalendarRefresh)->IsEnabled();
+	}));
+	CHECK(!enabled);
 }
 
 

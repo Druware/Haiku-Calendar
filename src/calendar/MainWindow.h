@@ -114,8 +114,20 @@ enum {
 	kCalMsgCalendarFiles		= 'CaCf',
 	// To the window: string "text" for the status line (the outcome of a
 	// write the window asked for; "" clears it).
-	kCalMsgStatusHint			= 'CaSh'
+	kCalMsgStatusHint			= 'CaSh',
+	// To the application (standalone-calendar.md 9): open the
+	// Subscriptions window (no fields); refresh the subscription of string
+	// "id" (absent: every one); open the dialog of "id"; remove "id" after
+	// asking (string "name", the calendar's name, for the question).
+	kCalMsgSubscriptions		= 'CaSu',
+	kCalMsgRefreshSubscriptions	= 'CaRs',
+	kCalMsgEditSubscription		= 'CaEs',
+	kCalMsgRemoveSubscription	= 'CaRm'
 };
+
+
+static const char* const kCalFieldSubscriptionId = "id";
+static const char* const kCalFieldSubscriptionName = "name";
 
 
 struct MainWindowContext {
@@ -196,6 +208,9 @@ private:
 			void				_Toggled(const char* key, bool enabled);
 			void				_ShowOnly(const char* key);
 			void				_Colour(const char* key, int32 colourIndex);
+			void				_ReloadColours();
+			void				_SubscriptionRequest(uint32 what,
+									const char* key);
 
 			void				_OpenEvent(BMessage* message);
 			void				_NewEvent();
@@ -226,6 +241,7 @@ private:
 
 			BMenuItem*			fViewItems[4];
 			BMenuItem*			fSidebarItem;
+			BMenuItem*			fRefreshItem;
 			BButton*			fSidebarButton;
 			BButton*			fPreviousButton;
 			BButton*			fNextButton;

@@ -30,6 +30,7 @@
 #include <String.h>
 #include <SupportDefs.h>
 
+#include <HaikuCalendar/EventAttributes.h>
 #include <HaikuCalendar/ICalendar.h>
 #include <HaikuCalendar/PimFiles.h>
 
@@ -52,6 +53,10 @@ struct CalLoadedEvent {
 	BString				calendarName;	// CAL:calendar, else the directory
 	bool				sourceReadOnly = false;	// the file or its directory
 										// has CAL:readonly: view-only
+	CalEventAttributes	stored;			// a mirror's own CAL:start, CAL:end,
+										// CAL:allday (hasStart false
+										// otherwise): the times when Derive
+										// refuses its zone
 };
 
 

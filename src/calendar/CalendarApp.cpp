@@ -40,11 +40,13 @@
 #include "model/CalQuery.h"
 #include "model/CalRoot.h"
 #include "model/CalSources.h"
+#include "model/CalSubscriptionIo.h"
 #include "model/CalSyncClient.h"
 #include "model/CalTime.h"
 #include "model/CalUndo.h"
 #include "ui/EventWindow.h"
 #include "ui/SearchResultsView.h"
+#include "ui/SubscriptionsWindow.h"
 #include "ui/TimeGridView.h"
 
 
@@ -70,7 +72,8 @@ refused_note(const entry_ref& ref)
 enum {
 	kMsgActivate		= 'CaAw',
 	kMsgDeleteAnswer	= 'CaDa',	// int32 "token", int32 "which"
-	kMsgFilesAnswer		= 'CaFa'	// int32 "which"
+	kMsgFilesAnswer		= 'CaFa',	// int32 "which"
+	kMsgRemoveAnswer	= 'CaRa'	// string "id", int32 "which"
 };
 
 
@@ -218,6 +221,7 @@ CalendarApp::CalendarApp(CalViewFactory* views)
 	fUndo(NULL),
 	fEventIo(NULL),
 	fSync(NULL),
+	fSubscriptionIo(NULL),
 	fMoveWriter(NULL),
 	fMoves(NULL),
 	fSettingsLock("calendar settings"),
@@ -253,8 +257,11 @@ CalendarApp::~CalendarApp()
 	if (fIo != NULL && fIo->Lock()) {
 		fIo->RemoveHandler(fEventIo);
 		fIo->RemoveHandler(fMoves);
+		if (fSubscriptionIo != NULL)
+			fIo->RemoveHandler(fSubscriptionIo);
 		fIo->Quit();
 	}
+	delete fSubscriptionIo;
 	delete fSync;
 	delete fMoves;
 	delete fMoveWriter;
@@ -534,6 +541,37 @@ CalendarApp::MessageReceived(BMessage* message)
 		case kMsgFilesAnswer:
 			_CalendarFilesAnswered(message);
 			break;
+		case kCalMsgSubscriptions:
+			_OpenSubscriptions();
+			break;
+		case kCalMsgRefreshSubscriptions:
+		{
+			BMessage request(kCalSubIoRefresh);
+			const char* id = message->GetString(kCalFieldSubscriptionId,
+				NULL);
+			if (id != NULL)
+				request.AddString(kCalSubFieldId, id);
+			BMessenger(fSubscriptionIo, fIo).SendMessage(&request, this);
+			break;
+		}
+		case kCalMsgEditSubscription:
+			_OpenSubscriptionEditor(
+				message->GetString(kCalFieldSubscriptionId, ""));
+			break;
+		case kCalMsgRemoveSubscription:
+			_RemoveSubscription(message);
+			break;
+		case kMsgRemoveAnswer:
+			if (message->GetInt32("which", 0) == 1) {
+				BMessage request(kCalSubIoRemove);
+				request.AddString(kCalSubFieldId,
+					message->GetString(kCalSubFieldId, ""));
+				BMessenger(fSubscriptionIo, fIo).SendMessage(&request, this);
+			}
+			break;
+		case kCalSubIoReply:
+			_SubscriptionReplied(message);
+			break;
 
 		case B_REPLY:
 			// An answer nobody waits for: nothing to do.
@@ -680,6 +718,10 @@ CalendarApp::_Setup()
 	fMoveWriter = new CalGridMoveWriter(*fWriter, *fUndo, *fZone);
 	fMoves = new MoveHandler(*fMoveWriter, *fStore);
 	fIo->AddHandler(fMoves);
+	fSync = new CalSyncClient(fOptions.syncSignature.String());
+	fSubscriptionIo = new CalSubscriptionIo(fSettingsDirectory.Path(), *fSync,
+		fSettings, &fSettingsLock);
+	fIo->AddHandler(fSubscriptionIo);
 	fIo->Run();
 
 	fContext.store = fStore;
@@ -698,6 +740,7 @@ CalendarApp::_Setup()
 	MainWindow* window = new MainWindow(context);
 	fWindow = BMessenger(window);
 	static_cast<MoveHandler*>(fMoves)->SetWindow(fWindow);
+	fSubscriptionIo->SetWindow(fWindow);
 
 	fSources->StartMonitoring(fWindow);
 	_UpdateCalendarFilesItem();
@@ -708,7 +751,6 @@ CalendarApp::_Setup()
 #endif
 
 	window->Show();
-	fSync = new CalSyncClient(fOptions.syncSignature.String());
 	_StartSync();
 	return B_OK;
 }
@@ -716,19 +758,103 @@ CalendarApp::_Setup()
 
 // At start, when subscriptions.settings lists any, the sync server is
 // started if it is not running (standalone-calendar.md 6.2 step 2: a newly
-// installed package starts nothing until the next login).
+// installed package starts nothing until the next login). The main window
+// learns whether "Refresh subscriptions" has anything to refresh.
 void
 CalendarApp::_StartSync()
 {
 	CalSubscriptions subscriptions;
-	if (subscriptions.Load(fSettingsDirectory.Path()) != B_OK
-		|| subscriptions.Count() == 0)
+	subscriptions.Load(fSettingsDirectory.Path());
+	BMessage count(kCalMsgSubscriptionsChanged);
+	count.AddInt32(kCalSubFieldCount, subscriptions.Count());
+	fWindow.SendMessage(&count);
+	if (subscriptions.Count() == 0)
 		return;
 	status_t status = fSync->EnsureRunning();
 	if (status != B_OK) {
 		CalLog::Write(kCalLogWarning, "calendar.app", status,
 			"the calendar sync program could not be started");
 	}
+}
+
+
+SubscriptionsContext
+CalendarApp::_SubscriptionsContext()
+{
+	SubscriptionsContext context;
+	context.sources = fSources;
+	context.clock = fClock;
+	context.io = BMessenger(fSubscriptionIo, fIo);
+	context.status = fWindow;
+	return context;
+}
+
+
+// The Subscriptions window, or the one already open brought forward.
+void
+CalendarApp::_OpenSubscriptions()
+{
+	BLooper* looper = NULL;
+	BWindow* open = NULL;
+	if (fSubscriptionsWindow.Target(&looper) != NULL
+		&& (open = dynamic_cast<BWindow*>(looper)) != NULL && open->Lock()) {
+		open->Activate();
+		open->Unlock();
+		return;
+	}
+	SubscriptionsWindow* window = new SubscriptionsWindow(
+		_SubscriptionsContext(), _EventWindowFrame());
+	fSubscriptionsWindow = BMessenger(window);
+	window->Show();
+}
+
+
+// The dialog of one subscription (the sidebar's "Edit subscription…"); its
+// saved reply goes to the Subscriptions window when one is open.
+void
+CalendarApp::_OpenSubscriptionEditor(const char* id)
+{
+	if (id == NULL || id[0] == '\0')
+		return;
+	SubscriptionEditWindow* window = new SubscriptionEditWindow(
+		_SubscriptionsContext(), _EventWindowFrame(), id,
+		fSubscriptionsWindow);
+	window->Show();
+}
+
+
+void
+CalendarApp::_RemoveSubscription(BMessage* message)
+{
+	const char* id = message->GetString(kCalFieldSubscriptionId, "");
+	if (id[0] == '\0')
+		return;
+	BString text(B_TRANSLATE("Remove the subscription \"%name%\"? Its events "
+		"are removed from the Calendar."));
+	text.ReplaceFirst("%name%",
+		message->GetString(kCalFieldSubscriptionName, ""));
+	BMessage* answer = new BMessage(kMsgRemoveAnswer);
+	answer->AddString(kCalSubFieldId, id);
+	BAlert* alert = new BAlert(B_TRANSLATE("Remove subscription"),
+		text.String(), B_TRANSLATE("Cancel"), B_TRANSLATE("Remove"), NULL,
+		B_WIDTH_AS_USUAL, B_WARNING_ALERT);
+	alert->SetShortcut(0, B_ESCAPE);
+	alert->Go(new BInvoker(answer, this));
+}
+
+
+// A refresh or remove asked from the menu or the sidebar: what it says
+// goes to the status line, the list to the Subscriptions window.
+void
+CalendarApp::_SubscriptionReplied(BMessage* reply)
+{
+	BString text = reply->GetString(kCalSubFieldError, "");
+	if (text.IsEmpty())
+		text = reply->GetString(kCalSubFieldHint, "");
+	if (!text.IsEmpty())
+		_Hint(text);
+	if (fSubscriptionsWindow.IsValid())
+		fSubscriptionsWindow.SendMessage(reply);
 }
 
 

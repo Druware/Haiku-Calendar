@@ -24,12 +24,18 @@ static const char* const kUiNameField = "ui:name";
 static const char* const kUiWindowMain = "main";
 static const char* const kUiWindowEvent = "event";
 static const char* const kUiWindowImport = "import";
+static const char* const kUiWindowSubscriptions = "subscriptions";
+static const char* const kUiWindowSubscription = "subscription";
 
 
 // main: the main window (MainWindow, CA-6; section 2.1)
 // The menu bar; its items carry their names in kUiNameField.
 static const char* const kUiMainMenuBar = "main.menubar";
 static const char* const kUiMainCalendarNew = "main.calendar.new";
+// "Subscriptions…" and "Refresh subscriptions" (standalone-calendar.md 9).
+static const char* const kUiMainCalendarSubscriptions
+	= "main.calendar.subscriptions";
+static const char* const kUiMainCalendarRefresh = "main.calendar.refresh";
 // "Use Calendar for calendar files" (CA-12, section 5.5).
 static const char* const kUiMainCalendarFiles = "main.calendar.files";
 static const char* const kUiMainCalendarQuit = "main.calendar.quit";
@@ -56,6 +62,10 @@ static const char* const kUiMainSplit = "main.split";
 static const char* const kUiMainSidebar = "main.sidebar";
 static const char* const kUiMainSidebarCalendars = "main.sidebar.calendars";
 static const char* const kUiMainSidebarMiniMonth = "main.sidebar.minimonth";
+// The context menu items of a subscription's row (kUiNameField).
+static const char* const kUiMainSidebarRefresh = "main.sidebar.refresh";
+static const char* const kUiMainSidebarEdit = "main.sidebar.edit";
+static const char* const kUiMainSidebarRemove = "main.sidebar.remove";
 static const char* const kUiMainViews = "main.views";
 static const char* const kUiMainViewsDay = "main.views.day";
 static const char* const kUiMainViewsWeek = "main.views.week";
@@ -98,6 +108,27 @@ static const char* const kUiImportCalendar = "import.calendar";
 static const char* const kUiImportError = "import.error";
 static const char* const kUiImportCancel = "import.cancel";
 static const char* const kUiImportAdd = "import.add";
+
+
+// subscriptions: the list of subscriptions (SubscriptionsWindow,
+// standalone-calendar.md 9)
+static const char* const kUiSubscriptionsList = "subscriptions.list";
+static const char* const kUiSubscriptionsHint = "subscriptions.hint";
+static const char* const kUiSubscriptionsAdd = "subscriptions.add";
+static const char* const kUiSubscriptionsEdit = "subscriptions.edit";
+static const char* const kUiSubscriptionsRemove = "subscriptions.remove";
+static const char* const kUiSubscriptionsRefresh = "subscriptions.refresh";
+static const char* const kUiSubscriptionsClose = "subscriptions.close";
+
+
+// subscription: adding or editing one (SubscriptionEditWindow)
+static const char* const kUiSubscriptionName = "subscription.name";
+static const char* const kUiSubscriptionAddress = "subscription.address";
+static const char* const kUiSubscriptionInterval = "subscription.interval";
+static const char* const kUiSubscriptionColour = "subscription.colour";
+static const char* const kUiSubscriptionError = "subscription.error";
+static const char* const kUiSubscriptionCancel = "subscription.cancel";
+static const char* const kUiSubscriptionSave = "subscription.save";
 
 
 #endif	// UI_NAMES_H
