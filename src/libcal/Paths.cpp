@@ -75,3 +75,18 @@ CalPaths::SettingsDirectory(BPath* path, bool create)
 		status = make_directory(path->Path(), 0700);
 	return status;
 }
+
+
+/*static*/ void
+CalPaths::AddOnSearchPaths(std::vector<BPath>* paths)
+{
+	const directory_which roots[] = {
+		B_SYSTEM_ADDONS_DIRECTORY, B_SYSTEM_NONPACKAGED_ADDONS_DIRECTORY,
+		B_USER_ADDONS_DIRECTORY, B_USER_NONPACKAGED_ADDONS_DIRECTORY
+	};
+	for (size_t i = 0; i < sizeof(roots) / sizeof(roots[0]); i++) {
+		BPath path;
+		if (directory_child(roots[i], "HaikuCalendar/sources", &path) == B_OK)
+			paths->push_back(path);
+	}
+}

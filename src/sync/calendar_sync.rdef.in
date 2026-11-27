@@ -1,0 +1,25 @@
+/*
+ * Copyright 2026, Druware.
+ * Distributed under the terms of the MIT License.
+ *
+ * Template: the build replaces @SIGNATURE@ with kCalSyncSignature from the
+ * generated BuildConfig.h and @MAJOR@ @MIDDLE@ @MINOR@ with the parts of
+ * HC_VERSION. A background program: no window, no Deskbar entry, no icon,
+ * no supported types (standalone-calendar.md 6.1).
+ */
+
+resource app_signature "@SIGNATURE@";
+
+resource app_flags B_SINGLE_LAUNCH | B_BACKGROUND_APP;
+
+resource app_version {
+	major  = @MAJOR@,
+	middle = @MIDDLE@,
+	minor  = @MINOR@,
+
+	variety = B_APPV_DEVELOPMENT,
+	internal = 0,
+
+	short_info = "calendar_sync",
+	long_info = "calendar_sync, the subscription server of the Calendar ©2026 Druware"
+};
