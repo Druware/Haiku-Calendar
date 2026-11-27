@@ -336,8 +336,8 @@ CalImport::Add(const CalImportItem& item, const CalSource& calendar,
 	if (status != B_OK)
 		return status;
 
-	// No account id, as for a new event: the daemon's scan stamps the file
-	// in a synced calendar and uploads it; a local calendar's stays local.
+	// No account id, as for a new event: a local calendar's event stays
+	// without PIM:*.
 	CalPimWritten done;
 	status = CalPimStore::CreateLocalEvent(calendar.path.String(), "",
 		written.after, calendar.calendarName.String(), &done, &written.error);

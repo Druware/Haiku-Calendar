@@ -43,6 +43,8 @@ std::string		ed_event_text(const char* summary, const char* extra = "");
 bool			ed_parse(const std::string& text, CalICalComponent* calendar);
 // CalICalendar::Write of calendar ("" when it refuses).
 std::string		ed_written(const CalICalComponent& calendar);
+// The PIM:hash the fixtures store, as a sync would (not SHA-256: the
+// library computes none).
 BString			ed_hash(const std::string& text);
 
 // A synced event in dir as the pull writes it: PIM:account, href, etag,

@@ -45,5 +45,5 @@ resource app_version {
 	internal = 0,
 
 	short_info = "Event",
-	long_info = "Event, the event editor of the Enhanced Mail Daemon ©2026 Druware"
+	long_info = "Event, the event editor of the Calendar ©2026 Druware"
 };

@@ -343,7 +343,7 @@ ShellQuerySource::Put(const entry_ref& ref, ino_t node,
 }
 
 
-// #pragma mark - ShellRecorder, RecordingSink, PlainFontSize
+// #pragma mark - ShellRecorder, PlainFontSize
 
 
 ShellRecorder::ShellRecorder()
@@ -408,14 +408,6 @@ ShellRecorder::Clear()
 {
 	BAutolock lock(fLock);
 	fMessages.clear();
-}
-
-
-status_t
-RecordingSink::Send(BMessage* message)
-{
-	sent.push_back(*message);
-	return answer;
 }
 
 
@@ -550,7 +542,6 @@ ShellRig::Open()
 	windowContext.settings = &settings;
 	windowContext.settingsDirectory = settingsDir.c_str();
 	windowContext.views = &factory;
-	windowContext.sync = &sink;
 	windowContext.application = BMessenger(application);
 	window = new MainWindow(windowContext);
 	window->Run();

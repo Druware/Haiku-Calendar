@@ -8,7 +8,7 @@
 
 // One event file as the views see it, read from its CAL:* and PIM:*
 // attributes (docs/design/calendar-app.md section 3.2), and its identity
-// across daemon rewrites.
+// across rewrites of its file.
 
 
 #include <Entry.h>
@@ -17,7 +17,7 @@
 #include <SupportDefs.h>
 
 
-// Identity across a daemon rewrite (every rewrite is a new node): the
+// Identity across a rewrite of the file (every rewrite is a new node): the
 // uid plus the recurrence id, or none. Ordered by uid, then no recurrence
 // id before any, then the recurrence id.
 struct CalKey {
@@ -51,7 +51,7 @@ struct CalEvent {
 	bool		readonly, dirty, synced;	// PIM:readonly, PIM:dirty,
 											// PIM:href present
 
-	// A series master the daemon materialised: PIM:readonly and no
+	// A series master a sync materialised: PIM:readonly and no
 	// CAL:recurrence_id (D5). Never drawn; its occurrences are files of
 	// their own. A file with CAL:rrule and no PIM:readonly (a CalDAV or
 	// hand-made series) is not a master: it is drawn once (section 3.4).

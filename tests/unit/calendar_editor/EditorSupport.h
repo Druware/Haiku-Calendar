@@ -48,7 +48,6 @@
 #include "../../../src/calendar/model/CalEventWriter.h"
 #include "../../../src/calendar/model/CalQuery.h"
 #include "../../../src/calendar/model/CalSources.h"
-#include "../../../src/calendar/model/CalSyncNudge.h"
 #include "../../../src/calendar/model/CalTime.h"
 #include "../../../src/calendar/model/CalUndo.h"
 #include "../../../src/calendar/ui/EventWindow.h"
@@ -125,21 +124,6 @@ private:
 };
 
 
-// The nudge's sink: counts what it is given.
-class EdtNudgeSink : public CalNudgeSink {
-public:
-								EdtNudgeSink();
-
-	virtual	status_t			Send(BMessage* message);
-
-			int32				Count();
-
-private:
-			std::mutex			fLock;
-			int32				fCount;
-};
-
-
 // A query source that answers with the hits the test sets and gives the
 // test the live target, for a CalEventStore over real scratch files (the
 // reader is the production one).
@@ -167,7 +151,7 @@ private:
 // local calendars "Home" and "Trips"; the source model over it; a fixed
 // zone (UTC+1), a fixed clock and the en_GB-like fake locale; the cal:io
 // looper with a CalEventIo, its writer (Trash in the scratch root), undo
-// stack and nudge (interval 1 s); a recorder for the application and a
+// stack; a recorder for the application and a
 // recorder of the questions the windows ask.
 class EdtRig {
 public:
@@ -188,8 +172,6 @@ public:
 			void				Answer(int32 value);
 
 			int32				CountUndo();
-			int32				CountNudges();
-			void				AdvanceClock(int64 seconds);
 
 			std::string			name;
 			std::string			root;
@@ -202,8 +184,6 @@ public:
 			CalFixedClock		clock;
 			CalSourceModel*		sources;
 			CalEventWriter		writer;
-			EdtNudgeSink		sink;
-			CalSyncNudge		nudge;
 			CalUndoStack		undo;
 			BLooper*			io;
 			CalEventIo*			handler;
@@ -218,6 +198,7 @@ private:
 			int32				fAnswer;
 			bool				fHasContext;
 			EventWindowContext	fContext;
+			std::vector<BMessenger> fWindows;	// every window opened
 };
 
 

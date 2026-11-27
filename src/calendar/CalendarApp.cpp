@@ -10,8 +10,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#include <algorithm>
-
 #include <Alert.h>
 #include <Autolock.h>
 #include <Invoker.h>
@@ -21,7 +19,6 @@
 #include <Menu.h>
 #include <MenuBar.h>
 #include <MenuItem.h>
-#include <MessageRunner.h>
 #include <StringFormat.h>
 #include <Window.h>
 
@@ -33,17 +30,15 @@
 #include "MainWindow.h"
 #include "UiNames.h"
 #include "model/CalClock.h"
-#include "model/CalDaemon.h"
 #include "model/CalEvent.h"
 #include "model/CalEventDraft.h"
 #include "model/CalEventReader.h"
 #include "model/CalEventStore.h"
 #include "model/CalEventWriter.h"
 #include "model/CalLocale.h"
-#include "model/CalMode.h"
 #include "model/CalQuery.h"
+#include "model/CalRoot.h"
 #include "model/CalSources.h"
-#include "model/CalSyncNudge.h"
 #include "model/CalTime.h"
 #include "model/CalUndo.h"
 #include "ui/EventWindow.h"
@@ -60,7 +55,6 @@ namespace {
 
 enum {
 	kMsgActivate		= 'CaAw',
-	kMsgMovePulse		= 'CaMp',
 	kMsgDeleteAnswer	= 'CaDa',	// int32 "token", int32 "which"
 	kMsgFilesAnswer		= 'CaFa'	// int32 "which"
 };
@@ -104,25 +98,16 @@ enum {
 
 // The committed drags of every view, on cal:io (section 4.6): the file of
 // the event's key as the store has it now, CalGridMoveWriter::Commit (a
-// checked edit recorded on the undo stack, with the sync nudge), and the
-// nudge's Pulse() once a folded nudge is due. Refusals and failures go to
+// checked edit recorded on the undo stack). Refusals and failures go to
 // the main window's status line.
 class MoveHandler : public BHandler {
 public:
-	MoveHandler(CalGridMoveWriter& writer, CalSyncNudge& nudge,
-		CalEventStore& store)
+	MoveHandler(CalGridMoveWriter& writer, CalEventStore& store)
 		:
 		BHandler("cal:io moves"),
 		fWriter(writer),
-		fNudge(nudge),
-		fStore(store),
-		fPulse(NULL)
+		fStore(store)
 	{
-	}
-
-	virtual ~MoveHandler()
-	{
-		delete fPulse;
 	}
 
 	// Before the first move arrives.
@@ -136,13 +121,6 @@ public:
 		switch (message->what) {
 			case kCalMsgMoveEvent:
 				_Commit(message);
-				break;
-			case kMsgMovePulse:
-				delete fPulse;
-				fPulse = NULL;
-				fNudge.Pulse();
-				if (fNudge.Pending())
-					_SchedulePulse(fNudge.DelayUntilDue());
 				break;
 			default:
 				BHandler::MessageReceived(message);
@@ -167,14 +145,12 @@ private:
 			_Hint(B_TRANSLATE("The event is not shown any more"));
 			return;
 		}
-		int64 delay = -1;
 		BString error;
-		status_t status = fWriter.Commit(event.ref, times, NULL, &delay,
-			&error);
+		status_t status = fWriter.Commit(event.ref, times, NULL, &error);
 		if (status == B_NOT_ALLOWED)
 			_Hint(B_TRANSLATE("Repeating events cannot be changed yet"));
 		else if (status == B_MISMATCHED_VALUES) {
-			_Hint(B_TRANSLATE("The event was changed on the server "
+			_Hint(B_TRANSLATE("The event was changed outside this window "
 				"meanwhile; it was not moved"));
 		} else if (status != B_OK) {
 			BString text(B_TRANSLATE("The event could not be moved: "
@@ -182,17 +158,7 @@ private:
 			text.ReplaceFirst("%error%", error.IsEmpty()
 				? BString(strerror(status)) : error);
 			_Hint(text);
-		} else if (delay > 0)
-			_SchedulePulse(delay);
-	}
-
-	void _SchedulePulse(int64 seconds)
-	{
-		if (fPulse != NULL)
-			return;
-		BMessage pulse(kMsgMovePulse);
-		fPulse = new BMessageRunner(BMessenger(this), &pulse,
-			std::max((int64)1, seconds) * 1000000, 1);
+		}
 	}
 
 	void _Hint(const BString& text)
@@ -203,10 +169,8 @@ private:
 	}
 
 	CalGridMoveWriter&	fWriter;
-	CalSyncNudge&		fNudge;
 	CalEventStore&		fStore;
 	BMessenger			fWindow;
-	BMessageRunner*		fPulse;
 };
 
 
@@ -215,7 +179,7 @@ private:
 
 CalendarOptions::CalendarOptions()
 	:
-	daemonSignature(kCalDaemonSignature),
+	syncSignature(kCalSyncSignature),
 	hasNow(false),
 	now(0),
 	testHook(false)
@@ -235,17 +199,14 @@ CalendarApp::CalendarApp(CalViewFactory* views)
 	fLocale(NULL),
 	fSources(NULL),
 	fStore(NULL),
-	fSyncSink(NULL),
 	fIo(NULL),
 	fWriter(NULL),
-	fNudge(NULL),
 	fUndo(NULL),
 	fEventIo(NULL),
 	fMoveWriter(NULL),
 	fMoves(NULL),
 	fSettingsLock("calendar settings"),
 	fAskBeforeDelete(true),
-	fAccountCalendars(true),
 	fNextDelete(1),
 	fEventWindows(0),
 	fReady(false)
@@ -283,9 +244,7 @@ CalendarApp::~CalendarApp()
 	delete fMoveWriter;
 	delete fEventIo;
 	delete fUndo;
-	delete fNudge;
 	delete fWriter;
-	delete fSyncSink;
 	delete fLocale;
 	delete fClock;
 	delete fZone;
@@ -322,8 +281,8 @@ CalendarApp::ParseOptions(int32 argc, const char* const* argv,
 			options->calendarRoot = value;
 		else if (strcmp(option, "--settings-dir") == 0)
 			options->settingsDir = value;
-		else if (strcmp(option, "--daemon") == 0)
-			options->daemonSignature = value;
+		else if (strcmp(option, "--sync") == 0)
+			options->syncSignature = value;
 		else if (strcmp(option, "--now") == 0) {
 			if (ParseTime(value, &options->now) != B_OK)
 				return B_BAD_VALUE;
@@ -561,7 +520,7 @@ CalendarApp::MessageReceived(BMessage* message)
 			break;
 
 		case B_REPLY:
-			// The daemon's answer to a sync request: nothing to do.
+			// An answer nobody waits for: nothing to do.
 			break;
 
 #ifdef CAL_DEV_BUILD
@@ -644,24 +603,21 @@ CalendarApp::TestOpen(const BMessage& request)
 status_t
 CalendarApp::_Setup()
 {
-	// The settings directories first: the daemon's accounts choose the
-	// root. --settings-dir stands for both; otherwise calendar.settings is
-	// copied once from the daemon's directory (standalone-calendar.md 3.3).
-	BPath daemonSettings;
-	if (!fOptions.settingsDir.IsEmpty()) {
+	// The settings directory first. Without --settings-dir calendar.settings
+	// is copied once from the old directory (standalone-calendar.md 3.3).
+	BPath oldSettings;
+	if (!fOptions.settingsDir.IsEmpty())
 		fSettingsDirectory.SetTo(fOptions.settingsDir.String());
-		daemonSettings = fSettingsDirectory;
-	} else if (CalPaths::SettingsDirectory(&fSettingsDirectory, true) != B_OK
-		|| CalDaemonSettingsDirectory(&daemonSettings) != B_OK)
+	else if (CalPaths::SettingsDirectory(&fSettingsDirectory, true) != B_OK
+		|| CalOldSettingsDirectory(&oldSettings) != B_OK)
 		return B_ENTRY_NOT_FOUND;
 	else
-		CalSettings::CopyOnce(daemonSettings.Path(), fSettingsDirectory.Path());
+		CalSettings::CopyOnce(oldSettings.Path(), fSettingsDirectory.Path());
 	if (fSettingsDirectory.InitCheck() != B_OK)
 		return B_ENTRY_NOT_FOUND;
 	if (!fOptions.calendarRoot.IsEmpty())
 		fRoot.SetTo(fOptions.calendarRoot.String());
-	else if (CalChooseRoot(daemonSettings.Path(), &fRoot,
-			&fAccountCalendars) != B_OK)
+	else if (CalLocalRoot(&fRoot) != B_OK)
 		return B_ENTRY_NOT_FOUND;
 	if (fRoot.InitCheck() != B_OK)
 		return B_ENTRY_NOT_FOUND;
@@ -679,7 +635,7 @@ CalendarApp::_Setup()
 		fClock = new CalSystemClock();
 	fLocale = new CalSystemLocale();
 
-	// The root may not exist before the daemon's first sync: its parent's
+	// The root may not exist (a --calendar-root not made yet): its parent's
 	// volume is the one it will be on.
 	dev_t device;
 	status = CalBQuerySource::DeviceOf(fRoot.Path(), &device);
@@ -699,18 +655,14 @@ CalendarApp::_Setup()
 	fSources->Rescan();
 
 	// cal:io: every file write of the event windows and of the views'
-	// drags, through one writer, one nudge and one undo stack. The daemon's
-	// answers to the nudges go to this looper, which drops them.
+	// drags, through one writer and one undo stack.
 	fIo = new BLooper("cal:io");
-	fSyncSink = new CalDaemonNudgeSink(fOptions.daemonSignature.String(),
-		BMessenger(fIo));
 	fWriter = new CalEventWriter(*fZone, *fClock);
-	fNudge = new CalSyncNudge(*fClock, *fSyncSink);
 	fUndo = new CalUndoStack(*fWriter);
-	fEventIo = new CalEventIo(*fWriter, *fZone, fNudge, fUndo, fClock);
+	fEventIo = new CalEventIo(*fWriter, *fZone, fUndo, fClock);
 	fIo->AddHandler(fEventIo);
-	fMoveWriter = new CalGridMoveWriter(*fWriter, *fUndo, *fNudge, *fZone);
-	fMoves = new MoveHandler(*fMoveWriter, *fNudge, *fStore);
+	fMoveWriter = new CalGridMoveWriter(*fWriter, *fUndo, *fZone);
+	fMoves = new MoveHandler(*fMoveWriter, *fStore);
 	fIo->AddHandler(fMoves);
 	fIo->Run();
 
@@ -726,8 +678,6 @@ CalendarApp::_Setup()
 	context.settingsLock = &fSettingsLock;
 	context.settingsDirectory = fSettingsDirectory.Path();
 	context.views = fViewFactory;
-	// No account syncs calendars: nothing for "Sync now" to do.
-	context.sync = fAccountCalendars ? fSyncSink : NULL;
 	context.application = BMessenger(this);
 	MainWindow* window = new MainWindow(context);
 	fWindow = BMessenger(window);
@@ -761,7 +711,6 @@ CalendarApp::_EventWindowContext()
 		context.defaultCalendar = fSettings.DefaultCalendar();
 	}
 	context.confirmDeletes = fAskBeforeDelete;
-	context.accountCalendars = fAccountCalendars;
 	return context;
 }
 
@@ -867,11 +816,7 @@ CalendarApp::_Delete(BMessage* message)
 		return;
 	}
 	BAlert* alert = new BAlert(B_TRANSLATE("Delete event"),
-		fAccountCalendars
-			? B_TRANSLATE("The event is moved to the Trash and removed from "
-				"the server at the next sync. The first removal after setting "
-				"up the account has to be approved with emctl or Settings.")
-			: B_TRANSLATE("The event is moved to the Trash."),
+		B_TRANSLATE("The event is moved to the Trash."),
 		B_TRANSLATE("Cancel"), B_TRANSLATE("Move to Trash, do not ask again"),
 		B_TRANSLATE("Move to Trash"), B_WIDTH_AS_USUAL, B_WARNING_ALERT);
 	alert->SetShortcut(kDeleteCancel, B_ESCAPE);
@@ -924,8 +869,8 @@ CalendarApp::_Written(BMessage* reply)
 	} else if (status == B_NOT_ALLOWED)
 		_Hint(B_TRANSLATE("Repeating events cannot be changed yet"));
 	else if (status == B_MISMATCHED_VALUES) {
-		_Hint(B_TRANSLATE("The event was changed on the server meanwhile; "
-			"it was not moved"));
+		_Hint(B_TRANSLATE("The event was changed outside this window "
+			"meanwhile; it was not moved"));
 	} else {
 		BString text(B_TRANSLATE("The event could not be moved: %error%"));
 		text.ReplaceFirst("%error%", error.IsEmpty()

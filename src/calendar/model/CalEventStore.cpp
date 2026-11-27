@@ -24,8 +24,8 @@ enum {
 	kMsgFlush	= 'cflu'
 };
 
-// Room beyond the default 200 messages for the live query's bursts (the
-// daemon's first sync writes hundreds of files) while a long fetch keeps
+// Room beyond the default 200 messages for the live query's bursts (an
+// import or a sync writes hundreds of files) while a long fetch keeps
 // the looper busy.
 const int32 kPortCapacity = 2000;
 

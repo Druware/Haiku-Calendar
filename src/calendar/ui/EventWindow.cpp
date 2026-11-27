@@ -22,7 +22,6 @@
 #include <LayoutBuilder.h>
 #include <MenuField.h>
 #include <MenuItem.h>
-#include <MessageRunner.h>
 #include <PopUpMenu.h>
 #include <ScrollView.h>
 #include <StringView.h>
@@ -38,7 +37,6 @@
 #include "../model/CalEventStore.h"
 #include "../model/CalLocale.h"
 #include "../model/CalSettings.h"
-#include "../model/CalSyncNudge.h"
 #include "../model/CalTime.h"
 #include "../model/CalColour.h"
 #include "../model/CalUndo.h"
@@ -585,22 +583,19 @@ CalDraftProblemText(CalDraftProblem problem)
 
 
 CalEventIo::CalEventIo(CalEventWriter& writer, const CalZone& zone,
-	CalSyncNudge* nudge, CalUndoStack* undo, const CalClock* clock)
+	CalUndoStack* undo, const CalClock* clock)
 	:
 	BHandler("cal:io events"),
 	fWriter(writer),
 	fZone(zone),
-	fNudge(nudge),
 	fUndo(undo),
-	fClock(clock),
-	fPulseRunner(NULL)
+	fClock(clock)
 {
 }
 
 
 CalEventIo::~CalEventIo()
 {
-	delete fPulseRunner;
 }
 
 
@@ -628,9 +623,6 @@ CalEventIo::MessageReceived(BMessage* message)
 			break;
 		case kCalIoImport:
 			_Import(message);
-			break;
-		case kCalIoPulse:
-			_Pulse();
 			break;
 		default:
 			BHandler::MessageReceived(message);
@@ -961,47 +953,10 @@ CalEventIo::_Import(BMessage* message)
 
 
 void
-CalEventIo::_Pulse()
-{
-	delete fPulseRunner;
-	fPulseRunner = NULL;
-	if (fNudge == NULL)
-		return;
-	// A failed send (the daemon is not running) changes nothing: the next
-	// write nudges again (section 4.3 item 4).
-	fNudge->Pulse();
-	if (fNudge->Pending()) {
-		int64 delay = fNudge->DelayUntilDue();
-		_SchedulePulse(delay > 0 ? delay : 1);
-	}
-}
-
-
-void
 CalEventIo::_Wrote(const CalWriteResult& result)
 {
 	if (fUndo != NULL)
 		fUndo->Record(result);
-	if (fNudge == NULL)
-		return;
-	int64 delay = fNudge->Wrote();
-	if (delay > 0)
-		_SchedulePulse(delay);
-}
-
-
-void
-CalEventIo::_SchedulePulse(int64 seconds)
-{
-	if (fPulseRunner != NULL)
-		return;
-	BMessage pulse(kCalIoPulse);
-	fPulseRunner = new BMessageRunner(BMessenger(this), &pulse,
-		seconds * 1000000LL, 1);
-	if (fPulseRunner->InitCheck() != B_OK) {
-		delete fPulseRunner;
-		fPulseRunner = NULL;
-	}
 }
 
 
@@ -1014,8 +969,7 @@ EventWindowContext::EventWindowContext()
 	locale(NULL),
 	sources(NULL),
 	store(NULL),
-	confirmDeletes(true),
-	accountCalendars(true)
+	confirmDeletes(true)
 {
 }
 
@@ -1229,7 +1183,8 @@ EventWindow::_Build()
 	fStaleBar = new BView(kUiEventStale, 0);
 	fStaleBar->SetViewUIColor(B_PANEL_BACKGROUND_COLOR, B_DARKEN_2_TINT);
 	fStaleText = info_text(kUiEventStaleText, true, B_PANEL_TEXT_COLOR);
-	fStaleText->SetText(B_TRANSLATE("This event was changed on the server."));
+	fStaleText->SetText(
+		B_TRANSLATE("This event was changed outside this window."));
 	fReloadButton = new BButton(kUiEventStaleReload, B_TRANSLATE("Reload"),
 		new BMessage(kMsgReload));
 	fKeepButton = new BButton(kUiEventStaleKeep,
@@ -1334,8 +1289,6 @@ EventWindow::_Build()
 	set_visible(fRepeat, false);
 	set_visible(fSyncLine, false);
 	set_visible(fError, false);
-	// Without account calendars there is only the local one to choose.
-	set_visible(fCalendarField, fContext.accountCalendars);
 	_BuildAlertMenu(kCalAlertNone);
 
 	if (fContext.store != NULL) {
@@ -1626,8 +1579,7 @@ EventWindow::_UpdateNote()
 	bool hasDerived = !fIsNew
 		&& CalEventAttributes::Derive(fCalendar, "", &derived, &error) == B_OK;
 	if (fViewOnly) {
-		text = B_TRANSLATE("This event repeats. Changes to repeating events "
-			"are not supported yet; use Outlook on the web to change it.");
+		text = B_TRANSLATE("Repeating events cannot be changed yet.");
 	} else if (hasDerived && !derived.rrule.IsEmpty()) {
 		text = B_TRANSLATE("This calendar entry repeats; the repeats are not "
 			"shown in this version.");
@@ -1635,12 +1587,11 @@ EventWindow::_UpdateNote()
 	if (!fViewOnly && fSync.synthesised && !fBase.notes.IsEmpty()) {
 		if (!text.IsEmpty())
 			text << "\n";
-		text << B_TRANSLATE("Saving sends the notes as plain text; "
-			"formatting added on the server is replaced.");
+		text << B_TRANSLATE("Saving keeps the notes as plain text; "
+			"other formatting is replaced.");
 	}
 	if (fIsNew && fCalendars.empty()) {
-		text = B_TRANSLATE("There is no calendar to add the event to yet. "
-			"Calendars appear once an account has synchronised them.");
+		text = B_TRANSLATE("There is no calendar to add the event to.");
 	}
 	fNote->SetText(text.String());
 	set_visible(fNote, !text.IsEmpty());
@@ -1832,14 +1783,7 @@ EventWindow::_Delete()
 	if (fIsNew || fViewOnly || fState != kEventWindowReady)
 		return;
 	if (fContext.confirmDeletes) {
-		BString text;
-		if (!fSync.href.IsEmpty()) {
-			text = B_TRANSLATE("The event is moved to the Trash and removed "
-				"from the server at the next sync. The first removal after "
-				"setting up the account has to be approved with emctl or "
-				"Settings.");
-		} else
-			text = B_TRANSLATE("The event is moved to the Trash.");
+		BString text(B_TRANSLATE("The event is moved to the Trash."));
 		int32 answer = _Ask(kEventAlertDelete, text);
 		if (answer != 1 && answer != 2)
 			return;
@@ -2159,7 +2103,6 @@ ImportWindow::_Build()
 
 	SetDefaultButton(fAddButton);
 	set_visible(fError, false);
-	set_visible(fCalendarField, fContext.accountCalendars);
 }
 
 

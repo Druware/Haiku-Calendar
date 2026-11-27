@@ -25,7 +25,6 @@
 #include <TextView.h>
 
 #include <HaikuCalendar/PimFiles.h>
-#include "../../../src/calendar/model/CalDaemon.h"
 
 #include "UnitTest.h"
 
@@ -110,34 +109,6 @@ OpnRecorder::Count(uint32 what)
 }
 
 
-// #pragma mark - OpnNudgeSink
-
-
-OpnNudgeSink::OpnNudgeSink()
-	:
-	fCount(0)
-{
-}
-
-
-status_t
-OpnNudgeSink::Send(BMessage* message)
-{
-	std::lock_guard<std::mutex> _(fLock);
-	if (message->what == kCalDaemonMsgCheckNow)
-		fCount++;
-	return B_OK;
-}
-
-
-int32
-OpnNudgeSink::Count()
-{
-	std::lock_guard<std::mutex> _(fLock);
-	return fCount;
-}
-
-
 // #pragma mark - OpnRig
 
 
@@ -148,7 +119,6 @@ OpnRig::OpnRig()
 	clock(kOpnNow),
 	sources(NULL),
 	writer(zone, clock),
-	nudge(clock, sink, 1),
 	undo(writer),
 	io(NULL),
 	handler(NULL),
@@ -159,7 +129,7 @@ OpnRig::OpnRig()
 
 OpnRig::~OpnRig()
 {
-	// The looper first: it uses the writer, the nudge and the undo stack.
+	// The looper first: it uses the writer and the undo stack.
 	if (io != NULL && io->Lock())
 		io->Quit();
 	delete handler;
@@ -198,7 +168,7 @@ OpnRig::SetUp(const char* testName)
 	defaultCalendar = BString(kOpnAccountDir) << "/" << kOpnLocalName;
 
 	io = new BLooper("cal:io");
-	handler = new CalEventIo(writer, zone, &nudge, &undo, &clock);
+	handler = new CalEventIo(writer, zone, &undo, &clock);
 	io->AddHandler(handler);
 	io->Run();
 	app = new OpnRecorder();

@@ -240,8 +240,7 @@ CalEventWriter::Create(const CalSource& calendar, const CalEventDraft& draft,
 	if (status != B_OK)
 		return status;
 
-	// No account id: the daemon's scan stamps the file when the calendar
-	// is synced, and a local calendar's event stays without PIM:*.
+	// No account id: a local calendar's event stays without PIM:*.
 	CalPimWritten done;
 	status = CalPimStore::CreateLocalEvent(calendar.path.String(), "",
 		written.after, calendar.calendarName.String(), &done, &written.error);
@@ -269,7 +268,7 @@ CalEventWriter::Delete(const entry_ref& ref, CalWriteResult* result)
 	status_t status = CalPimStore::ReadSyncAttributes(ref, &sync);
 	if (status != B_OK)
 		return status;
-	// The daemon would leave the server's series alone (P5 3.10).
+	// A synced series is not changed here (P5 3.10).
 	if (sync.readonly)
 		return B_NOT_ALLOWED;
 
@@ -300,8 +299,8 @@ CalEventWriter::Save(const entry_ref& ref, const CalPimEventVersion& expected,
 	entry_ref target = ref;
 	bool moved = false;
 	if (moveTo != NULL && !(*moveTo == ref)) {
-		// Only a file the daemon does not track may change calendar: the
-		// daemon has no move between calendars (section 4.1).
+		// Only a file without a sync identity may change calendar: a sync
+		// has no move between calendars (section 4.1).
 		CalPimSyncAttributes sync;
 		CalPimEventVersion current;
 		status_t status = CalPimStore::ReadSyncAttributes(ref, &sync);

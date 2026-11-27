@@ -7,11 +7,11 @@
 // A month-view drag carried to the file (area calendar_month): the view
 // only posts kCalMsgMoveEvent (ViewInterface.h: views never write); this
 // test does with the committed request what the main window does with it,
-// CalEventWriter::Update on the file the key names, CalUndoStack::Record
-// and CalSyncNudge::Wrote, and checks that the message carries everything
+// CalEventWriter::Update on the file the key names and
+// CalUndoStack::Record, and checks that the message carries everything
 // that needs: the synced file moves by two days keeping its identity and
-// is marked dirty, one nudge goes out, the store's live update brings the
-// moved event back into the view, and undo restores the file.
+// is marked dirty, the store's live update brings the moved event back
+// into the view, and undo restores the file.
 
 
 #include <string>
@@ -20,31 +20,16 @@
 #include <Message.h>
 #include <Node.h>
 
-#include "../../../src/calendar/model/CalDaemon.h"
-
 #include "UnitTest.h"
 
 #include "MonthTestSupport.h"
 #include "../calendar_edit/EditSupport.h"
 #include "../../../src/calendar/model/CalEventWriter.h"
-#include "../../../src/calendar/model/CalSyncNudge.h"
 #include "../../../src/calendar/model/CalUndo.h"
 #include "../../../src/calendar/ui/MonthView.h"
 
 
 namespace {
-
-
-class RecordingSink : public CalNudgeSink {
-public:
-	virtual status_t Send(BMessage* message)
-	{
-		messages.push_back(*message);
-		return B_OK;
-	}
-
-	std::vector<BMessage>	messages;
-};
 
 
 template<typename Condition>
@@ -64,7 +49,7 @@ wait_until(Condition condition, bigtime_t timeout = 5000000)
 }	// namespace
 
 
-TEST(MonthDragCommitWritesThroughWriterUndoAndNudge)
+TEST(MonthDragCommitWritesThroughWriterAndUndo)
 {
 	CalFixedZone utc(0);
 	ViewRig rig("drag_write", new MonthView("month"), &utc,
@@ -105,8 +90,6 @@ TEST(MonthDragCommitWritesThroughWriterUndoAndNudge)
 	CHECK(rig.store->FindEvent(CalKey(mo_uid(commit).String()), &event));
 	CalEventWriter writer(utc, rig.clock);
 	CalUndoStack undo(writer);
-	RecordingSink sink;
-	CalSyncNudge nudge(rig.clock, sink);
 	CalLoadedEvent loaded;
 	CHECK_STATUS(writer.Load(event.ref, &loaded), B_OK);
 	CalEventDraft draft = loaded.draft;
@@ -115,13 +98,6 @@ TEST(MonthDragCommitWritesThroughWriterUndoAndNudge)
 	CHECK_STATUS(writer.Update(event.ref, draft, loaded.version, &result),
 		B_OK);
 	undo.Record(result);
-	status_t sendStatus = B_ERROR;
-	CHECK_EQ(nudge.Wrote(&sendStatus), (int64)0);
-	CHECK_STATUS(sendStatus, B_OK);
-	CHECK_EQ(sink.messages.size(), (size_t)1);
-	CHECK_EQ(sink.messages[0].what, (uint32)kCalDaemonMsgCheckNow);
-	CHECK_EQ(sink.messages[0].GetInt32("service", -1),
-		(int32)kCalDaemonServiceCalendar);
 
 	// The file moved by two days, kept its identity and name, is dirty.
 	CHECK_EQ(ed_attr_number(path, "CAL:start"), kEdNoon + 2 * kMoDay);
@@ -144,12 +120,10 @@ TEST(MonthDragCommitWritesThroughWriterUndoAndNudge)
 			"event uid-ed-1 2026-11-12T12:00 2026-11-12T13:00") >= 0;
 	}));
 
-	// Undo restores the content; its nudge is folded into the pending one.
+	// Undo restores the content.
 	CalUndoOutcome outcome;
 	CHECK_STATUS(undo.Undo(&outcome), B_OK);
 	CHECK_EQ(ed_attr_number(path, "CAL:start"), kEdNoon);
 	CHECK_STR_EQ(ed_attr_text(path, CAL_ATTR_PIM_HREF).c_str(), kEdHref);
-	CHECK(nudge.Wrote() > 0);
-	CHECK_EQ(sink.messages.size(), (size_t)1);
 	CHECK_EQ(ed_entries(rig.calendar).size(), (size_t)1);
 }

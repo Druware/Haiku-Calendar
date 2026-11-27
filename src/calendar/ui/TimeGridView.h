@@ -60,7 +60,6 @@
 class BMessageRunner;
 class BScrollBar;
 class CalEventWriter;
-class CalSyncNudge;
 class CalUndoStack;
 class TimeGridBody;
 class TimeGridHeader;
@@ -269,34 +268,26 @@ private:
 
 
 // The write of a committed drag (kCalMsgMoveEvent with commit true), for
-// the cal:io looper that owns the writer, the undo stack and the nudge:
-// the file is loaded, the draft's times set to the moved ones (SetTimes:
-// a timed event made all-day, or the other way round, as CalMove decided),
-// written with CalEventWriter::Update against the version just loaded, the
-// write recorded on the undo stack and the daemon nudged once
-// (CalSyncNudge::Wrote). Nothing is written for a PIM:readonly file
+// the cal:io looper that owns the writer and the undo stack: the file is
+// loaded, the draft's times set to the moved ones (SetTimes: a timed event
+// made all-day, or the other way round, as CalMove decided), written with
+// CalEventWriter::Update against the version just loaded and the write
+// recorded on the undo stack. Nothing is written for a PIM:readonly file
 // (B_NOT_ALLOWED), and on any error of the writer, which is returned as it
-// is (with its text in *error); then neither the undo stack nor the nudge
-// is touched.
+// is (with its text in *error); then the undo stack is not touched.
 class CalGridMoveWriter {
 public:
 								CalGridMoveWriter(CalEventWriter& writer,
-									CalUndoStack& undo, CalSyncNudge& nudge,
-									const CalZone& zone);
+									CalUndoStack& undo, const CalZone& zone);
 
-	// *nudgeDelay (optional): what CalSyncNudge::Wrote answered (0 when the
-	// nudge went out now, else the seconds after which the owner calls
-	// Pulse()); -1 when nothing was written.
 			status_t			Commit(const entry_ref& ref,
 									const CalMoveTimes& times,
 									CalWriteResult* result = NULL,
-									int64* nudgeDelay = NULL,
 									BString* error = NULL);
 
 private:
 			CalEventWriter&		fWriter;
 			CalUndoStack&		fUndo;
-			CalSyncNudge&		fNudge;
 			const CalZone&		fZone;
 };
 

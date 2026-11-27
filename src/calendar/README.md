@@ -1,12 +1,12 @@
 # src/calendar
 
-Calendar, the Calendar application of the Enhanced Mail Daemon (user-visible name "Calendar", signature `kCalCalendarSignature`, `B_SINGLE_LAUNCH`). Specification: `docs/design/calendar-app.md`. It shows the events the daemon syncs into `EmPaths::CalendarRoot()` (`~/calendar`, dev builds `~/calendar-dev`) from their `CAL:*` and `PIM:*` attributes and never talks to a server. Without an account that syncs calendars it uses local files in `~/Calendar` instead (`model/CalMode.h`; "Sync now" is disabled and the event windows hide the calendar menu).
+Calendar, the Calendar application (user-visible name "Calendar", signature `kCalCalendarSignature`, `B_SINGLE_LAUNCH`). Specification: `docs/design/calendar-app.md`, superseded in part by `docs/design/standalone-calendar.md`. It shows the events of the local files in `~/Calendar` (`model/CalRoot.h`) from their `CAL:*` and `PIM:*` attributes. The old `~/calendar` tree is not read.
 
 - `main.cpp`, `CalendarApp.*`: the application; opens the main window (CA-0), then the options of section 5.4, the stores and the loopers (CA-6), and opening files (CA-12).
 - `MainWindow.*`: window `main`, title "Calendar"; closing it quits the application. Empty in CA-0; the shell of section 2.1 is CA-6.
 - `ViewInterface.h`: `CalView`, `CalContext` and the `kCalMsg*` requests, the interface between the main window and the day, week, month and year views (section 6.1).
 - `UiNames.h`: the name of every window and control; tests and acceptance scripts address them by these names.
-- `model/`: UI-free logic (time, events, sources, queries, store, editing, search, settings, sync nudge, import), unit-tested without windows.
+- `model/`: UI-free logic (time, events, sources, queries, store, editing, search, settings, import), unit-tested without windows.
 - `layout/`: the layout maths of section 6 (CA-3).
 - `ui/`: views and windows.
 

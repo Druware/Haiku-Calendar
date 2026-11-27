@@ -6,7 +6,7 @@
 # target before the applications and the tests, which link it.
 #
 # Copied from the same author's Enhanced Mail repository (src/kit, the
-# event subset; Sha256.cpp from src/kit/oauth) at commit
+# event subset) at commit
 # c29f64a6ebf01fced53c8ee0645650b12e543071, with Em* renamed Cal*.
 
 TOP ?= $(abspath ../..)

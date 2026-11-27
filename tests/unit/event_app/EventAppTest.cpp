@@ -41,7 +41,6 @@
 #include "UnitTest.h"
 
 #include "../../../src/event/EventApp.h"
-#include "../../../src/calendar/model/CalDaemon.h"
 #include "../../../src/calendar/model/CalSettings.h"
 #include "../../../src/calendar/model/CalTime.h"
 #include "../../../src/calendar/ui/CalIcons.h"
@@ -54,10 +53,6 @@ extern char** environ;
 
 
 namespace {
-
-
-const char* const kNoDaemonSignature
-	= "application/x-vnd.Druware-EmTest-event_app-nodaemon";
 
 
 std::string
@@ -172,8 +167,7 @@ public:
 	{
 		std::string command = "exec " + quote(event_binary())
 			+ " --calendar-root " + quote(directory + "/calendar")
-			+ " --settings-dir " + quote(directory + "/settings")
-			+ " --daemon " + quote(kNoDaemonSignature);
+			+ " --settings-dir " + quote(directory + "/settings");
 		for (size_t i = 0; i < files.size(); i++)
 			command += " " + quote(files[i]);
 		command += " >/dev/null 2>/dev/null";
@@ -282,15 +276,13 @@ TEST(EventParsesOptions)
 	CHECK_STATUS(EventApp::ParseOptions(4, plain, &options), B_OK);
 	CHECK_EQ(options.files.CountStrings(), 2);
 	CHECK_STR_EQ(options.files.StringAt(0).String(), "a.ics");
-	CHECK_STR_EQ(options.daemonSignature.String(), kCalDaemonSignature);
 
 	const char* all[] = { "Event", "--calendar-root", "/r",
-		"--settings-dir", "/s", "--daemon", "application/x-test", "c.ics" };
+		"--settings-dir", "/s", "c.ics" };
 	EventOptions full;
-	CHECK_STATUS(EventApp::ParseOptions(8, all, &full), B_OK);
+	CHECK_STATUS(EventApp::ParseOptions(6, all, &full), B_OK);
 	CHECK_STR_EQ(full.calendarRoot.String(), "/r");
 	CHECK_STR_EQ(full.settingsDir.String(), "/s");
-	CHECK_STR_EQ(full.daemonSignature.String(), "application/x-test");
 	CHECK_EQ(full.files.CountStrings(), 1);
 
 	const char* relative[] = { "Event", "--calendar-root", "r" };
@@ -298,6 +290,9 @@ TEST(EventParsesOptions)
 	CHECK_STATUS(EventApp::ParseOptions(3, relative, &bad), B_BAD_VALUE);
 	const char* unknown[] = { "Event", "--zone", "+01:00" };
 	CHECK_STATUS(EventApp::ParseOptions(3, unknown, &bad), B_BAD_VALUE);
+	// The daemon's address is no option any more.
+	const char* daemon[] = { "Event", "--daemon", "application/x-test" };
+	CHECK_STATUS(EventApp::ParseOptions(3, daemon, &bad), B_BAD_VALUE);
 	const char* missing[] = { "Event", "--settings-dir" };
 	CHECK_STATUS(EventApp::ParseOptions(2, missing, &bad), B_BAD_VALUE);
 }

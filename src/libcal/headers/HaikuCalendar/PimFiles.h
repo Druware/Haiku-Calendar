@@ -12,7 +12,7 @@
 // attribute changes on one file, and the Trash. Nothing here talks to a
 // server. Files whose name starts with a dot are never items: the
 // temporaries of this class are ".em-pim-tmp-<tag>-<n>" (the kit's prefix,
-// so the daemon and the applications clean up each other's leftovers).
+// so the kit's programs and these clean up each other's leftovers).
 //
 // Writing (WriteFile): the content goes to a temporary file in the target
 // directory, then every attribute (the MIME type in BEOS:TYPE included),
@@ -54,7 +54,7 @@ class CalICalComponent;
 #define CAL_ATTR_PIM_MODIFIED			"PIM:modified"			// int64, lastModifiedDateTime in epoch seconds
 #define CAL_ATTR_PIM_DIRTY				"PIM:dirty"				// int32, 1 = changed locally, not pushed
 #define CAL_ATTR_PIM_SYNTHESISED			"PIM:synthesised"		// int32, 1 = generated from Graph JSON
-#define CAL_ATTR_PIM_HASH				"PIM:hash"				// string, SHA-256 hex of the content as written
+#define CAL_ATTR_PIM_HASH				"PIM:hash"				// string, the base content hash a sync wrote
 #define CAL_ATTR_PIM_READONLY			"PIM:readonly"			// int32, 1 for recurring series and exceptions
 #define CAL_ATTR_PIM_ERROR				"PIM:error"				// string, at most 200 bytes
 #define CAL_ATTR_PIM_CONFLICT_OF			"PIM:conflict_of"		// string, on a .conflict file
@@ -150,9 +150,6 @@ public:
 	static	status_t	SetCollectionAttributes(const char* directory,
 							const char* id, int64 lastSync);
 
-	// SHA-256 of the bytes as 64 lower-case hex digits.
-	static	BString		ContentHash(const void* data, size_t length);
-
 	// The atomic write described above. B_BAD_VALUE for a bad request
 	// (empty or unsafe name, no MIME type, an unsupported field type, a bad
 	// tag), B_BUFFER_OVERFLOW for content or carried attributes over the
@@ -162,9 +159,9 @@ public:
 							CalPimWritten* written);
 	// An event: content CalICalendar::Write(calendar), type text/calendar,
 	// the CAL:* attributes of CalEventAttributes::Derive (calendarName as
-	// CAL:calendar, UTC for floating times), sync's attributes with
-	// PIM:hash set. A Derive or Write failure is returned with *error and
-	// nothing is written.
+	// CAL:calendar, UTC for floating times) and sync's attributes as given
+	// (PIM:hash only when sync.hash is set). A Derive or Write failure is
+	// returned with *error and nothing is written.
 	static	status_t	WriteEvent(const char* directory, const char* name,
 							bool replace, const CalICalComponent& calendar,
 							const char* calendarName,
@@ -188,9 +185,8 @@ public:
 	// the file's PIM:href, PIM:hash or node is no longer expected (a pull
 	// replaced it): nothing is written then. A file with a PIM:account or a
 	// PIM:href keeps its sync attributes as they were (the base PIM:hash
-	// too) except that PIM:error goes and PIM:dirty is set; the mark is
-	// removed instead when the event has a PIM:href, had no PIM:error and
-	// the new content's hash equals PIM:hash. A file with neither (a local
+	// too) except that PIM:error goes and PIM:dirty is set. A file with
+	// neither (a local
 	// calendar) gets no PIM:* attribute. Every other attribute is kept.
 	static	status_t	SaveEventEdit(const entry_ref& ref,
 							const CalPimEventVersion& expected,

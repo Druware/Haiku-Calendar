@@ -17,8 +17,9 @@
 // identity (and moves the file back for a calendar change); redo saves the
 // content after it. The version a replay expects is the one this stack's
 // writer left the file in, so consecutive edits of one event replay in
-// order, while a daemon pull in between is a mismatch. A create is undone by
-// moving the new file to the Trash and redone by moving it back; a delete
+// order, while a rewrite by another program in between is a mismatch. A
+// create is undone by moving the new file to the Trash and redone by
+// moving it back; a delete
 // the other way round. An entry is dropped when its replay is refused with
 // B_MISMATCHED_VALUES (the file was replaced since) or the file is gone
 // (B_ENTRY_NOT_FOUND); after any other failure it stays where it was and

@@ -44,9 +44,7 @@ class CalClock;
 class CalEventIo;
 class CalEventWriter;
 class CalLocale;
-class CalNudgeSink;
 class CalSourceModel;
-class CalSyncNudge;
 class CalUndoStack;
 class CalZone;
 struct EventWindowContext;
@@ -54,19 +52,14 @@ struct EventWindowContext;
 
 // Dev builds only (release builds accept no option and ignore arguments
 // that start with "--"):
-//   --calendar-root <dir>   absolute; instead of CalChooseRoot's root
-//   --settings-dir <dir>    absolute; calendar.settings (and the daemon's
-//                           accounts) here instead of
+//   --calendar-root <dir>   absolute; instead of ~/Calendar (CalLocalRoot)
+//   --settings-dir <dir>    absolute; calendar.settings here instead of
 //                           CalPaths::SettingsDirectory
-//   --daemon <signature>    the sync nudge's address (kCalDaemonSignature)
 // Other arguments are files to open, in every build.
 struct EventOptions {
-								EventOptions();
-
 	BStringList					files;
 	BString						calendarRoot;
 	BString						settingsDir;
-	BString						daemonSignature;
 };
 
 
@@ -130,16 +123,12 @@ private:
 			BPath				fRoot;
 			BPath				fSettingsDirectory;
 			bool				fAskBeforeDelete;	// this session
-			bool				fAccountCalendars;	// CalChooseRoot; true with
-											// --calendar-root
 			CalZone*			fZone;
 			CalClock*			fClock;
 			CalLocale*			fLocale;
 			CalSourceModel*		fSources;
-			CalNudgeSink*		fSyncSink;
 			BLooper*			fIo;
 			CalEventWriter*		fWriter;
-			CalSyncNudge*		fNudge;
 			CalUndoStack*		fUndo;
 			CalEventIo*			fEventIo;
 			int32				fOpen;			// windows and alerts

@@ -37,8 +37,7 @@ namespace {
 // The context menu's own messages (string "key", int32 "colour").
 enum {
 	kMsgMenuShowOnly	= 'SbmO',
-	kMsgMenuColour		= 'SbmC',
-	kMsgMenuSync		= 'SbmS'
+	kMsgMenuColour		= 'SbmC'
 };
 
 
@@ -311,21 +310,6 @@ SidebarView::SetColour(const char* key, int32 colourIndex)
 }
 
 
-status_t
-SidebarView::SyncNow(const char* key)
-{
-	CalendarListItem* item = FindItem(key);
-	if (item == NULL)
-		return B_NAME_NOT_FOUND;
-	if (item->Source().IsLocal())
-		return B_NOT_ALLOWED;
-	BMessage message(kSidebarMsgSync);
-	message.AddString(kSidebarFieldKey, key);
-	_Post(&message);
-	return B_OK;
-}
-
-
 CalendarListItem*
 SidebarView::FindItem(const char* key) const
 {
@@ -379,13 +363,6 @@ SidebarView::ShowContextMenu(const char* key, BPoint screenWhere)
 	}
 	colours->SetTargetForItems(this);
 	menu->AddItem(colours);
-
-	if (!item->Source().IsLocal()) {
-		menu->AddSeparatorItem();
-		BMessage* sync = new BMessage(kMsgMenuSync);
-		sync->AddString(kSidebarFieldKey, key);
-		menu->AddItem(new BMenuItem(B_TRANSLATE("Sync now"), sync));
-	}
 	menu->SetTargetForItems(this);
 	menu->Go(screenWhere, true, false, true);
 }
@@ -410,9 +387,6 @@ SidebarView::MessageReceived(BMessage* message)
 			break;
 		case kMsgMenuColour:
 			SetColour(key, message->GetInt32(kSidebarFieldColour, -1));
-			break;
-		case kMsgMenuSync:
-			SyncNow(key);
 			break;
 		default:
 			BView::MessageReceived(message);

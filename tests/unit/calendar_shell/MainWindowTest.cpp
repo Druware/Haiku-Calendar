@@ -22,7 +22,6 @@
 #include <StringView.h>
 #include <TextControl.h>
 
-#include "../../../src/calendar/model/CalDaemon.h"
 #include <HaikuCalendar/PimTypes.h>
 
 #include "UnitTest.h"
@@ -202,9 +201,9 @@ TEST(MainWindowLaysOutAtFontSizes)
 				bad[j].c_str());
 		CHECK(bad.empty());
 		const char* const expected[] = {
-			kUiMainMenuBar, kUiMainCalendarNew, kUiMainCalendarSync,
-			kUiMainCalendarQuit, kUiMainViewDay, kUiMainViewWeek,
-			kUiMainViewMonth, kUiMainViewYear, kUiMainViewToday,
+			kUiMainMenuBar, kUiMainCalendarNew, kUiMainCalendarQuit,
+			kUiMainViewDay, kUiMainViewWeek, kUiMainViewMonth, kUiMainViewYear,
+			kUiMainViewToday,
 			kUiMainViewPrevious, kUiMainViewNext, kUiMainViewSidebar,
 			kUiMainViewFind, kUiMainToolbarSidebar, kUiMainToolbarPrevious,
 			kUiMainToolbarNext, kUiMainToolbarToday, kUiMainToolbarTitle,
@@ -436,11 +435,10 @@ TEST(MainWindowMenusCarryTheShortcuts)
 		const char*	name;
 		char		key;
 	} const expected[] = {
-		{ kUiMainCalendarNew, 'N' }, { kUiMainCalendarSync, 'R' },
-		{ kUiMainCalendarQuit, 'Q' }, { kUiMainViewDay, '1' },
-		{ kUiMainViewWeek, '2' }, { kUiMainViewMonth, '3' },
-		{ kUiMainViewYear, '4' }, { kUiMainViewToday, 'T' },
-		{ kUiMainViewPrevious, B_LEFT_ARROW },
+		{ kUiMainCalendarNew, 'N' }, { kUiMainCalendarQuit, 'Q' },
+		{ kUiMainViewDay, '1' }, { kUiMainViewWeek, '2' },
+		{ kUiMainViewMonth, '3' }, { kUiMainViewYear, '4' },
+		{ kUiMainViewToday, 'T' }, { kUiMainViewPrevious, B_LEFT_ARROW },
 		{ kUiMainViewNext, B_RIGHT_ARROW }, { kUiMainViewFind, 'F' }
 	};
 	CHECK(rig.Locked([&]() {
@@ -723,8 +721,6 @@ TEST(MainWindowSidebarColoursAndNewCalendars)
 			CalSettings::kColourCount), B_BAD_VALUE);
 		CHECK_STATUS(sidebar->SetColour("Work/Nothing", 1),
 			B_NAME_NOT_FOUND);
-		// Sync now is for synced calendars only.
-		CHECK_STATUS(sidebar->SyncNow("Home/Family"), B_NOT_ALLOWED);
 	}));
 	CHECK(sync(rig));
 	CHECK(rig.settings.HasColourOverride("Work/Team"));
@@ -802,34 +798,6 @@ TEST(MainWindowSidebarToggle)
 }
 
 
-TEST(MainWindowSyncNow)
-{
-	ShellRig rig;
-	CHECK(rig.Make("sync"));
-	CHECK(rig.Open());
-	CHECK(invoke_item(rig, kUiMainCalendarSync));
-	CHECK_EQ(rig.sink.sent.size(), (size_t)1);
-	const BMessage& sent = rig.sink.sent[0];
-	CHECK_EQ(sent.what, (uint32)kCalDaemonMsgCheckNow);
-	CHECK_EQ(sent.GetInt32("service", -1), (int32)kCalDaemonServiceCalendar);
-	CHECK(sent.GetBool("manual", false));
-	CHECK(!sent.HasString("account"));
-	WindowState now;
-	CHECK(state(rig, &now));
-	CHECK(now.status.FindFirst("Sync requested") == 0);
-
-	// The daemon is not running: the status line says so.
-	rig.sink.answer = B_BAD_VALUE;
-	CHECK(rig.Locked([&]() {
-		CHECK_STATUS(rig.window->Sidebar()->SyncNow("Work/Team"), B_OK);
-	}));
-	CHECK(sync(rig));
-	CHECK_EQ(rig.sink.sent.size(), (size_t)2);
-	CHECK(state(rig, &now));
-	CHECK(now.status.FindFirst("The mail daemon is not running") == 0);
-}
-
-
 TEST(MainWindowStatusLine)
 {
 	CHECK_STR_EQ(MainWindow::SyncStatusText(1000, 0).String(),
@@ -860,11 +828,10 @@ TEST(MainWindowStatusLine)
 	CHECK(now.status.FindFirst("Synced 1 hour ago") == 0);
 	CHECK(now.status.FindFirst("not synced yet") < 0);
 
-	// Beyond the daemon's 180 days ahead.
+	// No note on how far ahead events are synced.
 	CHECK(post(rig, show_date(kToday.AddDays(200))));
 	CHECK(state(rig, &now));
-	CHECK(now.status.FindFirst("Events this far ahead are not synced yet")
-		>= 0);
+	CHECK(now.status.FindFirst("this far ahead") < 0);
 
 	// Only the local calendar shown: no sync line, no window note.
 	CHECK(rig.Locked([&]() {

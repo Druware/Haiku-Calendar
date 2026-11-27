@@ -14,9 +14,8 @@
 // the sync identity and the base PIM:hash, sets PIM:dirty and refuses with
 // B_MISMATCHED_VALUES when a pull replaced the file since it was loaded and
 // with B_NOT_ALLOWED for a PIM:readonly series file), a create is
-// CreateLocalEvent with no account id (the daemon's scan stamps an event of
-// a synced calendar and uploads it), a delete is MoveToTrash (the daemon
-// finds the file there by its identity). WriteEvent is never called. No
+// CreateLocalEvent with no account id, a delete is MoveToTrash (the file
+// keeps its identity there). WriteEvent is never called. No
 // write changes a file name, except that an event of a local calendar (no
 // PIM:* identity) moved to another calendar gets a unique name there.
 

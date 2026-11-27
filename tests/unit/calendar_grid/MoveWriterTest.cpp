@@ -6,11 +6,11 @@
 
 // The write of a committed drag (CalGridMoveWriter, package CA-7; sections
 // 4.3 to 4.6 of docs/design/calendar-app.md) on scratch event files written
-// as the daemon's pull writes them: the moved times reach the file through
+// as a sync writes them: the moved times reach the file through
 // CalEventWriter (the sync identity and the base hash kept, PIM:dirty set,
-// the name kept), the write is on the undo stack and the daemon is nudged
-// once per interval; a timed event made all-day and back; a PIM:readonly
-// series file is refused with nothing written, recorded or sent; a missing
+// the name kept) and the write is on the undo stack; a timed event made
+// all-day and back; a PIM:readonly series file is refused with nothing
+// written or recorded; a missing
 // file is an error with nothing recorded; and kCalMsgMoveEvent reads back.
 
 
@@ -23,7 +23,6 @@
 #include "../../../src/calendar/model/CalClock.h"
 #include "../../../src/calendar/model/CalEventWriter.h"
 #include "../../../src/calendar/model/CalMove.h"
-#include "../../../src/calendar/model/CalSyncNudge.h"
 #include "../../../src/calendar/model/CalTime.h"
 #include "../../../src/calendar/model/CalUndo.h"
 #include "../../../src/calendar/ui/TimeGridView.h"
@@ -42,31 +41,11 @@ contains(const std::string& text, const char* part)
 }
 
 
-class CountingSink : public CalNudgeSink {
-public:
-	CountingSink()
-		:
-		sent(0)
-	{
-	}
-
-	virtual status_t Send(BMessage* /*message*/)
-	{
-		sent++;
-		return B_OK;
-	}
-
-	int32	sent;
-};
-
-
 struct Rig {
 	CalFixedZone		zone;
 	CalFixedClock		clock;
 	CalEventWriter		writer;
 	CalUndoStack		undo;
-	CountingSink		sink;
-	CalSyncNudge		nudge;
 	CalGridMoveWriter	mover;
 
 	Rig()
@@ -75,8 +54,7 @@ struct Rig {
 		clock(kEdNoon),
 		writer(zone, clock),
 		undo(writer),
-		nudge(clock, sink),
-		mover(writer, undo, nudge, zone)
+		mover(writer, undo, zone)
 	{
 	}
 };
@@ -98,12 +76,9 @@ TEST(MoveWriterMovesATimedEvent)
 	CalMoveTimes times(kEdNoon + 86400 + 1800, kEdNoon + 86400 + 1800 + 3600,
 		false);
 	CalWriteResult result;
-	int64 delay = -2;
 	BString error;
-	CHECK_STATUS(rig.mover.Commit(ed_ref(path), times, &result, &delay,
-		&error), B_OK);
-	CHECK_EQ(delay, (int64)0);
-	CHECK_EQ(rig.sink.sent, (int32)1);
+	CHECK_STATUS(rig.mover.Commit(ed_ref(path), times, &result, &error),
+		B_OK);
 	CHECK(error.IsEmpty());
 	CHECK_EQ(result.kind, (int32)CAL_WRITE_EDIT);
 
@@ -153,17 +128,11 @@ TEST(MoveWriterMakesAnEventAllDayAndBack)
 
 	// Dropped in the grid again: one hour at 14:15 on Friday.
 	CalMoveTimes timed(1794579300, 1794579300 + 3600, false);
-	int64 delay = -2;
-	CHECK_STATUS(rig.mover.Commit(ed_ref(path), timed, NULL, &delay),
-		B_OK);
+	CHECK_STATUS(rig.mover.Commit(ed_ref(path), timed), B_OK);
 	content = ed_content(path);
 	CHECK(contains(content, "DTSTART:20261113T141500Z"));
 	CHECK(contains(content, "DTEND:20261113T151500Z"));
 	CHECK(!contains(content, "VALUE=DATE"));
-	// The second write inside the interval is folded into a later nudge.
-	CHECK(delay > 0);
-	CHECK_EQ(rig.sink.sent, (int32)1);
-	CHECK(rig.nudge.Pending());
 	CHECK_EQ(rig.undo.CountUndo(), (int32)2);
 	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_HREF), std::string(kEdHref));
 	CHECK_EQ(ed_entries(dir).size(), (size_t)1);
@@ -180,16 +149,11 @@ TEST(MoveWriterRefusesAViewOnlyEvent)
 	std::string original = ed_content(path);
 	Rig rig;
 	CalMoveTimes times(kEdNoon + 3600, kEdNoon + 7200, false);
-	int64 delay = 0;
-	CHECK_STATUS(rig.mover.Commit(ed_ref(path), times, NULL, &delay),
-		B_NOT_ALLOWED);
-	CHECK_EQ(delay, (int64)-1);
+	CHECK_STATUS(rig.mover.Commit(ed_ref(path), times), B_NOT_ALLOWED);
 	CHECK_EQ(ed_content(path), original);
 	CHECK(!ed_has_attr(path, CAL_ATTR_PIM_DIRTY));
 	CHECK_EQ(ed_attr_number(path, "CAL:start"), kEdNoon);
 	CHECK(!rig.undo.CanUndo());
-	CHECK_EQ(rig.sink.sent, (int32)0);
-	CHECK(!rig.nudge.Pending());
 	remove_scratch("calendar-grid-readonly");
 }
 
@@ -200,12 +164,9 @@ TEST(MoveWriterReportsAMissingFile)
 	Rig rig;
 	entry_ref ref = ed_ref(dir + "/gone.ics");
 	CalMoveTimes times(kEdNoon, kEdNoon + 3600, false);
-	int64 delay = 0;
-	status_t status = rig.mover.Commit(ref, times, NULL, &delay);
+	status_t status = rig.mover.Commit(ref, times);
 	CHECK(status != B_OK);
-	CHECK_EQ(delay, (int64)-1);
 	CHECK(!rig.undo.CanUndo());
-	CHECK_EQ(rig.sink.sent, (int32)0);
 	CHECK(ed_entries(dir).empty());
 	remove_scratch("calendar-grid-missing");
 }

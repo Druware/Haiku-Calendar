@@ -22,7 +22,6 @@
 #include <StringView.h>
 
 #include <HaikuCalendar/PimFiles.h>
-#include "../../../src/calendar/model/CalDaemon.h"
 
 #include "UnitTest.h"
 
@@ -121,34 +120,6 @@ EdtRecorder::Count(uint32 what)
 }
 
 
-// #pragma mark - EdtNudgeSink
-
-
-EdtNudgeSink::EdtNudgeSink()
-	:
-	fCount(0)
-{
-}
-
-
-status_t
-EdtNudgeSink::Send(BMessage* message)
-{
-	std::lock_guard<std::mutex> _(fLock);
-	if (message->what == kCalDaemonMsgCheckNow)
-		fCount++;
-	return B_OK;
-}
-
-
-int32
-EdtNudgeSink::Count()
-{
-	std::lock_guard<std::mutex> _(fLock);
-	return fCount;
-}
-
-
 // #pragma mark - EdtQuerySource
 
 
@@ -216,7 +187,6 @@ EdtRig::EdtRig()
 	clock(kEdNoon),
 	sources(NULL),
 	writer(zone, clock),
-	nudge(clock, sink, 1),
 	undo(writer),
 	io(NULL),
 	handler(NULL),
@@ -229,7 +199,16 @@ EdtRig::EdtRig()
 
 EdtRig::~EdtRig()
 {
-	// The looper first: it uses the writer, the nudge and the undo stack.
+	// Windows a failed check left open go first, without QuitRequested:
+	// they use the zone, locale, sources and alert function of this rig.
+	for (size_t i = 0; i < fWindows.size(); i++) {
+		if (fWindows[i].LockTarget()) {
+			BLooper* window = NULL;
+			fWindows[i].Target(&window);
+			window->Quit();
+		}
+	}
+	// Then the looper: it uses the writer and the undo stack.
 	// A looper does not delete its handlers.
 	if (io != NULL && io->Lock())
 		io->Quit();
@@ -267,7 +246,7 @@ EdtRig::SetUp(const char* testName)
 	writer.SetTrashDirectory(trash.c_str());
 
 	io = new BLooper("cal:io");
-	handler = new CalEventIo(writer, zone, &nudge, &undo);
+	handler = new CalEventIo(writer, zone, &undo);
 	io->AddHandler(handler);
 	io->Run();
 	app = new EdtRecorder();
@@ -313,6 +292,7 @@ EdtRig::_Prepare(EventWindow* window)
 		return fAnswer;
 	});
 	window->Run();
+	fWindows.push_back(BMessenger(window));
 	return window;
 }
 
@@ -363,20 +343,6 @@ EdtRig::CountUndo()
 	int32 count = -1;
 	with_lock(io, [&]() { count = undo.CountUndo(); });
 	return count;
-}
-
-
-int32
-EdtRig::CountNudges()
-{
-	return sink.Count();
-}
-
-
-void
-EdtRig::AdvanceClock(int64 seconds)
-{
-	clock.Advance(seconds);
 }
 
 

@@ -6,4 +6,4 @@ This project is MIT licensed (see `LICENSE`). It follows the rules of the Enhanc
 
 None. `src/testhook` is a copy of the same author's Settings test hook from the Enhanced Mail repository, and `tests/harness`, `tests/support` and the `tools/` scripts are copies of that repository's; none of them is derived from third-party code.
 
-`src/libcal` is copied from the same author's Enhanced Mail repository (the event subset of `src/kit`, and `src/kit/oauth/Sha256.cpp`) at commit `c29f64a6ebf01fced53c8ee0645650b12e543071`, same license, with the `Em*` names renamed `Cal*`; its tests under `tests/unit/cal_lib` are copied from that repository's `tests/unit/pim` and `tests/unit/pim_store` likewise. None of it is derived from third-party code.
+`src/libcal` is copied from the same author's Enhanced Mail repository (the event subset of `src/kit`) at commit `c29f64a6ebf01fced53c8ee0645650b12e543071`, same license, with the `Em*` names renamed `Cal*`; its tests under `tests/unit/cal_lib` are copied from that repository's `tests/unit/pim` and `tests/unit/pim_store` likewise. None of it is derived from third-party code.

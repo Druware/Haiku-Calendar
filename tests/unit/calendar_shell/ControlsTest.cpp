@@ -12,11 +12,12 @@
 #include <InterfaceDefs.h>
 #include <Window.h>
 
+#include <HaikuCalendar/BuildConfig.h>
+
 #include "UnitTest.h"
 
 #include "ShellSupport.h"
 #include "../../../src/calendar/CalendarApp.h"
-#include "../../../src/calendar/model/CalDaemon.h"
 #include "../../../src/calendar/ui/CalendarListItem.h"
 #include "../../../src/calendar/ui/MiniMonthView.h"
 #include "../../../src/calendar/ui/SegmentedControl.h"
@@ -309,19 +310,18 @@ TEST(CalendarAppOptions)
 	CHECK_STATUS(CalendarApp::ParseOptions(1, plain, &options), B_OK);
 	CHECK(!options.testHook);
 	CHECK(!options.hasNow);
-	CHECK_STR_EQ(options.daemonSignature.String(), kCalDaemonSignature);
+	CHECK_STR_EQ(options.syncSignature.String(), kCalSyncSignature);
 
 	const char* all[] = { "Calendar", "--test-hook",
 		"--calendar-root", "/tmp/cal", "--settings-dir", "/tmp/set",
-		"--daemon", "application/x-vnd.test-daemon", "--now",
-		"2026-11-10T10:20:00Z", "--zone", "+01:30", "invite.ics" };
+		"--now", "2026-11-10T10:20:00Z", "--zone", "+01:30",
+		"--sync", "application/x-vnd.test-sync", "invite.ics" };
 	CalendarOptions parsed;
 	CHECK_STATUS(CalendarApp::ParseOptions(13, all, &parsed), B_OK);
+	CHECK_STR_EQ(parsed.syncSignature.String(), "application/x-vnd.test-sync");
 	CHECK(parsed.testHook);
 	CHECK_STR_EQ(parsed.calendarRoot.String(), "/tmp/cal");
 	CHECK_STR_EQ(parsed.settingsDir.String(), "/tmp/set");
-	CHECK_STR_EQ(parsed.daemonSignature.String(),
-		"application/x-vnd.test-daemon");
 	CHECK(parsed.hasNow);
 	CHECK_EQ(parsed.now, kShellNow);
 	CHECK_STR_EQ(parsed.zone.String(), "+01:30");
@@ -331,6 +331,9 @@ TEST(CalendarAppOptions)
 		const char*	argv[3];
 	} const bad[] = {
 		{ 2, { "x", "--bogus" } },
+		{ 3, { "x", "--daemon", "application/x-test" } },
+		{ 2, { "x", "--sync" } },
+		{ 3, { "x", "--sync", "" } },
 		{ 2, { "x", "--calendar-root" } },
 		{ 3, { "x", "--calendar-root", "" } },
 		{ 3, { "x", "--calendar-root", "relative/dir" } },

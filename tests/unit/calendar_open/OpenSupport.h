@@ -40,7 +40,6 @@
 #include "../../../src/calendar/model/CalEventWriter.h"
 #include "../../../src/calendar/model/CalImport.h"
 #include "../../../src/calendar/model/CalSources.h"
-#include "../../../src/calendar/model/CalSyncNudge.h"
 #include "../../../src/calendar/model/CalTime.h"
 #include "../../../src/calendar/model/CalUndo.h"
 #include "../../../src/calendar/ui/EventWindow.h"
@@ -111,26 +110,11 @@ private:
 };
 
 
-class OpnNudgeSink : public CalNudgeSink {
-public:
-								OpnNudgeSink();
-
-	virtual	status_t			Send(BMessage* message);
-
-			int32				Count();
-
-private:
-			std::mutex			fLock;
-			int32				fCount;
-};
-
-
 // One test's world: a scratch root with the account "Work" holding the
 // synced calendar "Calendar" and the local calendar "Home", a downloads
 // directory outside it, the source model, a fixed zone (UTC+1), clock and
 // the en_GB-like fake locale, the cal:io looper with a CalEventIo, its
-// writer, undo stack and nudge (interval 1 s), and a recorder for the
-// application.
+// writer and undo stack, and a recorder for the application.
 class OpnRig {
 public:
 								OpnRig();
@@ -154,8 +138,6 @@ public:
 			CalFixedClock		clock;
 			CalSourceModel*		sources;
 			CalEventWriter		writer;
-			OpnNudgeSink		sink;
-			CalSyncNudge		nudge;
 			CalUndoStack		undo;
 			BLooper*			io;
 			CalEventIo*			handler;

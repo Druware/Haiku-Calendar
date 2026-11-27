@@ -20,10 +20,9 @@
 // and DTSTAMP now replace the file's, everything else of the VEVENT stays
 // (description, attendees, alarms, unknown properties), and
 // CalPimStore::CreateLocalEvent writes it with no account id into the
-// chosen calendar's directory, so the daemon's scan uploads it to a synced
-// calendar. The file itself is never copied. Refused, and never added: a
-// VEVENT with RRULE, RDATE or EXRULE (a series: neither the editor nor the
-// daemon's push handles repeat rules, sections 4.1 and Q5) or with
+// chosen calendar's directory. The file itself is never copied. Refused,
+// and never added: a VEVENT with RRULE, RDATE or EXRULE (a series: the
+// editor does not handle repeat rules, sections 4.1 and Q5) or with
 // RECURRENCE-ID (one instance of a series), and one Derive refuses (no
 // DTSTART, a time zone CalEventZones does not know, an end before the
 // start). VTODO, VJOURNAL and the other components are not events and are

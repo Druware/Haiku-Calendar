@@ -4,96 +4,25 @@
  */
 
 
-// Local mode (model/CalMode.h): only an enabled account with its calendar
-// service enabled makes the apps use the daemon's tree; a local root gets
-// a calendar when it has none; and the event window hides its calendar
-// menu when there are no account calendars.
+// The calendar root (model/CalRoot.h): a root gets a calendar when it has
+// none, and CalLocalRoot is ~/Calendar and never reads the old daemon tree
+// (~/calendar, dev builds ~/calendar-dev; standalone-calendar.md 3.3).
 
 
-#include <File.h>
-#include <Message.h>
+#include <vector>
 
-#include "../../../src/calendar/model/CalMode.h"
+#include <Directory.h>
+#include <Entry.h>
+#include <FindDirectory.h>
+#include <Path.h>
+
+#include "../../../src/calendar/model/CalRoot.h"
+#include "../../../src/calendar/model/CalSources.h"
 #include "EditorSupport.h"
 #include "UnitTest.h"
 
 
-namespace {
-
-
-// The daemon's account archive (EmAccount::Archive) with what the check
-// reads: bool "enabled" and the "mail_in" and "calendar" services.
-BMessage
-account(bool enabled, bool mailIn, bool calendar)
-{
-	BMessage services;
-	BMessage service;
-	service.AddBool("enabled", mailIn);
-	services.AddMessage("mail_in", &service);
-	service.MakeEmpty();
-	service.AddBool("enabled", calendar);
-	services.AddMessage("calendar", &service);
-	BMessage archive;
-	archive.AddInt32("format", 1);
-	archive.AddString("id", "id");
-	archive.AddBool("enabled", enabled);
-	archive.AddMessage("services", &services);
-	return archive;
-}
-
-
-bool
-write_account(const std::string& path, const BMessage& archive)
-{
-	BFile file(path.c_str(), B_WRITE_ONLY | B_CREATE_FILE | B_ERASE_FILE);
-	return file.InitCheck() == B_OK && archive.Flatten(&file) == B_OK;
-}
-
-
-}	// namespace
-
-
-TEST(ModeAccountSyncsCalendars)
-{
-	CHECK(!CalAccountSyncsCalendars(BMessage()));
-	CHECK(!CalAccountSyncsCalendars(account(true, true, false)));
-	CHECK(CalAccountSyncsCalendars(account(true, false, true)));
-	CHECK(!CalAccountSyncsCalendars(account(false, false, true)));
-	// "enabled" absent: enabled, as the daemon reads it.
-	BMessage noFlag = account(true, false, true);
-	noFlag.RemoveName("enabled");
-	CHECK(CalAccountSyncsCalendars(noFlag));
-}
-
-
-TEST(ModeDaemonSyncsCalendars)
-{
-	std::string settings = reset_scratch("mode-settings");
-	CHECK(!settings.empty());
-	CHECK(!CalDaemonSyncsCalendars(settings.c_str()));
-
-	std::string accounts = settings + "/accounts";
-	CHECK(ed_make_dir(accounts));
-	CHECK(write_account(accounts + "/mail.account", account(true, true,
-		false)));
-	CHECK(write_account(accounts + "/off.account", account(false, false,
-		true)));
-	// Not account files: a temporary, another suffix, no message.
-	CHECK(write_account(accounts + "/.work.account.tmp-1", account(true,
-		false, true)));
-	CHECK(write_account(accounts + "/work.account.corrupt", account(true,
-		false, true)));
-	CHECK(write_file(accounts + "/bad.account", "not a message"));
-	CHECK(!CalDaemonSyncsCalendars(settings.c_str()));
-
-	CHECK(write_account(accounts + "/work.account", account(true, false,
-		true)));
-	CHECK(CalDaemonSyncsCalendars(settings.c_str()));
-	remove_scratch("mode-settings");
-}
-
-
-TEST(ModeEnsureLocalCalendar)
+TEST(RootEnsureLocalCalendar)
 {
 	std::string root = reset_scratch("mode-root") + "/Calendar";
 	CHECK_STATUS(CalEnsureLocalCalendar(root.c_str()), B_OK);
@@ -106,25 +35,54 @@ TEST(ModeEnsureLocalCalendar)
 	CHECK(ed_make_dir(other + "/Home/Family"));
 	CHECK_STATUS(CalEnsureLocalCalendar(other.c_str()), B_OK);
 	CHECK(!path_exists(other + "/Local"));
+	remove_scratch("mode-root");
+	remove_scratch("mode-other");
 }
 
 
-TEST(ModeLocalHidesCalendarMenu)
+// A calendar in each old tree (made for the test when the tree is missing,
+// left alone when it exists): CalLocalRoot answers ~/Calendar, which lists
+// a calendar of its own and none of the old trees'.
+TEST(RootLocalRootNeverReadsTheOldTree)
 {
-	EdtRig rig;
-	CHECK(rig.SetUp("mode-editor"));
-	EventWindow* shown = rig.OpenNew(kEdNoon, kEdNoon + 3600);
-	CHECK(edt_visible(shown, kUiEventCalendar));
-	edt_close(shown);
+	BPath home;
+	CHECK_STATUS(find_directory(B_USER_DIRECTORY, &home), B_OK);
+	static const char* const kOldRoots[] = { "calendar", "calendar-dev" };
+	static const char* const kMarker = "RootTestAccount/RootTestCalendar";
+	std::vector<std::string> made;
+	for (size_t i = 0; i < sizeof(kOldRoots) / sizeof(kOldRoots[0]); i++) {
+		std::string old = std::string(home.Path()) + "/" + kOldRoots[i];
+		if (!path_exists(old))
+			made.push_back(old);
+		CHECK(ed_make_dir(old));
+		CHECK(ed_make_dir(old + "/RootTestAccount"));
+		CHECK(ed_make_dir(old + "/" + kMarker));
+	}
+	std::string local = std::string(home.Path()) + "/Calendar";
+	bool hadLocal = path_exists(local);
 
-	EventWindowContext context = rig.Context();
-	context.accountCalendars = false;
-	rig.UseContext(context);
-	EventWindow* window = rig.OpenNew(kEdNoon, kEdNoon + 3600);
-	CHECK(!edt_visible(window, kUiEventCalendar));
-	// The event still goes to the default calendar.
-	edt_set_text(window, kUiEventTitle, "Planning");
-	CHECK(edt_click(window, kUiEventSave));
-	CHECK(edt_wait_closed(window));
-	CHECK(path_exists(rig.synced + "/2026-11-10 Planning.ics"));
+	BPath root;
+	CHECK_STATUS(CalLocalRoot(&root), B_OK);
+	CHECK_EQ(std::string(root.Path()), local);
+	CalSourceModel sources(root.Path());
+	CHECK_STATUS(sources.Rescan(), B_OK);
+	std::vector<CalSource> list;
+	sources.GetSources(&list);
+	CHECK(!list.empty());
+	for (size_t i = 0; i < list.size(); i++)
+		CHECK(list[i].key != kMarker);
+
+	// Only what this test made goes.
+	for (size_t i = 0; i < sizeof(kOldRoots) / sizeof(kOldRoots[0]); i++) {
+		std::string old = std::string(home.Path()) + "/" + kOldRoots[i];
+		BEntry((old + "/" + kMarker).c_str()).Remove();
+		BEntry((old + "/RootTestAccount").c_str()).Remove();
+	}
+	for (size_t i = 0; i < made.size(); i++)
+		BEntry(made[i].c_str()).Remove();
+	if (!hadLocal) {
+		BEntry((local + "/Local/Calendar").c_str()).Remove();
+		BEntry((local + "/Local").c_str()).Remove();
+		BEntry(local.c_str()).Remove();
+	}
 }

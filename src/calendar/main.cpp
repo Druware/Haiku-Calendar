@@ -4,8 +4,7 @@
  */
 
 
-// Calendar: the Calendar application of the Enhanced Mail
-// Daemon (docs/design/calendar-app.md).
+// Calendar: the Calendar application (docs/design/calendar-app.md).
 
 
 #include "CalendarApp.h"

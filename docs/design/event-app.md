@@ -1,5 +1,7 @@
 # Calendar Icons and the Event Application
 
+Superseded in part by `standalone-calendar.md`: the Calendar and Event no longer have a daemon mode. They always work on local files in `~/Calendar`; the old `~/calendar` tree is not read. There is no sync nudge, no "Sync now" item and no `--daemon` option, and every text that named the daemon, the server or `emctl` was reworded (section 4 there). The daemon passages below are kept as history.
+
 Copied on 2026-11-17 from Parts B and C (sections 3 to 6) of `docs/design/note-event-apps.md` of the Enhanced Mail repository, when the Calendar and Event applications moved here; the section numbers are kept, so references to note-event-apps.md 3.x to 6.x in the sources resolve here. Part A (the Note application) stays in that repository.
 
 ## 3. Part B: Calendar button icons

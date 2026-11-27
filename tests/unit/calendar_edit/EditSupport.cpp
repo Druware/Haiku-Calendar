@@ -10,6 +10,8 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include <functional>
+
 #include <Directory.h>
 #include <Node.h>
 #include <Path.h>
@@ -68,7 +70,9 @@ ed_written(const CalICalComponent& calendar)
 BString
 ed_hash(const std::string& text)
 {
-	return CalPimStore::ContentHash(text.data(), text.size());
+	BString hash("hash-");
+	hash << (uint64)std::hash<std::string>()(text);
+	return hash;
 }
 
 
@@ -76,9 +80,11 @@ namespace {
 
 
 CalPimSyncAttributes
-pulled_sync(bool readonly, const char* etag)
+pulled_sync(bool readonly, const char* etag,
+	const CalICalComponent& calendar)
 {
 	CalPimSyncAttributes sync;
+	sync.hash = ed_hash(ed_written(calendar));
 	sync.account = kEdAccount;
 	sync.href = kEdHref;
 	sync.etag = etag;
@@ -116,7 +122,8 @@ ed_store_synced(const std::string& dir, const char* name,
 	CalPimWritten written;
 	BString error;
 	if (CalPimStore::WriteEvent(dir.c_str(), name, false, calendar, "Calendar",
-			pulled_sync(readonly, kEdEtag), &written, &error) != B_OK) {
+			pulled_sync(readonly, kEdEtag, calendar), &written, &error)
+			!= B_OK) {
 		printf("    WriteEvent: %s\n", error.String());
 		return "";
 	}
@@ -147,7 +154,8 @@ ed_simulate_pull(const std::string& path, const std::string& text)
 	CalPimWritten written;
 	BString error;
 	return CalPimStore::WriteEvent(dir.c_str(), name.c_str(), true, calendar,
-		"Calendar", pulled_sync(false, "ck-ed-2"), &written, &error) == B_OK;
+		"Calendar", pulled_sync(false, "ck-ed-2", calendar), &written,
+		&error) == B_OK;
 }
 
 

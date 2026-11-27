@@ -14,7 +14,7 @@ CAL_GRID_SOURCES := model/CalTime.cpp model/CalClock.cpp \
 	model/CalLocale.cpp model/CalEvent.cpp model/CalEventReader.cpp \
 	model/CalSources.cpp model/CalQuery.cpp model/CalEventStore.cpp \
 	model/CalSettings.cpp model/CalEventDraft.cpp model/CalEventWriter.cpp \
-	model/CalMove.cpp model/CalUndo.cpp model/CalSyncNudge.cpp \
+	model/CalMove.cpp model/CalUndo.cpp \
 	layout/EventPacking.cpp layout/CalGridLayout.cpp layout/MonthLayout.cpp \
 	layout/MiniMonthLayout.cpp layout/YearLayout.cpp layout/HitTest.cpp \
 	ui/TimeGridView.cpp

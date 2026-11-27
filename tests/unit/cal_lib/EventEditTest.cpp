@@ -20,6 +20,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -109,10 +110,14 @@ written_text(const CalICalComponent& calendar)
 }
 
 
+// The PIM:hash store_synced_event stores, as a sync would (the library
+// computes none).
 BString
 hash_of(const std::string& text)
 {
-	return CalPimStore::ContentHash(text.data(), text.size());
+	BString hash("hash-");
+	hash << (uint64)std::hash<std::string>()(text);
+	return hash;
 }
 
 
@@ -134,6 +139,7 @@ store_synced_event(const std::string& dir, const char* name,
 	sync.modified = kEvNoon;
 	sync.synthesised = true;
 	sync.readonly = readonly;
+	sync.hash = hash_of(written_text(calendar));
 	CalPimWritten written;
 	BString error;
 	if (CalPimStore::WriteEvent(dir.c_str(), name, false, calendar,
@@ -401,10 +407,8 @@ TEST(EventEditPlainWriteEventLosesIdentity)
 	CHECK(!has_attr(attributes, CAL_ATTR_PIM_MODIFIED));
 	CHECK(!has_attr(attributes, CAL_ATTR_PIM_DIRTY));
 	CHECK(!has_attr(attributes, "CAL:last_modified"));
-	// The base hash is gone too: PIM:hash is the new content's.
-	CHECK_EQ(attr_text(attributes, CAL_ATTR_PIM_HASH),
-		std::string(hash_of(written_text(calendar_of("Lunch at one")))
-			.String()));
+	// The base hash is gone too.
+	CHECK(!has_attr(attributes, CAL_ATTR_PIM_HASH));
 	remove_scratch("pim-event-naive");
 }
 
@@ -425,12 +429,13 @@ TEST(EventEditDirtyRule)
 	CHECK(read_int32_attr(path, CAL_ATTR_PIM_DIRTY, &dirty));
 	CHECK_EQ(dirty, (int32)1);
 
-	// Restored to the uploaded version: the mark goes (the edit removed
-	// the old PIM:error): the daemon's scan sees an unchanged event.
+	// Restored to the uploaded version: still dirty (no content hash is
+	// computed to tell), the base hash kept.
 	CHECK_STATUS(CalPimStore::ReadEventVersion(ref_of(path), &version), B_OK);
 	CHECK_STATUS(CalPimStore::SaveEventEdit(ref_of(path), version,
 		calendar_of("Lunch"), kEvCalendar, &written, NULL), B_OK);
-	CHECK(!read_int32_attr(path, CAL_ATTR_PIM_DIRTY, &dirty));
+	CHECK(read_int32_attr(path, CAL_ATTR_PIM_DIRTY, &dirty));
+	CHECK_EQ(dirty, (int32)1);
 	std::string hash;
 	CHECK(read_string_attr(path, CAL_ATTR_PIM_HASH, &hash));
 	CHECK_EQ(hash, std::string(hash_of(server).String()));

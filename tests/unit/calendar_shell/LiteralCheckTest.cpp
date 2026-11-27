@@ -7,7 +7,10 @@
 // Localisation checks of the Calendar (section 5.8 of docs/design/
 // calendar-app.md): no user-visible string literal outside B_TRANSLATE in
 // the sources of src/calendar, and "make catkeys" writes the English key
-// file. The checker is the one of the settings_shell area.
+// file. The checker is the one of the settings_shell area. And the text
+// scan of standalone-calendar.md phase 2: no code (comments left out),
+// resource definition or catkey of the Calendar and Event names the mail
+// daemon, emctl or a server.
 
 
 #include <ctype.h>
@@ -164,6 +167,44 @@ find_literals(const std::string& name, const std::string& source)
 }
 
 
+// The words no code, resource or catkey may contain (any case).
+const char* const kForbiddenWords[] = {
+	"emctl", "daemon", "mail daemon", "server"
+};
+
+
+// Each of kForbiddenWords that text contains: "name: word" per finding.
+std::vector<std::string>
+find_words(const std::string& name, const std::string& text)
+{
+	std::string lower(text);
+	for (size_t i = 0; i < lower.size(); i++)
+		lower[i] = tolower((unsigned char)lower[i]);
+	std::vector<std::string> findings;
+	for (size_t w = 0; w < sizeof(kForbiddenWords) / sizeof(kForbiddenWords[0]);
+			w++) {
+		if (lower.find(kForbiddenWords[w]) != std::string::npos)
+			findings.push_back(name + ": " + kForbiddenWords[w]);
+	}
+	return findings;
+}
+
+
+// "make catkeys" of the application in src/<app> into output; the
+// command's result.
+CommandResult
+make_catkeys(const char* app, const std::string& output)
+{
+	// A make of its own, not a child of the running make's job server.
+	return run_command(
+		"env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL make -C "
+		+ shell_quote(std::string(EM_TOP_DIR) + "/src/" + app)
+		+ " catkeys TOP=" + shell_quote(EM_TOP_DIR)
+		+ " BUILD_DIR=" + shell_quote(EM_BUILD_DIR)
+		+ " CATKEYS_OUT=" + shell_quote(output));
+}
+
+
 void
 collect_sources(const std::string& directory, std::vector<std::string>* files)
 {
@@ -226,13 +267,7 @@ TEST(CalendarCatkeysTargetWritesTheEnglishKeys)
 	std::string directory = shell_scratch_dir("catkeys");
 	CHECK(!directory.empty());
 	std::string output = directory + "/en.catkeys";
-	// A make of its own, not a child of the running make's job server.
-	CommandResult result = run_command(
-		"env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL make -C "
-		+ shell_quote(std::string(EM_TOP_DIR) + "/src/calendar")
-		+ " catkeys TOP=" + shell_quote(EM_TOP_DIR)
-		+ " BUILD_DIR=" + shell_quote(EM_BUILD_DIR)
-		+ " CATKEYS_OUT=" + shell_quote(output));
+	CommandResult result = make_catkeys("calendar", output);
 	if (result.exitCode != 0)
 		fprintf(stderr, "%s\n", result.output.c_str());
 	CHECK_EQ(result.exitCode, 0);
@@ -248,6 +283,50 @@ TEST(CalendarCatkeysTargetWritesTheEnglishKeys)
 	CHECK(keys.find("\nShow only this calendar\tSidebarView\t\t"
 		"Show only this calendar\n") != std::string::npos);
 	// Strings of a call spread over several lines are collected too.
-	CHECK(keys.find("\nEvents this far ahead are not synced yet\t"
-		"MainWindow\t") != std::string::npos);
+	CHECK(keys.find("\nSearching may be slow: the calendar index is not set "
+		"up\tMainWindow\t") != std::string::npos);
+}
+
+
+TEST(CalendarTextsNameNoDaemonOrServer)
+{
+	CHECK(find_words("sample", "Sync with the Mail Daemon").size()
+		== (size_t)2);
+	CHECK(find_words("sample", "the SERVER").size() == (size_t)1);
+	CHECK(find_words("sample", "Use Calendar for calendar files").empty());
+
+	std::vector<std::string> findings;
+	const char* const kApps[] = { "calendar", "event" };
+	std::string directory = shell_scratch_dir("textscan");
+	CHECK(!directory.empty());
+	for (size_t a = 0; a < sizeof(kApps) / sizeof(kApps[0]); a++) {
+		std::string root = std::string(EM_TOP_DIR) + "/src/" + kApps[a];
+		std::vector<std::string> files;
+		collect_sources(root, &files);
+		CHECK(!files.empty());
+		for (size_t i = 0; i < files.size(); i++) {
+			std::vector<std::string> found = find_words(files[i],
+				strip_comments(shell_read_file(files[i])));
+			findings.insert(findings.end(), found.begin(), found.end());
+		}
+		std::string rdef = root + "/" + (a == 0 ? "Calendar" : "Event")
+			+ ".rdef.in";
+		std::string text = shell_read_file(rdef);
+		CHECK(!text.empty());
+		std::vector<std::string> found = find_words(rdef, text);
+		findings.insert(findings.end(), found.begin(), found.end());
+
+		std::string output = directory + "/" + kApps[a] + ".catkeys";
+		CommandResult result = make_catkeys(kApps[a], output);
+		if (result.exitCode != 0)
+			fprintf(stderr, "%s\n", result.output.c_str());
+		CHECK_EQ(result.exitCode, 0);
+		std::string keys = shell_read_file(output);
+		CHECK(!keys.empty());
+		found = find_words(output, keys);
+		findings.insert(findings.end(), found.begin(), found.end());
+	}
+	for (size_t i = 0; i < findings.size(); i++)
+		fprintf(stderr, "forbidden: %s\n", findings[i].c_str());
+	CHECK(findings.empty());
 }

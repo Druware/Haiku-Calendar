@@ -1,8 +1,8 @@
 name			haiku_calendar
 version			@PACKAGE_VERSION@
 architecture		@ARCH@
-summary			"Calendar and Event applications for the Enhanced Mail daemon"
-description		"Test package of the Calendar and Event applications (Druware). They show and edit the event files the Enhanced Mail daemon syncs into ~/calendar (or, without a calendar account, local files in ~/Calendar), and open .ics files. The Enhanced Mail kit is built in; the enhanced_mail package is optional. Read documentation/packages/haiku_calendar/TESTING.txt first."
+summary			"Calendar and Event applications"
+description		"Test package of the Calendar and Event applications (Druware). They show and edit the event files in ~/Calendar and open .ics files. They need no other Druware package. Read documentation/packages/haiku_calendar/TESTING.txt first."
 packager		"Druware <dru@druware.com>"
 vendor			"Druware"
 copyrights {
@@ -16,8 +16,8 @@ provides {
 	app:haiku_calendar = @PACKAGE_VERSION@
 	app:haiku_calendar_event = @PACKAGE_VERSION@
 }
-# libcal is linked statically: no other Druware package is required, so
-# the package installs on a machine without the mail daemon. haiku provides
+# libcal is linked statically: no other Druware package is required.
+# haiku provides
 # the system libraries the programs link (libbe, libtracker).
 requires {
 	haiku >= r1~beta6_hrev60072_799

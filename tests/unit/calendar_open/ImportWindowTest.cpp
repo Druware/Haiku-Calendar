@@ -6,7 +6,7 @@
 
 // The import window (ImportWindow, package CA-12, section 5.5): the
 // read-only preview of a file's events, "Add to calendar" through the
-// cal:io handler (creates on the undo stack, the sync nudge, the messages
+// cal:io handler (creates on the undo stack, the messages
 // to the application), the refusals and a failed add.
 
 
@@ -116,9 +116,6 @@ TEST(ImportWindowPreviewsAndAdds)
 		} else if (messages[i].what == kEventWindowMsgCalendarUsed)
 			CHECK_STR_EQ(messages[i].GetString("key", ""), synced.String());
 	}
-	// One nudge for both writes.
-	CHECK(wait_until([&]() { return rig.sink.Count() >= 1; }));
-	CHECK_EQ(rig.sink.Count(), 1);
 }
 
 

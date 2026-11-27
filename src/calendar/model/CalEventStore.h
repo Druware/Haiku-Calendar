@@ -28,7 +28,7 @@
 // kCoalesceDelay and applied as one batch: a removal by node, a creation,
 // a rename and an attribute change by reading the file again. A file that
 // arrives under the name of another node held for it replaces that node
-// (the daemon's rewrite is a new node under the same name; the old node's
+// (a rewrite of the file is a new node under the same name; the old node's
 // removal may come later or never). The batch's notification counts keys
 // added, removed and changed, so a removal of the old node and the arrival
 // of the new one for the same CalKey is one change: the selection, an open

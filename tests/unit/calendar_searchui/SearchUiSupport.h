@@ -46,7 +46,6 @@
 #include "../../../src/calendar/model/CalQuery.h"
 #include "../../../src/calendar/model/CalSettings.h"
 #include "../../../src/calendar/model/CalSources.h"
-#include "../../../src/calendar/model/CalSyncNudge.h"
 #include "../../../src/calendar/model/CalTime.h"
 #include "../../../src/calendar/ui/SearchResultsView.h"
 
@@ -179,12 +178,6 @@ private:
 };
 
 
-class SuiSink : public CalNudgeSink {
-public:
-	virtual	status_t		Send(BMessage* message);
-};
-
-
 // Sets the size of be_plain_font for the windows built while it lives.
 class SuiFontSize {
 public:
@@ -253,7 +246,6 @@ struct SuiRig {
 			CalSettings		settings;
 			CalContext		context;
 			SuiFactory		factory;
-			SuiSink			sink;
 			SuiRecorder*	application;
 			MainWindow*		window;
 };

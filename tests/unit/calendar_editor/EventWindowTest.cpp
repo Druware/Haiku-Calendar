@@ -15,7 +15,7 @@
 // stale save shows the bar and Keep my version / Reload; a push that only
 // moved the sync attributes is taken silently; a live batch reloads an
 // unchanged draft and shows the bar over a changed one; a failed write is
-// shown inline and the draft is kept; the sync nudge and the undo stack.
+// shown inline and the draft is kept; the undo stack.
 
 
 #include <NodeMonitor.h>
@@ -235,13 +235,12 @@ TEST(EditorNewEventSavesFile)
 	CHECK(contains(content, "DTEND:20261110T133000Z\r\n"));
 	CHECK(!contains(content, "LAST-MODIFIED"));
 
-	// The application learns the calendar used; one nudge, one undo step.
+	// The application learns the calendar used; one undo step.
 	CHECK(wait_until([&]() {
 		return rig.app->Count(kEventWindowMsgCalendarUsed) == 1;
 	}));
 	std::vector<BMessage> messages = rig.app->Messages();
 	CHECK_STR_EQ(messages[0].GetString("key", ""), synced_key().c_str());
-	CHECK_EQ(rig.CountNudges(), (int32)1);
 	CHECK_EQ(rig.CountUndo(), (int32)1);
 }
 
@@ -372,7 +371,6 @@ TEST(EditorSyncedEventEdit)
 	CHECK_STR_EQ(attributes.summary.String(), "Lunch at one");
 	CHECK_EQ(attributes.start, kEdNoon + 3600);
 
-	CHECK_EQ(rig.CountNudges(), (int32)1);
 	CHECK_EQ(rig.CountUndo(), (int32)1);
 	// No calendar report for an edit.
 	CHECK_EQ(rig.app->Count(kEventWindowMsgCalendarUsed), (int32)0);
@@ -443,8 +441,7 @@ TEST(EditorViewOnlyEvent)
 	CHECK(viewOnly);
 	CHECK(edt_visible(window, kUiEventNote));
 	CHECK_STR_EQ(edt_text(window, kUiEventNote).String(),
-		"This event repeats. Changes to repeating events are not supported "
-		"yet; use Outlook on the web to change it.");
+		"Repeating events cannot be changed yet.");
 	// No master in reach: the repeat line just says so.
 	CHECK_STR_EQ(edt_text(window, kUiEventRepeat).String(), "Repeats");
 	const char* const controls[] = { kUiEventTitle, kUiEventCalendar,
@@ -468,7 +465,6 @@ TEST(EditorViewOnlyEvent)
 	CHECK_EQ(ed_content(path), original);
 	CHECK(!ed_has_attr(path, CAL_ATTR_PIM_DIRTY));
 	CHECK_EQ(rig.CountUndo(), (int32)0);
-	CHECK_EQ(rig.CountNudges(), (int32)0);
 }
 
 
@@ -621,9 +617,7 @@ TEST(EditorDeleteConfirmation)
 	CHECK(wait_until([&]() { return rig.Asked().size() == 1; }));
 	CHECK(rig.Asked()[0] == kEventAlertDelete);
 	CHECK_STR_EQ(rig.AskedTexts()[0].String(),
-		"The event is moved to the Trash and removed from the server at the "
-		"next sync. The first removal after setting up the account has to "
-		"be approved with emctl or Settings.");
+		"The event is moved to the Trash.");
 	CHECK(edt_sync(window));
 	CHECK(path_exists(path));
 	CHECK(BMessenger(window).IsValid());
@@ -642,9 +636,8 @@ TEST(EditorDeleteConfirmation)
 	}));
 	CHECK(rig.app->Messages()[0].GetBool("ask_again", false));
 	CHECK_EQ(rig.CountUndo(), (int32)1);
-	CHECK_EQ(rig.CountNudges(), (int32)1);
 
-	// A local event: the short text; "Don't ask again" is reported.
+	// A local event: the same text; "Don't ask again" is reported.
 	std::string local = store_local(rig, rig.local, "Dentist");
 	window = rig.Open(local);
 	CHECK(edt_wait_ready(window));
@@ -698,7 +691,7 @@ TEST(EditorStaleSaveKeepMine)
 	CHECK(!edt_enabled(window, kUiEventSave));
 	CHECK_STR_EQ(edt_text(window, kUiEventTitle).String(), "Lunch at one");
 	CHECK_STR_EQ(edt_text(window, kUiEventStaleText).String(),
-		"This event was changed on the server.");
+		"This event was changed outside this window.");
 	CHECK_EQ(rig.CountUndo(), (int32)0);
 
 	// Keep my version: the draft stays, the next save goes on top of the
@@ -868,7 +861,6 @@ TEST(EditorFailedWriteShownInline)
 	CHECK_STR_EQ(edt_text(window, kUiEventTitle).String(), "Lunch at one");
 	CHECK_EQ(ed_content(path), original);
 	CHECK_EQ(rig.CountUndo(), (int32)0);
-	CHECK_EQ(rig.CountNudges(), (int32)0);
 
 	// The kept draft saves once the fault is gone.
 	CHECK(edt_click(window, kUiEventSave));
@@ -894,24 +886,4 @@ TEST(EditorFailedCreateShownInline)
 	CHECK(edt_click(window, kUiEventSave));
 	CHECK(edt_wait_closed(window));
 	CHECK(path_exists(rig.synced + "/2026-11-10 Planning.ics"));
-}
-
-
-TEST(EditorNudgeIsFolded)
-{
-	EdtRig rig;
-	CHECK(rig.SetUp("editor-nudge"));
-	// Two creates inside the interval (1 s on the fixed clock): one nudge
-	// at once, the second folded until the clock has moved on.
-	for (int32 i = 0; i < 2; i++) {
-		EventWindow* window = rig.OpenNew(kEdNoon, kEdNoon + 3600);
-		CHECK(edt_click(window, kUiEventSave));
-		CHECK(edt_wait_closed(window));
-	}
-	CHECK_EQ(rig.CountNudges(), (int32)1);
-	CHECK_EQ(rig.CountUndo(), (int32)2);
-	rig.AdvanceClock(1);
-	CHECK(wait_until([&]() { return rig.CountNudges() == 2; }, 4000000));
-	snooze(1500000);
-	CHECK_EQ(rig.CountNudges(), (int32)2);
 }

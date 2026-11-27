@@ -6,8 +6,8 @@
 
 // CalUndoStack (section 4.5 of docs/design/calendar-app.md, area
 // calendar_edit): undo and redo of an edit (the revert is a checked edit
-// that keeps the identity, and restoring the uploaded content clears the
-// dirty mark), of consecutive edits, of a drag, of a create and of a
+// that keeps the identity and leaves the dirty mark set), of consecutive
+// edits, of a drag, of a create and of a
 // delete; a calendar change of a local event; the entry dropped when a pull
 // replaced the file (B_MISMATCHED_VALUES); an entry kept when the original
 // name is taken; the depth of 20 and the redo list cleared by a new write.
@@ -97,8 +97,8 @@ TEST(UndoRedoEdit)
 	std::string edited = ed_content(path);
 	CHECK_EQ(ed_attr_number(path, CAL_ATTR_PIM_DIRTY), (int64)1);
 
-	// Undo: the uploaded content again, the identity and base hash kept,
-	// and (back at the server's version) the dirty mark cleared.
+	// Undo: the uploaded content again, the identity and base hash kept;
+	// still dirty (no content hash is computed to tell it is back).
 	CHECK_STATUS(rig.undo.Undo(&outcome), B_OK);
 	CHECK_EQ(outcome.kind, (int32)CAL_WRITE_EDIT);
 	CHECK(!outcome.dropped);
@@ -107,7 +107,7 @@ TEST(UndoRedoEdit)
 	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_HREF), std::string(kEdHref));
 	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_ETAG), std::string(kEdEtag));
 	CHECK_EQ(ed_attr_text(path, CAL_ATTR_PIM_HASH), serverHash);
-	CHECK(!ed_has_attr(path, CAL_ATTR_PIM_DIRTY));
+	CHECK_EQ(ed_attr_number(path, CAL_ATTR_PIM_DIRTY), (int64)1);
 	CHECK_EQ(ed_attr_number(path, "CAL:last_modified"), kEdLastModified);
 	CHECK_EQ(ed_attr_text(path, "CAL:summary"), std::string("Lunch"));
 	CHECK(!rig.undo.CanUndo());
@@ -185,7 +185,7 @@ TEST(UndoMove)
 	CHECK_STATUS(rig.undo.Undo(&outcome), B_OK);
 	CHECK_EQ(ed_attr_number(path, "CAL:start"), kEdNoon);
 	CHECK_EQ(ed_attr_number(path, "CAL:end"), kEdNoon + 3600);
-	CHECK(!ed_has_attr(path, CAL_ATTR_PIM_DIRTY));
+	CHECK_EQ(ed_attr_number(path, CAL_ATTR_PIM_DIRTY), (int64)1);
 	CHECK_STATUS(rig.undo.Redo(&outcome), B_OK);
 	CHECK_EQ(ed_attr_number(path, "CAL:start"), kEdNoon + 5400);
 	CHECK_EQ(ed_attr_number(path, CAL_ATTR_PIM_DIRTY), (int64)1);

@@ -37,7 +37,6 @@
 #include <HaikuCalendar/ICalendar.h>
 #include <HaikuCalendar/PimTypes.h>
 
-#include "Sha256.h"
 
 
 static const char* const kTempPrefix = ".em-pim-tmp-";
@@ -657,21 +656,6 @@ CalPimStore::SetCollectionAttributes(const char* directory, const char* id,
 }
 
 
-/*static*/ BString
-CalPimStore::ContentHash(const void* data, size_t length)
-{
-	uint8 digest[CalSha256::kDigestLength];
-	CalSha256::Hash(data, length, digest);
-	static const char kHex[] = "0123456789abcdef";
-	BString text;
-	for (size_t i = 0; i < sizeof(digest); i++) {
-		text << kHex[digest[i] >> 4];
-		text << kHex[digest[i] & 0x0f];
-	}
-	return text;
-}
-
-
 // #pragma mark - writing
 
 
@@ -821,11 +805,8 @@ CalPimStore::WriteEvent(const char* directory, const char* name,
 	if (status != B_OK)
 		return status;
 	status = derived.ToMessage(&request.attributes);
-	CalPimSyncAttributes attributes(sync);
-	attributes.hash = ContentHash(request.content.String(),
-		request.content.Length());
 	if (status == B_OK)
-		status = attributes.AddTo(&request.attributes);
+		status = sync.AddTo(&request.attributes);
 	if (status != B_OK)
 		return status;
 	return WriteFile(request, written);
@@ -967,17 +948,13 @@ check_edit(BNode& node, const BString& href, const BString& hash,
 
 
 // The sync attributes an edit writes: the old ones with the base hash
-// kept, the error cleared and the dirty mark set; the mark is cleared
-// instead when an uploaded item without an error is back at the content
-// the server has.
+// kept, the error cleared and the dirty mark set.
 CalPimSyncAttributes
-edited_sync(const CalPimSyncAttributes& old, const BString& content)
+edited_sync(const CalPimSyncAttributes& old)
 {
 	CalPimSyncAttributes sync(old);
 	sync.error = "";
-	sync.dirty = old.href.IsEmpty() || !old.error.IsEmpty()
-		|| CalPimStore::ContentHash(content.String(), content.Length())
-			!= old.hash;
+	sync.dirty = true;
 	return sync;
 }
 
@@ -1083,8 +1060,8 @@ CalPimStore::SaveEventEdit(const entry_ref& ref,
 		&sync);
 	if (status != B_OK)
 		return status;
-	// Not in the content (the daemon writes it from the server's
-	// lastModifiedDateTime), so the mapping would drop it.
+	// Not in the content (a sync writes it from its source's
+	// modification time), so the mapping would drop it.
 	int64 lastModified;
 	status = read_fixed(node, kEventLastModified, B_INT64_TYPE,
 		&lastModified);
@@ -1105,7 +1082,7 @@ CalPimStore::SaveEventEdit(const entry_ref& ref,
 	status = derived.ToMessage(&request.attributes);
 	// An event of a local calendar has no identity and gets none.
 	if (status == B_OK && (!sync.account.IsEmpty() || !sync.href.IsEmpty()))
-		status = edited_sync(sync, request.content).AddTo(&request.attributes);
+		status = edited_sync(sync).AddTo(&request.attributes);
 	if (status != B_OK)
 		return status;
 	return WriteFile(request, written);

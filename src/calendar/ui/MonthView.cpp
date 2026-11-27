@@ -702,7 +702,7 @@ MonthView::_Reload()
 	}
 	fLayoutValid = false;
 
-	// A drag in progress follows its event across the daemon's rewrite
+	// A drag in progress follows its event across a rewrite of its file
 	// (same key), and ends when the event is gone.
 	if (fPressed) {
 		int32 index = _FindEvent(fDragKey);

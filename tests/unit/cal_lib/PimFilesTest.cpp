@@ -236,10 +236,6 @@ TEST(PimNamesSanitiseAndFallbacks)
 	BString eventName = CalPimStore::EventFileName(kNoon, longName.c_str());
 	CHECK(eventName.Length() <= 200);
 	CHECK(eventName.EndsWith(".ics"));
-
-	CHECK_EQ(CalPimStore::ContentHash("abc", 3),
-		BString("ba7816bf8f01cfea414140de5dae2223"
-			"b00361a396177a9cb410ff61f20015ad"));
 }
 
 
@@ -352,9 +348,8 @@ TEST(PimWriteReplaceCarriesForeignAttributes)
 	CHECK_EQ(type_of(event), std::string(CAL_EVENT_TYPE));
 	std::string content;
 	CHECK(read_text_file(event, &content));
-	CHECK_EQ(attr_string(attributes, CAL_ATTR_PIM_HASH),
-		std::string(CalPimStore::ContentHash(content.data(), content.size())
-			.String()));
+	// PIM:hash only as the caller gives it: none here.
+	CHECK(attributes.find(CAL_ATTR_PIM_HASH) == attributes.end());
 
 	// The same name again without replace.
 	CHECK_STATUS(CalPimStore::WriteEvent(events.c_str(),

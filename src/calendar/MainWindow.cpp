@@ -37,7 +37,6 @@
 #include "model/CalSearch.h"
 #include "model/CalSettings.h"
 #include "model/CalSources.h"
-#include "model/CalSyncNudge.h"
 #include "ui/CalIcons.h"
 #include "ui/MiniMonthView.h"
 #include "ui/SearchResultsView.h"
@@ -60,7 +59,6 @@ enum {
 	kMsgPrevious		= 'MwPv',
 	kMsgNext			= 'MwNx',
 	kMsgNewEvent		= 'MwNe',
-	kMsgSync			= 'MwSy',
 	kMsgToggleSidebar	= 'MwSb',
 	kMsgFind			= 'MwFd',
 	kMsgSearch			= 'MwSr',
@@ -69,8 +67,6 @@ enum {
 };
 
 
-// The sync window of the daemon (P5 D6): 180 days ahead.
-const int64 kSyncAheadSeconds = 180 * kCalSecondsPerDay;
 const bigtime_t kPulseInterval = 60000000;
 
 
@@ -136,8 +132,7 @@ MainWindowContext::MainWindowContext()
 	calendar(NULL),
 	settings(NULL),
 	settingsLock(NULL),
-	views(NULL),
-	sync(NULL)
+	views(NULL)
 {
 }
 
@@ -153,7 +148,6 @@ MainWindow::MainWindow(const MainWindowContext& context)
 	fHasSelection(false),
 	fSidebarVisible(true),
 	fSidebarItem(NULL),
-	fSyncItem(NULL),
 	fPulse(NULL),
 	fResults(NULL),
 	fSearchWorker(NULL),
@@ -325,9 +319,6 @@ MainWindow::MessageReceived(BMessage* message)
 		case kMsgNewEvent:
 			_NewEvent();
 			break;
-		case kMsgSync:
-			SyncNow();
-			break;
 		case kMsgToggleSidebar:
 			SetSidebarVisible(!IsSidebarVisible());
 			break;
@@ -420,16 +411,9 @@ MainWindow::MessageReceived(BMessage* message)
 			_Colour(message->GetString(kSidebarFieldKey, ""),
 				message->GetInt32(kSidebarFieldColour, -1));
 			break;
-		case kSidebarMsgSync:
-			SyncNow();
-			break;
 
 		case kCalMsgStatusHint:
 			_SetHint(message->GetString("text", ""));
-			break;
-
-		case B_REPLY:
-			// The daemon's answer to a sync request: nothing to do.
 			break;
 
 		default:
@@ -579,27 +563,6 @@ MainWindow::SetSidebarVisible(bool visible)
 }
 
 
-void
-MainWindow::SyncNow()
-{
-	if (fContext.sync == NULL)
-		return;
-	BMessage message;
-	CalSyncNudge::MakeMessage(&message);
-	status_t status = fContext.sync->Send(&message);
-	if (status == B_OK)
-		_SetHint(B_TRANSLATE("Sync requested"));
-	else if (status == B_BAD_VALUE || status == B_BAD_PORT_ID)
-		_SetHint(B_TRANSLATE("The mail daemon is not running, so nothing "
-			"was synced"));
-	else {
-		BString hint(B_TRANSLATE("The sync request failed: %error%"));
-		hint.ReplaceFirst("%error%", strerror(status));
-		_SetHint(hint);
-	}
-}
-
-
 CalDate
 MainWindow::Today() const
 {
@@ -662,9 +625,6 @@ MainWindow::_BuildMenus(BView** _menuBar)
 	BMenu* calendar = new BMenu(B_TRANSLATE("Calendar"));
 	_AddItem(calendar, B_TRANSLATE("New event"), kMsgNewEvent,
 		kUiMainCalendarNew, 'N');
-	fSyncItem = _AddItem(calendar, B_TRANSLATE("Sync now"), kMsgSync,
-		kUiMainCalendarSync, 'R');
-	fSyncItem->SetEnabled(fContext.sync != NULL);
 	_AddItem(calendar, B_TRANSLATE("Use Calendar for calendar files"),
 		kCalMsgCalendarFiles, kUiMainCalendarFiles)->SetTarget(
 			fContext.application);
@@ -933,20 +893,6 @@ MainWindow::_UpdateStatus()
 		}
 	}
 
-	int64 from = 0;
-	int64 to = 0;
-	if (ActiveView() != NULL)
-		ActiveView()->GetVisibleRange(&from, &to);
-	else {
-		CalDate first;
-		CalDate end;
-		CalPeriodDays((CalPeriod)fKind, fCursor,
-			fContext.calendar->locale->FirstWeekday(), &first, &end);
-		CalLocalRange(*fContext.calendar->zone, first, end, &from, &to);
-	}
-	if (anySynced && from > now + kSyncAheadSeconds)
-		parts.push_back(B_TRANSLATE("Events this far ahead are not synced "
-			"yet"));
 	if (fSearchTruncated && IsSearchShown()) {
 		BString text(B_TRANSLATE("Showing the first %count% search "
 			"results"));

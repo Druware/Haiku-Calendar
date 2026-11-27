@@ -4,7 +4,7 @@
  */
 
 
-// Event: the Event application of the Enhanced Mail Daemon
+// Event: the Event application of the Calendar
 // (docs/design/note-event-apps.md Part C).
 
 

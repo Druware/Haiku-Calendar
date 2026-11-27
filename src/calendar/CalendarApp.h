@@ -10,10 +10,10 @@
 // calendar-app.md section 5, package CA-6). Registered as
 // kCalCalendarSignature with B_SINGLE_LAUNCH. It builds what every window
 // shares (the display zone, the clock, the locale, the calendar sources on
-// the application's looper, the event store on its cal:store looper, the
-// settings and the sync sink) and the cal:io looper with the one
-// CalEventIo, whose CalEventWriter, CalSyncNudge and CalUndoStack serve
-// the event windows and the views' drags alike (sections 3.7 and 4.3). It
+// the application's looper, the event store on its cal:store looper and
+// the settings) and the cal:io looper with the one CalEventIo, whose
+// CalEventWriter and CalUndoStack serve the event windows and the views'
+// drags alike (sections 3.7 and 4.3). It
 // opens the main window and quits when that window has closed.
 //
 // The main window sends here what opens an event window or writes:
@@ -73,13 +73,11 @@ class CalClock;
 class CalEventIo;
 class CalEventWriter;
 class CalGridMoveWriter;
-class CalSyncNudge;
 class CalUndoStack;
 struct CalEvent;
 struct EventWindowContext;
 class CalEventStore;
 class CalLocale;
-class CalNudgeSink;
 class CalSourceModel;
 class CalViewFactory;
 class CalZone;
@@ -88,12 +86,11 @@ class CalZone;
 // Dev builds only (release builds accept no option and ignore their
 // arguments; section 5.4):
 //   --calendar-root <dir>   absolute; read this instead of
-//                           the root CalChooseRoot picks
-//   --settings-dir <dir>    absolute; calendar.settings (and the daemon's
-//                           accounts) here instead of
+//                           ~/Calendar (CalLocalRoot)
+//   --settings-dir <dir>    absolute; calendar.settings here instead of
 //                           CalPaths::SettingsDirectory
-//   --daemon <signature>    the daemon Sync now and the nudge address
-//                           (kCalDaemonSignature)
+//   --sync <signature>      the calendar sync server's signature
+//                           (kCalSyncSignature), for the tests' fake server
 //   --now <yyyy-mm-ddThh:mm:ssZ>  a clock standing at that UTC time
 //   --zone <name|+hh:mm|-hh:mm>   the display zone: a fixed offset, or a
 //                           zone of the kit's table (CalKitZone)
@@ -119,7 +116,8 @@ struct CalendarOptions {
 
 	BString						calendarRoot;
 	BString						settingsDir;
-	BString						daemonSignature;
+	// shortcut: parsed only; CalSyncClient (phase 4) is its first user.
+	BString						syncSignature;
 	bool						hasNow;
 	int64						now;
 	BString						zone;
@@ -210,18 +208,14 @@ private:
 			CalLocale*			fLocale;
 			CalSourceModel*		fSources;
 			CalEventStore*		fStore;
-			CalNudgeSink*		fSyncSink;
 			BLooper*			fIo;
 			CalEventWriter*		fWriter;
-			CalSyncNudge*		fNudge;
 			CalUndoStack*		fUndo;
 			CalEventIo*			fEventIo;
 			CalGridMoveWriter*	fMoveWriter;
 			BHandler*			fMoves;			// the drags' writes
 			BLocker				fSettingsLock;
 			bool				fAskBeforeDelete;	// this session
-			bool				fAccountCalendars;	// CalChooseRoot; true with
-											// --calendar-root
 			std::map<int32, entry_ref> fDeletes;	// waiting for an answer
 			int32				fNextDelete;
 			int32				fEventWindows;		// opened, for cascading

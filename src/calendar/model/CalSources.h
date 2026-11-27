@@ -61,9 +61,9 @@ public:
 			const char*			Root() const;
 
 	// Lists the tree again. B_OK, or the error of opening the root (the
-	// list is then empty; B_ENTRY_NOT_FOUND before the daemon's first
-	// sync created it). *changed (may be NULL) tells whether the list
-	// differs from the previous one. Called by the handler itself on every
+	// list is then empty; B_ENTRY_NOT_FOUND when it does not exist).
+	// *changed (may be NULL) tells whether the list differs from the
+	// previous one. Called by the handler itself on every
 	// node monitor message once watching.
 			status_t			Rescan(bool* changed = NULL);
 

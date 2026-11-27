@@ -25,12 +25,12 @@
 // Stale edits. The window keeps the version (PIM:href, PIM:hash, node) and
 // the content it loaded. A save refused with B_MISMATCHED_VALUES (a pull
 // replaced the file since) and a live batch of the store after which the
-// file reads differently both show the bar "This event was changed on the
-// server" with Reload (re-read the file, drop the draft) and Keep my
+// file reads differently both show the bar "This event was changed outside
+// this window" with Reload (re-read the file, drop the draft) and Keep my
 // version (re-read the file's version, keep the draft, so that the next
 // Save is a checked edit on top of it). Nothing overwrites a newer file
 // without that choice. A change that leaves the content as the window
-// loaded it (the daemon only updated the sync attributes after pushing) is
+// loaded it (only the sync attributes were updated) is
 // taken silently, and so is a new content while the draft is unchanged.
 //
 // To the application messenger (be_app_messenger unless set) the window
@@ -44,7 +44,7 @@
 // "Add to calendar" writes every event that can be added into the calendar
 // of its menu as a new event (CalImport). It reads the file and writes the
 // events through the same CalEventIo, so every added event is a create on
-// the undo stack and is followed by the sync nudge.
+// the undo stack.
 
 
 #include <functional>
@@ -69,7 +69,6 @@
 class BButton;
 class BCheckBox;
 class BMenuField;
-class BMessageRunner;
 class BPopUpMenu;
 class BStringView;
 class BTextControl;
@@ -78,7 +77,6 @@ class BListView;
 class CalClock;
 class CalEventStore;
 class CalLocale;
-class CalSyncNudge;
 class CalUndoStack;
 class CalZone;
 
@@ -100,8 +98,6 @@ enum {
 	kCalIoDelete		= 'CiDl',
 	// ref, the base version and content -> kCalIoChecked
 	kCalIoCheck			= 'CiCk',
-	// The sync nudge's timer (the handler's own).
-	kCalIoPulse			= 'CiPu',
 	// ref -> kCalIoFileRead
 	kCalIoReadFile		= 'CiRf',
 	// content (the file's text), int32 "index" (the items to add, any
@@ -141,16 +137,14 @@ static const char* const kCalIoFieldIndex = "index";			// int32
 
 // The file work of the event windows. Add it to the cal:io looper (the
 // writer is used on that looper only). zone is the writer's (the drafts of
-// the requests are read with it). nudge and undo may be NULL; nothing is
-// owned. After every successful write the result is recorded in
-// undo and nudge->Wrote() is called; a folded nudge is sent by Pulse() on
-// a one-shot timer of this handler. clock gives the DTSTAMP of imported
+// the requests are read with it). undo may be NULL; nothing is owned.
+// After every successful write the result is recorded in undo. clock
+// gives the DTSTAMP of imported
 // events (the writer's own clock); NULL is the system's clock.
 class CalEventIo : public BHandler {
 public:
 								CalEventIo(CalEventWriter& writer,
 									const CalZone& zone,
-									CalSyncNudge* nudge = NULL,
 									CalUndoStack* undo = NULL,
 									const CalClock* clock = NULL);
 	virtual						~CalEventIo();
@@ -186,19 +180,15 @@ private:
 			void				_Check(BMessage* message);
 			void				_ReadFile(BMessage* message);
 			void				_Import(BMessage* message);
-			void				_Pulse();
 			void				_Wrote(const CalWriteResult& result);
-			void				_SchedulePulse(int64 seconds);
 			status_t			_LoadText(const entry_ref& ref,
 									CalLoadedEvent* loaded,
 									BString* content, BString* error);
 
 			CalEventWriter&		fWriter;
 			const CalZone&		fZone;
-			CalSyncNudge*		fNudge;
 			CalUndoStack*		fUndo;
 			const CalClock*		fClock;
-			BMessageRunner*		fPulseRunner;
 };
 
 
@@ -277,8 +267,6 @@ struct EventWindowContext {
 	BMessenger					application;	// invalid: be_app_messenger
 	BString						defaultCalendar;	// a key, or ""
 	bool						confirmDeletes;
-	bool						accountCalendars;	// false: local files only, the
-												// calendar menus are hidden
 };
 
 

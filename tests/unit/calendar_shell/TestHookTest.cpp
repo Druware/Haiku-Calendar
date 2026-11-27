@@ -102,8 +102,6 @@ TEST(TestHookDrivesTheMainWindow)
 	CHECK_STR_EQ(row.GetString("text", ""), "Family");
 	CHECK(row.GetBool("on", false));
 	CHECK(find_control(dump, kUiMainStatus, &control));
-	CHECK(find_control(dump, kUiMainCalendarSync, &control));
-	CHECK(control.GetBool("enabled", false));
 
 	// A menu item switches the view; the title follows.
 	CHECK_STATUS(run(hook, request("click", kUiWindowMain,

@@ -30,7 +30,7 @@
 //   counts, indexed or not (BFS updates live queries before it looks for
 //   the index), and so do the size and last_modified changes of a write to
 //   the file; a write of the same value does not.
-// - The daemon's rewrite (CalPimStore::WriteFile: a dot-named temporary
+// - A rewrite (CalPimStore::WriteFile: a dot-named temporary
 //   with all its attributes, renamed over the final name) is
 //   B_ENTRY_CREATED for the temporary, B_ENTRY_REMOVED for the replaced
 //   node (under the final name), then B_ENTRY_MOVED from the temporary to
@@ -138,7 +138,7 @@ private:
 
 // Keeps the hits that are events of a calendar: a file directly in a
 // directory two levels below the root (<root>/<account>/<calendar>/<file>),
-// no part of that path starting with a dot (the daemon's temporaries are
+// no part of that path starting with a dot (CalPimStore's temporaries are
 // dot-named), and not below a Trash directory.
 class CalHitFilter {
 public:

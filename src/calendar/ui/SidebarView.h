@@ -14,9 +14,9 @@
 // The sidebar shows the sources it is given and reports what the user
 // asks for to its target (the window, unless set): a click on a check box
 // (or Space on the selected row) turns that calendar on or off, and the
-// context menu of a row offers "Show only this calendar", the colour
-// (automatic or one of CalSettings::kColourCount) and, for a synced
-// calendar, "Sync now". The rows change at once; the target applies the
+// context menu of a row offers "Show only this calendar" and the colour
+// (automatic or one of CalSettings::kColourCount). The rows change at
+// once; the target applies the
 // change to the model, the store and the settings.
 
 
@@ -41,9 +41,7 @@ enum {
 	// string "key": only this calendar is on now, every other one off.
 	kSidebarMsgShowOnly		= 'SbSo',
 	// string "key", int32 "colour" (-1: automatic): a colour was chosen.
-	kSidebarMsgColour		= 'SbCl',
-	// string "key": sync now was asked for this calendar.
-	kSidebarMsgSync			= 'SbSy'
+	kSidebarMsgColour		= 'SbCl'
 };
 
 
@@ -72,9 +70,6 @@ public:
 	// As the context menu's colour items; -1 is automatic, other values
 	// outside 0 .. CalSettings::kColourCount - 1 are B_BAD_VALUE.
 			status_t			SetColour(const char* key, int32 colourIndex);
-	// As the context menu's "Sync now"; B_NOT_ALLOWED for a local
-	// calendar.
-			status_t			SyncNow(const char* key);
 
 			CalendarListItem*	FindItem(const char* key) const;
 			BOutlineListView*	CalendarList() const { return fList; }

@@ -30,7 +30,6 @@ static const char* const kUiWindowImport = "import";
 // The menu bar; its items carry their names in kUiNameField.
 static const char* const kUiMainMenuBar = "main.menubar";
 static const char* const kUiMainCalendarNew = "main.calendar.new";
-static const char* const kUiMainCalendarSync = "main.calendar.sync";
 // "Use Calendar for calendar files" (CA-12, section 5.5).
 static const char* const kUiMainCalendarFiles = "main.calendar.files";
 static const char* const kUiMainCalendarQuit = "main.calendar.quit";

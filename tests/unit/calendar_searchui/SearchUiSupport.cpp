@@ -320,7 +320,7 @@ SuiEmptySource::StopLive()
 }
 
 
-// #pragma mark - SuiRecorder, SuiSink, SuiFontSize
+// #pragma mark - SuiRecorder, SuiFontSize
 
 
 SuiRecorder::SuiRecorder()
@@ -390,14 +390,6 @@ SuiRecorder::Clear()
 {
 	BAutolock lock(fLock);
 	fMessages.clear();
-}
-
-
-status_t
-SuiSink::Send(BMessage* message)
-{
-	(void)message;
-	return B_OK;
 }
 
 
@@ -604,7 +596,6 @@ SuiRig::Open()
 	windowContext.settings = &settings;
 	windowContext.settingsDirectory = settingsDir.c_str();
 	windowContext.views = &factory;
-	windowContext.sync = &sink;
 	windowContext.application = BMessenger(application);
 	window = new MainWindow(windowContext);
 	window->Run();

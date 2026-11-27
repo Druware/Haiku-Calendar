@@ -68,6 +68,18 @@ last_move(GridRig& rig, BMessage* message)
 }
 
 
+// Removes and deletes view and its children, the deepest first (the
+// caller holds the window's or bitmap's lock).
+void
+remove_views_bottom_up(BView* view)
+{
+	while (BView* child = view->ChildAt(0))
+		remove_views_bottom_up(child);
+	view->RemoveSelf();
+	delete view;
+}
+
+
 }	// namespace
 
 
@@ -929,6 +941,12 @@ TEST(GridDrawsChipsInTheCalendarColour)
 		child->Draw(child->Bounds());
 		child->Sync();
 	}
+	// Workaround for the app_server bug of RenkuOS/Source#704: a view
+	// bitmap deleted while it holds a BScrollBar leaves a dangling event
+	// target. app_server drops a listener only on the delete of the view
+	// that set the event mask (the scroll bars, not TimeGridView), so each
+	// view is deleted on its own, children first.
+	remove_views_bottom_up(view);
 	bitmap.Unlock();
 	// Laid out exactly as the window's view.
 	CHECK_EQ(grid_rows(drawn, "event").size(), (size_t)2);
@@ -967,9 +985,4 @@ TEST(GridDrawsChipsInTheCalendarColour)
 	CHECK(pixel((int32)geometry.columnLeft[6] + 10,
 		(int32)(geometry.gridTop + 5)) == ui_color(
 			B_DOCUMENT_BACKGROUND_COLOR));
-
-	CHECK(bitmap.Lock());
-	view->RemoveSelf();
-	bitmap.Unlock();
-	delete view;
 }

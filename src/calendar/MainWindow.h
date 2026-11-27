@@ -85,7 +85,6 @@ class BMessageRunner;
 class BSplitView;
 class BStringView;
 class BTextControl;
-class CalNudgeSink;
 class CalSearchWorker;
 class CalSettings;
 class SearchResultsView;
@@ -130,8 +129,6 @@ struct MainWindowContext {
 											// window uses them (not owned)
 	BString						settingsDirectory;	// "": never saved
 	CalViewFactory*				views;		// NULL: no views (not owned)
-	CalNudgeSink*				sync;		// Sync now; NULL: disabled (not
-											// owned)
 	BMessenger					application;	// invalid: be_app_messenger
 };
 
@@ -166,7 +163,6 @@ public:
 			void				StepPeriod(int32 steps);
 			void				GoToday();
 			void				SetSidebarVisible(bool visible);
-			void				SyncNow();
 
 	// The day the display zone has now.
 			CalDate				Today() const;
@@ -230,7 +226,6 @@ private:
 
 			BMenuItem*			fViewItems[4];
 			BMenuItem*			fSidebarItem;
-			BMenuItem*			fSyncItem;
 			BButton*			fSidebarButton;
 			BButton*			fPreviousButton;
 			BButton*			fNextButton;

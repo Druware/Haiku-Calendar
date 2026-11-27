@@ -29,7 +29,6 @@
 #include "../model/CalColour.h"
 #include "../model/CalSettings.h"
 #include "../model/CalSources.h"
-#include "../model/CalSyncNudge.h"
 #include "../model/CalUndo.h"
 
 
@@ -1852,11 +1851,10 @@ TimeGridView::_DrawChip(BView* view, BRect frame, int32 eventIndex,
 
 
 CalGridMoveWriter::CalGridMoveWriter(CalEventWriter& writer,
-	CalUndoStack& undo, CalSyncNudge& nudge, const CalZone& zone)
+	CalUndoStack& undo, const CalZone& zone)
 	:
 	fWriter(writer),
 	fUndo(undo),
-	fNudge(nudge),
 	fZone(zone)
 {
 }
@@ -1864,10 +1862,8 @@ CalGridMoveWriter::CalGridMoveWriter(CalEventWriter& writer,
 
 status_t
 CalGridMoveWriter::Commit(const entry_ref& ref, const CalMoveTimes& times,
-	CalWriteResult* result, int64* nudgeDelay, BString* error)
+	CalWriteResult* result, BString* error)
 {
-	if (nudgeDelay != NULL)
-		*nudgeDelay = -1;
 	BString text;
 	CalLoadedEvent loaded;
 	status_t status = fWriter.Load(ref, &loaded, &text);
@@ -1888,9 +1884,6 @@ CalGridMoveWriter::Commit(const entry_ref& ref, const CalMoveTimes& times,
 	}
 
 	fUndo.Record(written);
-	int64 delay = fNudge.Wrote();
-	if (nudgeDelay != NULL)
-		*nudgeDelay = delay;
 	if (result != NULL)
 		*result = written;
 	if (error != NULL)

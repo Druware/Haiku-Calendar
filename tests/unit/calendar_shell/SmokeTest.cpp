@@ -6,8 +6,8 @@
 
 // Cross-process smoke of the dev Calendar binary (section 7 of
 // docs/design/calendar-app.md, calendar_shell): started with --test-hook,
-// a scratch calendar root and settings directory, a fixed clock and zone,
-// and a daemon signature nothing registers; its windows listed, a view
+// a scratch calendar root and settings directory, a fixed clock and zone;
+// its windows listed, a view
 // switched through the hook, quit with status 0 within 5 s; the same
 // binary without --test-hook ignores the hook's command; invalid options
 // end it with status 2.
@@ -35,10 +35,6 @@ extern char** environ;
 
 
 namespace {
-
-
-const char* const kNoDaemonSignature
-	= "application/x-vnd.Druware-EmTest-calendar_shell-nodaemon";
 
 
 std::string
@@ -210,8 +206,6 @@ arguments(const std::string& directory, bool hook)
 	list.push_back("2026-11-10T10:20:00Z");
 	list.push_back("--zone");
 	list.push_back("+01:00");
-	list.push_back("--daemon");
-	list.push_back(kNoDaemonSignature);
 	return list;
 }
 
@@ -282,12 +276,6 @@ TEST(CalendarAppDrivenThroughTheHook)
 	BString month("text-contains:");
 	month << CalPeriodTitle(locale, CAL_PERIOD_MONTH, CalDate(2026, 11, 10));
 	CHECK_STATUS(wait_for(app, kUiMainToolbarTitle, month.String()), B_OK);
-
-	// Sync now reaches no daemon.
-	CHECK_STATUS(send(app, hook_request("click", kUiWindowMain,
-		kUiMainCalendarSync)), B_OK);
-	CHECK_STATUS(wait_for(app, kUiMainStatus,
-		"text-contains:The mail daemon is not running"), B_OK);
 
 	// "+" in the month view opens the event window for a new all-day event
 	// on the cursor's day; Save creates it in the first calendar through

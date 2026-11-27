@@ -21,14 +21,12 @@
 #include <HaikuCalendar/Paths.h>
 
 #include "model/CalClock.h"
-#include "model/CalDaemon.h"
 #include "model/CalEventWriter.h"
 #include "model/CalImport.h"
 #include "model/CalLocale.h"
-#include "model/CalMode.h"
+#include "model/CalRoot.h"
 #include "model/CalSettings.h"
 #include "model/CalSources.h"
-#include "model/CalSyncNudge.h"
 #include "model/CalTime.h"
 #include "model/CalUndo.h"
 #include "ui/EventWindow.h"
@@ -71,13 +69,6 @@ public:
 }	// namespace
 
 
-EventOptions::EventOptions()
-	:
-	daemonSignature(kCalDaemonSignature)
-{
-}
-
-
 EventApp::EventApp()
 	:
 	BApplication(kCalEventSignature),
@@ -87,15 +78,12 @@ EventApp::EventApp()
 	fReady(false),
 	fHadFiles(false),
 	fAskBeforeDelete(true),
-	fAccountCalendars(true),
 	fZone(NULL),
 	fClock(NULL),
 	fLocale(NULL),
 	fSources(NULL),
-	fSyncSink(NULL),
 	fIo(NULL),
 	fWriter(NULL),
-	fNudge(NULL),
 	fUndo(NULL),
 	fEventIo(NULL),
 	fOpen(0),
@@ -115,21 +103,12 @@ EventApp::~EventApp()
 		delete fSources;
 	}
 	if (fIo != NULL && fIo->Lock()) {
-		// A write folded into a nudge that is not due yet would otherwise
-		// wait for the daemon's own interval: send it now.
-		if (fNudge->Pending()) {
-			BMessage nudge;
-			CalSyncNudge::MakeMessage(&nudge);
-			fSyncSink->Send(&nudge);
-		}
 		fIo->RemoveHandler(fEventIo);
 		fIo->Quit();
 	}
 	delete fEventIo;
 	delete fUndo;
-	delete fNudge;
 	delete fWriter;
-	delete fSyncSink;
 	delete fLocale;
 	delete fClock;
 	delete fZone;
@@ -162,8 +141,6 @@ EventApp::ParseOptions(int32 argc, const char* const* argv,
 			options->calendarRoot = value;
 		else if (strcmp(option, "--settings-dir") == 0)
 			options->settingsDir = value;
-		else if (strcmp(option, "--daemon") == 0)
-			options->daemonSignature = value;
 		else
 			return B_BAD_VALUE;
 	}
@@ -381,24 +358,21 @@ EventApp::MessageReceived(BMessage* message)
 status_t
 EventApp::_Setup()
 {
-	// The settings directories first: the daemon's accounts choose the
-	// root. --settings-dir stands for both; otherwise calendar.settings is
-	// copied once from the daemon's directory (standalone-calendar.md 3.3).
-	BPath daemonSettings;
-	if (!fOptions.settingsDir.IsEmpty()) {
+	// The settings directory first. Without --settings-dir calendar.settings
+	// is copied once from the old directory (standalone-calendar.md 3.3).
+	BPath oldSettings;
+	if (!fOptions.settingsDir.IsEmpty())
 		fSettingsDirectory.SetTo(fOptions.settingsDir.String());
-		daemonSettings = fSettingsDirectory;
-	} else if (CalPaths::SettingsDirectory(&fSettingsDirectory, true) != B_OK
-		|| CalDaemonSettingsDirectory(&daemonSettings) != B_OK)
+	else if (CalPaths::SettingsDirectory(&fSettingsDirectory, true) != B_OK
+		|| CalOldSettingsDirectory(&oldSettings) != B_OK)
 		return B_ENTRY_NOT_FOUND;
 	else
-		CalSettings::CopyOnce(daemonSettings.Path(), fSettingsDirectory.Path());
+		CalSettings::CopyOnce(oldSettings.Path(), fSettingsDirectory.Path());
 	if (fSettingsDirectory.InitCheck() != B_OK)
 		return B_ENTRY_NOT_FOUND;
 	if (!fOptions.calendarRoot.IsEmpty())
 		fRoot.SetTo(fOptions.calendarRoot.String());
-	else if (CalChooseRoot(daemonSettings.Path(), &fRoot,
-			&fAccountCalendars) != B_OK)
+	else if (CalLocalRoot(&fRoot) != B_OK)
 		return B_ENTRY_NOT_FOUND;
 	if (fRoot.InitCheck() != B_OK)
 		return B_ENTRY_NOT_FOUND;
@@ -413,12 +387,9 @@ EventApp::_Setup()
 
 	// cal:io, as in the Calendar (CalendarApp::_Setup) without the drags.
 	fIo = new BLooper("cal:io");
-	fSyncSink = new CalDaemonNudgeSink(fOptions.daemonSignature.String(),
-		BMessenger(fIo));
 	fWriter = new CalEventWriter(*fZone, *fClock);
-	fNudge = new CalSyncNudge(*fClock, *fSyncSink);
 	fUndo = new CalUndoStack(*fWriter);
-	fEventIo = new CalEventIo(*fWriter, *fZone, fNudge, fUndo, fClock);
+	fEventIo = new CalEventIo(*fWriter, *fZone, fUndo, fClock);
 	fIo->AddHandler(fEventIo);
 	fIo->Run();
 	return B_OK;
@@ -440,7 +411,6 @@ EventApp::_Context()
 	context.application = BMessenger(this);
 	context.defaultCalendar = settings.DefaultCalendar();
 	context.confirmDeletes = fAskBeforeDelete && settings.ConfirmDeletes();
-	context.accountCalendars = fAccountCalendars;
 	return context;
 }
 

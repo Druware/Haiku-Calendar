@@ -27,7 +27,7 @@
 // 254 byte limit of indexed strings. Empty text, text that is only
 // wildcards and spaces, and text that is not UTF-8 are refused (no query).
 //
-// The query. CAL:summary is indexed; CAL:location is not (the daemon
+// The query. CAL:summary is indexed; CAL:location is not (CalCreatePimIndices
 // indexes CAL:start, CAL:end, CAL:uid, CAL:summary, CAL:calendar), and a
 // BFS equation on an attribute without an index contributes nothing to an
 // "or". The predicate is therefore
@@ -101,7 +101,7 @@ public:
 
 // Runs a search once (not live) on one volume, the one that holds the
 // calendar root, and returns the matching files: each once, none whose name
-// starts with a dot (the daemon's temporaries). The caller reads them
+// starts with a dot (CalPimStore's temporaries). The caller reads them
 // (CalEventReader), filters them like the range query and groups them.
 // Runs on the store's worker, never on a window thread.
 class CalBQuerySearch {

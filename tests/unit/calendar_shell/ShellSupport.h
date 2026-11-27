@@ -50,7 +50,6 @@
 #include "../../../src/calendar/model/CalQuery.h"
 #include "../../../src/calendar/model/CalSettings.h"
 #include "../../../src/calendar/model/CalSources.h"
-#include "../../../src/calendar/model/CalSyncNudge.h"
 #include "../../../src/calendar/model/CalTime.h"
 
 
@@ -194,15 +193,6 @@ private:
 };
 
 
-class RecordingSink : public CalNudgeSink {
-public:
-	virtual	status_t		Send(BMessage* message);
-
-			status_t		answer = B_OK;
-			std::vector<BMessage> sent;
-};
-
-
 // Sets the size of be_plain_font for the windows built while it lives.
 class PlainFontSize {
 public:
@@ -217,8 +207,8 @@ private:
 // One main window over a scratch tree: accounts Work (calendar "Team",
 // synced) and Home (calendar "Family", local) with one event each on
 // 2026-11-10, the store over ShellQuerySource, zone UTC+1, the clock at
-// kShellNow, ShellLocale, placeholder views, a recorder as the
-// application and a recording sync sink.
+// kShellNow, ShellLocale, placeholder views and a recorder as the
+// application.
 struct ShellRig {
 							ShellRig();
 							~ShellRig();
@@ -260,7 +250,6 @@ struct ShellRig {
 			CalSettings		settings;
 			CalContext		context;
 			PlaceholderFactory factory;
-			RecordingSink	sink;
 			ShellRecorder*	application;
 			MainWindow*		window;
 };
