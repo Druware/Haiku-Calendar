@@ -11,7 +11,11 @@
 // empty feed change nothing, a write fault at every point aborts and the
 // next run converges, a 3000-event feed over the default parse limits,
 // skipped events counted, and the directory attributes of 5.1 set and
-// cleared. Every directory is a scratch directory of the build tree.
+// cleared; series (phase 10, 5.6): a hidden master and its occurrences,
+// overrides that move and cancel, a second refresh that rewrites nothing,
+// a shortened series, the rolling window, a series kept as one file, and
+// occurrences resolved one by one through the ICU resolver. Every
+// directory is a scratch directory of the build tree.
 
 
 #include <stdio.h>
@@ -789,4 +793,247 @@ TEST(MirrorSkipsAnOversizedEvent)
 	CHECK_STR_EQ(counts.skipReasons[0].String(),
 		"an event larger than 3 MiB");
 	CHECK_EQ(entries(dir).size(), (size_t)1);
+}
+
+
+// #pragma mark - Series (phase 10, standalone-calendar.md 5.6)
+
+
+namespace {
+
+
+// A daily series of uid "s" at 09:00 UTC from 10 November, an hour long.
+std::string
+series(const std::string& rule, const std::string& extra = "")
+{
+	return "BEGIN:VEVENT\r\nUID:s\r\nDTSTAMP:20261101T000000Z\r\n"
+		"DTSTART:20261110T090000Z\r\nDTEND:20261110T100000Z\r\n"
+		"SUMMARY:Standup\r\nRRULE:" + rule + "\r\n" + extra + "END:VEVENT\r\n";
+}
+
+
+// The files of a mirror by key: "master" for the one without
+// CAL:recurrence_id, else the recurrence id; "" when a key repeats.
+std::map<std::string, std::string>
+by_key(const std::string& directory, const char* uid = "s")
+{
+	std::map<std::string, std::string> result;
+	std::map<std::string, ino_t> files = entries(directory);
+	for (std::map<std::string, ino_t>::const_iterator it = files.begin();
+			it != files.end(); it++) {
+		std::string path = directory + "/" + it->first;
+		if (string_attr(path, "CAL:uid") != uid)
+			continue;
+		int64 id = 0;
+		std::string key = read_int64_attr(path, "CAL:recurrence_id", &id)
+			? std::to_string(id) : "master";
+		result[key] = result.count(key) != 0 ? "" : path;
+	}
+	return result;
+}
+
+
+std::string
+at(int32 day, int32 hour = 9)
+{
+	// 10 November 2026 09:00 UTC is kNow - 3 h.
+	return std::to_string(kNow - 3 * 3600 + (day - 10) * 86400LL
+		+ (hour - 9) * 3600LL);
+}
+
+
+}	// namespace
+
+
+TEST(MirrorExpandsASeries)
+{
+	std::string dir = mirror_dir("MirrorExpandsASeries");
+	FakeSource source(dir);
+	source.Ok(feed(series("FREQ=DAILY;COUNT=5")
+		+ vevent("s", "Moved", "20261111T150000Z",
+			"RECURRENCE-ID:20261111T090000Z\r\n")
+		+ vevent("s", "Off", "20261112T090000Z",
+			"RECURRENCE-ID:20261112T090000Z\r\nSTATUS:CANCELLED\r\n")
+		+ vevent("a", "Alpha")));
+	CalMirrorCounts counts;
+	CHECK_STATUS(refresh(dir, source, &counts), B_OK);
+	// The master, the 10th, the moved 11th, the 13th and 14th; Alpha.
+	CHECK_EQ(counts.created, 6);
+	CHECK_EQ(counts.skipped, 0);
+	CHECK_EQ(counts.notExpanded, 0);
+	CHECK(!has_attr(dir, CAL_ATTR_SUB_ERROR));
+
+	std::map<std::string, std::string> files = by_key(dir);
+	CHECK_EQ(files.size(), (size_t)5);
+	const std::string& master = files["master"];
+	CHECK(!master.empty());
+	CHECK_EQ(int32_attr(master, CAL_ATTR_PIM_READONLY), 1);
+	CHECK_EQ(int32_attr(master, CAL_ATTR_READONLY), 1);
+	CHECK_EQ(string_attr(master, "CAL:rrule"),
+		std::string("FREQ=DAILY;COUNT=5"));
+	const char* const days[] = { "10", "11", "13", "14" };
+	for (size_t i = 0; i < 4; i++) {
+		const std::string& path = files[at(atoi(days[i]))];
+		CHECK(!path.empty());
+		CHECK_EQ(int32_attr(path, CAL_ATTR_PIM_READONLY), 1);
+		CHECK_EQ(int32_attr(path, CAL_ATTR_READONLY), 1);
+		CHECK(!has_attr(path, "CAL:rrule"));
+		CHECK(!contains(path, "RRULE"));
+		CHECK_EQ(string_attr(path, "CAL:calendar"), std::string("Feed"));
+	}
+	CHECK(files.count(at(12)) == 0);
+	int64 start = 0;
+	CHECK(read_int64_attr(files[at(13)], "CAL:start", &start));
+	CHECK_EQ(std::to_string(start), at(13));
+	CHECK(contains(files[at(13)], "RECURRENCE-ID:20261113T090000Z\r\n"));
+	CHECK(contains(files[at(13)], "DTEND:20261113T100000Z\r\n"));
+	CHECK(read_int64_attr(files[at(11)], "CAL:start", &start));
+	CHECK_EQ(std::to_string(start), at(11, 15));
+	CHECK_EQ(string_attr(files[at(11)], "CAL:summary"), std::string("Moved"));
+	// A single event is not a series.
+	CHECK(!has_attr(dir + "/2026-11-10 Alpha.ics", CAL_ATTR_PIM_READONLY));
+}
+
+
+TEST(MirrorSecondRefreshOfASeriesRewritesNothing)
+{
+	std::string dir = mirror_dir("MirrorSecondRefreshOfASeriesRewritesNothing");
+	FakeSource source(dir);
+	std::string text = feed(series("FREQ=WEEKLY;BYDAY=TU,TH")
+		+ vevent("s", "Moved", "20261126T150000Z",
+			"RECURRENCE-ID:20261126T090000Z\r\n"));
+	source.Ok(text);
+	CalMirrorCounts counts;
+	CHECK_STATUS(refresh(dir, source, &counts), B_OK);
+	int32 created = counts.created;
+	// Tuesdays and Thursdays from 10 Nov 2026 to the window's end.
+	CHECK(created > 100 && created < 130);
+	std::map<std::string, ino_t> before = entries(dir);
+
+	CHECK_STATUS(refresh(dir, source, &counts), B_OK);
+	CHECK_EQ(counts.unchanged, created);
+	CHECK_EQ(counts.created + counts.replaced + counts.deleted, 0);
+	CHECK(entries(dir) == before);
+	// A minute later the window has not passed an occurrence.
+	CHECK_STATUS(refresh(dir, source, &counts, kNow + 60), B_OK);
+	CHECK_EQ(counts.unchanged, created);
+	CHECK(entries(dir) == before);
+}
+
+
+TEST(MirrorShortenedSeriesDeletesTheExtraOccurrences)
+{
+	std::string dir = mirror_dir("MirrorShortenedSeries");
+	FakeSource source(dir);
+	source.Ok(feed(series("FREQ=DAILY;COUNT=5")));
+	CHECK_STATUS(refresh(dir, source), B_OK);
+	std::map<std::string, std::string> files = by_key(dir);
+	CHECK_EQ(files.size(), (size_t)6);
+	std::map<std::string, ino_t> before = entries(dir);
+
+	source.Ok(feed(series("FREQ=DAILY;COUNT=3")));
+	CalMirrorCounts counts;
+	CHECK_STATUS(refresh(dir, source, &counts), B_OK);
+	// The master changed; the first three occurrences did not.
+	CHECK_EQ(counts.replaced, 1);
+	CHECK_EQ(counts.unchanged, 3);
+	CHECK_EQ(counts.deleted, 2);
+	CHECK_EQ(counts.created, 0);
+	std::map<std::string, std::string> after = by_key(dir);
+	CHECK_EQ(after.size(), (size_t)4);
+	CHECK(after.count(at(13)) == 0 && after.count(at(14)) == 0);
+	std::map<std::string, ino_t> nodes = entries(dir);
+	for (int32 day = 10; day <= 12; day++) {
+		std::string name = after[at(day)].substr(dir.size() + 1);
+		CHECK(nodes[name] == before[name]);
+	}
+}
+
+
+TEST(MirrorRollsTheWindow)
+{
+	std::string dir = mirror_dir("MirrorRollsTheWindow");
+	FakeSource source(dir);
+	source.Ok(feed(series("FREQ=WEEKLY")));
+	CalMirrorCounts counts;
+	CHECK_STATUS(refresh(dir, source, &counts), B_OK);
+	// 10 Nov 2026 to 14 Dec 2027: 58 Tuesdays and the master.
+	CHECK_EQ(counts.created, 59);
+
+	// 60 days later the window starts on 10 December 2026.
+	CHECK_STATUS(refresh(dir, source, &counts, kNow + 60 * 86400LL), B_OK);
+	CHECK_EQ(counts.deleted, 5);
+	CHECK_EQ(counts.created, 8);
+	std::map<std::string, std::string> files = by_key(dir);
+	CHECK(files.count(at(10)) == 0);
+	CHECK(files.count("master") == 1);
+}
+
+
+TEST(MirrorUnsupportedSeriesIsWrittenOnce)
+{
+	std::string dir = mirror_dir("MirrorUnsupportedSeriesIsWrittenOnce");
+	FakeSource source(dir);
+	source.Ok(feed(series("FREQ=MONTHLY;BYDAY=TU,WE,TH;BYSETPOS=3")
+		+ vevent("s", "Moved", "20261118T090000Z",
+			"RECURRENCE-ID:20261112T090000Z\r\n")));
+	CalMirrorCounts counts;
+	CHECK_STATUS(refresh(dir, source, &counts), B_OK);
+	CHECK_EQ(counts.created, 2);
+	CHECK_EQ(counts.notExpanded, 1);
+	std::map<std::string, std::string> files = by_key(dir);
+	CHECK_EQ(files.size(), (size_t)2);
+	// Today's behaviour: the master drawn once (no PIM:readonly), its
+	// override a file of its own.
+	CHECK(!has_attr(files["master"], CAL_ATTR_PIM_READONLY));
+	CHECK(has_attr(files["master"], "CAL:rrule"));
+	CHECK(!has_attr(files[at(12)], CAL_ATTR_PIM_READONLY));
+	CHECK_EQ(string_attr(dir, CAL_ATTR_SUB_ERROR),
+		std::string("1 repeating event shown once: "
+			"the rule part is not supported (BYSETPOS)"));
+
+	// Over 2000 occurrences (RDATEs) is the same.
+	std::string rdate = "RDATE:";
+	for (int32 i = 0; i < 2001; i++) {
+		CalICalDateTime value;
+		CalICalendar::FromEpoch(kNow + i * 3600LL, &value);
+		rdate += i == 0 ? "" : ",";
+		rdate += CalICalendar::FormatDateTime(value).String();
+	}
+	source.Ok(feed(series("FREQ=DAILY;COUNT=2", rdate + "\r\n")));
+	CHECK_STATUS(refresh(dir, source, &counts), B_OK);
+	CHECK_EQ(counts.notExpanded, 1);
+	files = by_key(dir);
+	CHECK_EQ(files.size(), (size_t)1);
+	CHECK(!has_attr(files["master"], CAL_ATTR_PIM_READONLY));
+	CHECK_EQ(string_attr(dir, CAL_ATTR_SUB_ERROR),
+		std::string("1 repeating event shown once: "
+			"more than 2000 occurrences"));
+}
+
+
+// A zone only the ICU resolver knows: every occurrence is resolved on its
+// own, so 09:00 Paris is 07:00 UTC before 25 October and 08:00 after.
+TEST(MirrorSeriesKeepsWallClockThroughTheResolver)
+{
+	std::string dir = mirror_dir("MirrorSeriesThroughTheResolver");
+	FakeSource source(dir);
+	source.Ok(feed("BEGIN:VEVENT\r\nUID:p\r\nSUMMARY:Paris\r\n"
+		"DTSTART;TZID=Europe/Paris:20261023T090000\r\n"
+		"DTEND;TZID=Europe/Paris:20261023T100000\r\n"
+		"RRULE:FREQ=DAILY;COUNT=4\r\nEND:VEVENT\r\n"));
+	CalMirrorCounts counts;
+	CHECK_STATUS(refresh(dir, source, &counts), B_OK);
+	CHECK_EQ(counts.created, 5);
+	std::map<std::string, std::string> files = by_key(dir, "p");
+	CHECK_EQ(files.size(), (size_t)5);
+	const int64 first = 1792738800;		// 2026-10-23 07:00 UTC
+	const int64 offsets[] = { 0, 86400, 2 * 86400 + 3600, 3 * 86400 + 3600 };
+	for (size_t i = 0; i < 4; i++) {
+		std::string key = std::to_string(first + offsets[i]);
+		CHECK(files.count(key) == 1);
+		int64 end = 0;
+		CHECK(read_int64_attr(files[key], "CAL:end", &end));
+		CHECK_EQ(end, first + offsets[i] + 3600);
+	}
 }

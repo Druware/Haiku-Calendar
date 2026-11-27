@@ -43,6 +43,16 @@
 // logged. A 304 answer is a success that changes no file. CAL:sub_busy is
 // removed at the end in every case.
 //
+// Series (5.6). A master with RRULE or RDATE is expanded by
+// CalRecurrence over 30 days before to 400 days after now, at most 2000
+// occurrences a series and 20000 a refresh (and 64 MiB of them): the
+// master file then gets PIM:readonly 1 (the apps hide it), each occurrence
+// is a file of its own (RECURRENCE-ID, PIM:readonly 1), an override
+// replaces its occurrence and a cancelled one (STATUS:CANCELLED) removes
+// it. A series that is not expanded (a rule outside the subset, over a
+// cap) is written as before, a single file drawn once, and counted:
+// CAL:sub_error then says so when nothing was skipped.
+//
 // Remove. The subscription is gone: the mirror's files are deleted; the
 // directory too when it is then empty, else (a user's file is in it) it
 // loses CAL:subscription, CAL:readonly and the state attributes and stays
@@ -94,6 +104,8 @@ struct CalMirrorCounts {
 			int32			unchanged = 0;
 			int32			skipped = 0;
 			std::vector<BString> skipReasons;	// the first three
+			int32			notExpanded = 0;	// series written once (5.6)
+			BString			notExpandedReason;	// the first
 };
 
 

@@ -28,6 +28,7 @@
 
 #include "../../../src/calendar/layout/EventPacking.h"
 #include "../../../src/calendar/model/CalSettings.h"
+#include "../../support/ScratchUtil.h"
 
 
 EM_TEST_APP("application/x-vnd.Druware-EmTest-calendar_grid");
@@ -693,6 +694,50 @@ TEST(GridMirroredEventIsDrawnButNotChanged)
 	CHECK(rig.recorder->Last(kCalMsgStatusNote, &message));
 	CHECK_EQ(BString(message.GetString(kCalFieldNote, "")),
 		BString("This event is part of a read-only subscription"));
+	rig.Settle();
+	CHECK_EQ(rig.recorder->Count(kCalMsgDeleteEvent), (int32)0);
+	rig.Key(B_RETURN);
+	CHECK(rig.recorder->WaitFor(kCalMsgOpenEvent, 1));
+}
+
+
+// A subscription's series as the mirror writes it (phase 10, 5.6; the
+// fixture tests/support/series): the three occurrences are drawn, the
+// master is not, and every one is view-only.
+TEST(GridMirroredSeriesDrawsOccurrencesOnly)
+{
+	GridRig rig("series", CAL_VIEW_WEEK, kTuesday, kLater);
+	std::string dir = copy_series(rig.root);
+	CHECK(!dir.empty());
+	CHECK(rig.AddFile(dir + "/" + kSeriesMaster));
+	for (size_t i = 0; i < 3; i++)
+		CHECK(rig.AddFile(dir + "/" + kSeriesOccurrences[i]));
+	CHECK(rig.Start(3));
+	rig.Settle();
+	std::vector<std::vector<std::string> > rows = rig.Rows("event");
+	CHECK_EQ(rows.size(), (size_t)3);
+	for (int32 i = 0; i < 3; i++) {
+		std::vector<std::string> row = rig.EventRow(kSeriesUid, i);
+		CHECK(!row.empty());
+		CHECK(std::find(row.begin(), row.end(), "viewonly") != row.end());
+	}
+
+	// No drag, no delete; it still opens.
+	rig.Down(GridRig::Middle(rig.EventRow(kSeriesUid, 1)));
+	CHECK(rig.recorder->WaitFor(kCalMsgSelection, 1));
+	BMessage message;
+	CHECK(rig.recorder->Last(kCalMsgSelection, &message));
+	CHECK_EQ(message.GetInt64(kCalFieldRecurrenceId, 0), kSeriesStarts[1]);
+	BPoint to = rig.GridPoint(5, 12 * 60);
+	rig.Move(to);
+	rig.Move(rig.GridPoint(6, 13 * 60));
+	rig.Up(to);
+	CHECK(rig.recorder->WaitFor(kCalMsgStatusNote, 1));
+	rig.Settle();
+	CHECK_EQ(rig.recorder->Count(kCalMsgMoveEvent), (int32)0);
+	CHECK(rig.Rows("ghost").empty());
+	rig.Key(B_DELETE);
+	CHECK(rig.recorder->WaitFor(kCalMsgStatusNote, 2));
 	rig.Settle();
 	CHECK_EQ(rig.recorder->Count(kCalMsgDeleteEvent), (int32)0);
 	rig.Key(B_RETURN);

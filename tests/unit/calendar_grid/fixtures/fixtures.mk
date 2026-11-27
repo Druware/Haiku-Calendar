@@ -29,3 +29,6 @@ $(CAL_GRID_OUT)/obj/%.o: $(CAL_GRID_SRC)/%.cpp $(BUILD_CONFIG_H)
 
 $(BIN_DIR)/UnitTests-calendar_grid: $(CAL_GRID_OBJECTS)
 UNIT_LIBS_calendar_grid += $(CAL_GRID_OBJECTS) -llocalestub
+
+# The hand-made mirror of a repeating feed event (tests/support/series).
+include $(TOP)/tests/support/series/series.mk

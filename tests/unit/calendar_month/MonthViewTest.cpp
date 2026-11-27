@@ -23,11 +23,14 @@
 #include <string>
 #include <vector>
 
+#include <Entry.h>
 #include <InterfaceDefs.h>
+#include <Node.h>
 
 #include "UnitTest.h"
 
 #include "MonthTestSupport.h"
+#include "../../support/ScratchUtil.h"
 #include "../../../src/calendar/layout/HitTest.h"
 #include "../../../src/calendar/ui/MonthView.h"
 
@@ -548,6 +551,55 @@ TEST(MonthMirroredEventIsDrawnButNotChanged)
 	CHECK_EQ(notes.size(), (size_t)1);
 	CHECK(!notes.empty() && BString(notes[0].GetString(kCalFieldNote, ""))
 		== "This event is part of a read-only subscription");
+}
+
+
+// A subscription's series as the mirror writes it (phase 10, 5.6; the
+// fixture tests/support/series), read from its files: the three
+// occurrences are drawn, the master is not, and every one is view-only.
+TEST(MonthMirroredSeriesDrawsOccurrencesOnly)
+{
+	CalFixedZone utc(0);
+	ViewRig rig("series", new MonthView("month"), &utc,
+		FakeCalLocale::UsLike(), kNow);
+	std::string dir = copy_series(rig.root);
+	CHECK(!dir.empty());
+	std::vector<std::string> names(kSeriesOccurrences,
+		kSeriesOccurrences + 3);
+	names.push_back(kSeriesMaster);
+	for (size_t i = 0; i < names.size(); i++) {
+		std::string path = dir + "/" + names[i];
+		entry_ref ref;
+		node_ref node;
+		CHECK_STATUS(get_ref_for_path(path.c_str(), &ref), B_OK);
+		CHECK_STATUS(BNode(path.c_str()).GetNodeRef(&node), B_OK);
+		int64 start = kSeriesStarts[i < 3 ? i : 0];
+		rig.source->PutFile(ref, node, start, start + kMoHour);
+	}
+	rig.SetCursor(CalDate(2026, 11, 10));
+	CHECK(rig.Load());
+	std::vector<std::string> rows = mo_rows(rig.Describe(),
+		(std::string("event ") + kSeriesUid + " ").c_str());
+	CHECK_EQ(rows.size(), (size_t)3);
+	for (size_t i = 0; i < rows.size(); i++) {
+		CHECK(rows[i].find(" viewonly") != std::string::npos);
+		CHECK(rows[i].find(" rid=" + std::to_string(kSeriesStarts[i]))
+			!= std::string::npos);
+	}
+
+	BPoint press = event_point(rig, kSeriesUid, 1);
+	BPoint target;
+	CHECK(mo_cell_centre(rig, CalDate(2026, 11, 26), &target));
+	rig.MouseDown(press);
+	rig.MouseMoved(BPoint(press.x + 40, press.y));
+	rig.MouseMoved(target);
+	rig.MouseUp(target);
+	CHECK(rig.window->Requests(kCalMsgMoveEvent).empty());
+	CHECK_EQ(rig.window->Requests(kCalMsgStatusNote).size(), (size_t)1);
+	CHECK(mo_rows(rig.Describe(), "ghost ").empty());
+	rig.window->ClearRequests();
+	rig.Key(B_DELETE);
+	CHECK(rig.window->Requests(kCalMsgDeleteEvent).empty());
 }
 
 

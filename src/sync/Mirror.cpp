@@ -8,6 +8,7 @@
 
 #include <stdint.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 
 #include <algorithm>
@@ -27,6 +28,7 @@
 #include <HaikuCalendar/Log.h>
 #include <HaikuCalendar/PimFiles.h>
 #include <HaikuCalendar/PimTypes.h>
+#include <HaikuCalendar/Recurrence.h>
 
 
 const CalICalLimits CalMirror::kFeedLimits = { 16 * 1024 * 1024, 400000 };
@@ -41,6 +43,13 @@ const char* const kExtension = ".ics";
 const size_t kMaxErrorBytes = 200;
 const size_t kMaxStateString = 4096;
 const size_t kKeptReasons = 3;
+const int64 kDay = 86400;
+// The expansion window around the refresh (standalone-calendar.md 5.6).
+const int64 kWindowBefore = 30 * kDay;
+const int64 kWindowAfter = 400 * kDay;
+// Of the occurrence files of one refresh, held in memory until the apply:
+// a series over it is written as a single master.
+const size_t kMaxOccurrenceBytes = 64 * 1024 * 1024;
 
 
 // One event of the feed, ready to be written.
@@ -257,7 +266,8 @@ same_file(const BString& path, const Item& item)
 		if (!same_attribute(file, names[i], item.attributes))
 			return false;
 	}
-	return same_attribute(file, CAL_ATTR_READONLY, item.attributes);
+	return same_attribute(file, CAL_ATTR_READONLY, item.attributes)
+		&& same_attribute(file, CAL_ATTR_PIM_READONLY, item.attributes);
 }
 
 
@@ -270,10 +280,155 @@ skip(CalMirrorCounts* counts, const BString& reason)
 }
 
 
-// The events of the feed, in feed order, the last of a key kept.
+void
+not_expanded(CalMirrorCounts* counts, const BString& reason)
+{
+	if (counts->notExpanded++ == 0)
+		counts->notExpandedReason = reason;
+}
+
+
+// The file of one VEVENT of the feed: B_OK, B_NO_MEMORY (the refresh
+// fails), else the event is skipped for *reason. A series' master and
+// occurrences (series true) carry PIM:readonly (5.6).
+status_t
+make_item(const CalICalComponent& root, const CalICalComponent& event,
+	const char* calendarName, const CalZoneResolver* resolver, bool series,
+	Item* item, BString* reason)
+{
+	CalICalComponent calendar;
+	CalICalendar::InitCalendar(&calendar);
+	const char* const header[] = { "PRODID", "VERSION" };
+	for (size_t k = 0; k < 2; k++) {
+		const CalICalProperty* property = root.Property(header[k]);
+		if (property != NULL)
+			calendar.SetProperty(*property);
+	}
+	CalICalendar::SplitEvent(root, event, &calendar);
+
+	CalEventAttributes derived;
+	status_t status = CalEventAttributes::Derive(calendar, calendarName,
+		&derived, reason, NULL, resolver);
+	if (status == B_OK)
+		status = CalICalendar::Write(calendar, &item->content, reason);
+	if (status != B_OK)
+		return B_BAD_DATA;
+	if ((size_t)item->content.Length() > kCalMaxFileBytes) {
+		*reason = "an event larger than 3 MiB";
+		return B_BUFFER_OVERFLOW;
+	}
+	status = derived.ToMessage(&item->attributes);
+	if (status == B_OK)
+		status = item->attributes.AddInt32(CAL_ATTR_READONLY, 1);
+	if (status == B_OK && series)
+		status = item->attributes.AddInt32(CAL_ATTR_PIM_READONLY, 1);
+	if (status != B_OK)
+		return B_NO_MEMORY;
+	item->key = item_key(derived.uid, derived.hasRecurrenceId,
+		derived.recurrenceId);
+	item->start = derived.start;
+	item->summary = derived.summary;
+	return B_OK;
+}
+
+
+bool
+is_cancelled(const CalICalComponent& event)
+{
+	const CalICalProperty* status = event.Property("STATUS");
+	return status != NULL
+		&& strcasecmp(status->Value().String(), "CANCELLED") == 0;
+}
+
+
+// The files of a series (5.6): the hidden master, then its occurrences in
+// the window and its overrides. B_OK with *series empty when it is not
+// expanded (the master is then written once, as before), B_NO_MEMORY.
+status_t
+expand_series(const CalICalComponent& root, const CalICalComponent& master,
+	const std::vector<const CalICalComponent*>& overrides,
+	const char* calendarName, const CalZoneResolver* resolver,
+	const CalRecurrenceWindow& window, CalRecurrenceLimits* limits,
+	size_t* occurrenceBytes, std::vector<Item>* series,
+	CalMirrorCounts* counts)
+{
+	series->clear();
+	Item masterItem;
+	BString reason;
+	status_t status = make_item(root, master, calendarName, resolver, true,
+		&masterItem, &reason);
+	if (status != B_OK)
+		return status == B_NO_MEMORY ? status : B_OK;	// skipped later
+
+	std::vector<CalRecurrenceInstance> instances;
+	status = CalRecurrence::Expand(master, overrides, window, resolver,
+		limits, &instances, &reason);
+	if (status != B_OK) {
+		not_expanded(counts, reason);
+		return B_OK;
+	}
+	int32 generated = 0;
+	for (size_t i = 0; i < instances.size(); i++)
+		generated += instances[i].override == NULL ? 1 : 0;
+	size_t bytes = (size_t)generated * masterItem.content.Length();
+	if (bytes > kMaxOccurrenceBytes - *occurrenceBytes) {
+		limits->usedTotal -= generated;
+		not_expanded(counts, "the occurrences are too large");
+		return B_OK;
+	}
+	*occurrenceBytes += bytes;
+
+	series->push_back(masterItem);
+	std::set<const CalICalComponent*> used;
+	for (size_t i = 0; i < instances.size(); i++) {
+		CalICalComponent occurrence;
+		const CalICalComponent* event = instances[i].override;
+		if (event != NULL)
+			used.insert(event);
+		else if (CalRecurrence::Occurrence(master, instances[i], resolver,
+				&occurrence) == B_OK)
+			event = &occurrence;
+		else {
+			skip(counts, "an occurrence could not be made");
+			continue;
+		}
+		Item item;
+		status = make_item(root, *event, calendarName, resolver, true, &item,
+			&reason);
+		if (status == B_NO_MEMORY)
+			return status;
+		if (status != B_OK)
+			skip(counts, reason);
+		else
+			series->push_back(item);
+	}
+	for (size_t i = 0; i < overrides.size(); i++) {
+		if (used.count(overrides[i]) == 0 && !is_cancelled(*overrides[i]))
+			skip(counts, "an override with a bad RECURRENCE-ID");
+	}
+	return B_OK;
+}
+
+
+void
+add_item(const Item& item, std::map<std::string, size_t>* index,
+	std::vector<Item>* items)
+{
+	std::map<std::string, size_t>::iterator found = index->find(item.key);
+	if (found != index->end())
+		(*items)[found->second] = item;
+	else {
+		(*index)[item.key] = items->size();
+		items->push_back(item);
+	}
+}
+
+
+// The events of the feed, in feed order, the last of a key kept; a series
+// expanded in the window around now (5.6).
 status_t
 split_feed(const BString& text, const char* calendarName,
-	const CalZoneResolver* resolver, std::vector<Item>* items,
+	const CalZoneResolver* resolver, int64 now, std::vector<Item>* items,
 	CalMirrorCounts* counts, BString* error)
 {
 	CalICalComponent root;
@@ -285,9 +440,47 @@ split_feed(const BString& text, const char* calendarName,
 		return B_BAD_DATA;
 	}
 
-	std::map<std::string, size_t> index;
 	std::vector<const CalICalComponent*> events
 		= root.ComponentsNamed("VEVENT");
+	// Per UID: the master (the last without RECURRENCE-ID) and overrides.
+	std::map<BString, size_t> masters;
+	std::map<BString, std::vector<const CalICalComponent*> > overrides;
+	for (size_t i = 0; i < events.size(); i++) {
+		const CalICalProperty* uid = events[i]->Property("UID");
+		if (uid == NULL || uid->Text().IsEmpty())
+			continue;
+		if (events[i]->Property("RECURRENCE-ID") != NULL)
+			overrides[uid->Text()].push_back(events[i]);
+		else
+			masters[uid->Text()] = i;
+	}
+
+	CalRecurrenceWindow window;
+	window.from = now - kWindowBefore;
+	window.to = now + kWindowAfter;
+	CalRecurrenceLimits limits;
+	size_t occurrenceBytes = 0;
+	std::map<BString, std::vector<Item> > series;
+	// In feed order, so the caps keep the feed's first series.
+	for (size_t i = 0; i < events.size(); i++) {
+		const CalICalProperty* uid = events[i]->Property("UID");
+		if (uid == NULL || uid->Text().IsEmpty()
+			|| masters[uid->Text()] != i
+			|| !CalRecurrence::IsSeries(*events[i]))
+			continue;
+		std::vector<Item> files;
+		status_t status = expand_series(root, *events[i],
+			overrides[uid->Text()], calendarName, resolver, window, &limits,
+			&occurrenceBytes, &files, counts);
+		if (status != B_OK) {
+			*error = "The feed could not be read: out of memory";
+			return status;
+		}
+		if (!files.empty())
+			series[uid->Text()].swap(files);
+	}
+
+	std::map<std::string, size_t> index;
 	for (size_t i = 0; i < events.size(); i++) {
 		const CalICalComponent& event = *events[i];
 		const CalICalProperty* uid = event.Property("UID");
@@ -295,49 +488,29 @@ split_feed(const BString& text, const char* calendarName,
 			skip(counts, "a VEVENT without UID");
 			continue;
 		}
-		CalICalComponent calendar;
-		CalICalendar::InitCalendar(&calendar);
-		const char* const header[] = { "PRODID", "VERSION" };
-		for (size_t k = 0; k < 2; k++) {
-			const CalICalProperty* property = root.Property(header[k]);
-			if (property != NULL)
-				calendar.SetProperty(*property);
+		std::map<BString, std::vector<Item> >::const_iterator expanded
+			= series.find(uid->Text());
+		if (expanded != series.end()) {
+			// Written with its master, once.
+			if (masters[uid->Text()] == i) {
+				for (size_t k = 0; k < expanded->second.size(); k++)
+					add_item(expanded->second[k], &index, items);
+			}
+			continue;
 		}
-		CalICalendar::SplitEvent(root, event, &calendar);
-
 		Item item;
-		CalEventAttributes derived;
 		BString reason;
-		if (CalEventAttributes::Derive(calendar, calendarName, &derived,
-				&reason, NULL, resolver) != B_OK
-			|| CalICalendar::Write(calendar, &item.content, &reason)
-				!= B_OK) {
-			skip(counts, reason);
-			continue;
-		}
-		if ((size_t)item.content.Length() > kCalMaxFileBytes) {
-			skip(counts, "an event larger than 3 MiB");
-			continue;
-		}
-		status_t status = derived.ToMessage(&item.attributes);
-		if (status == B_OK)
-			status = item.attributes.AddInt32(CAL_ATTR_READONLY, 1);
-		if (status != B_OK) {
+		status_t status = make_item(root, event, calendarName, resolver,
+			false, &item, &reason);
+		if (status == B_NO_MEMORY) {
 			*error = "The feed could not be read: out of memory";
 			return status;
 		}
-		item.key = item_key(derived.uid, derived.hasRecurrenceId,
-			derived.recurrenceId);
-		item.start = derived.start;
-		item.summary = derived.summary;
-
-		std::map<std::string, size_t>::iterator found = index.find(item.key);
-		if (found != index.end())
-			(*items)[found->second] = item;
-		else {
-			index[item.key] = items->size();
-			items->push_back(item);
+		if (status != B_OK) {
+			skip(counts, reason);
+			continue;
 		}
+		add_item(item, &index, items);
 	}
 	return B_OK;
 }
@@ -539,6 +712,14 @@ record_success(BNode& node, int64 now, const CalMirrorFetch* fetch,
 				<< counts.skipReasons[0];
 			status = write_string(node, CAL_ATTR_SUB_ERROR,
 				cut_utf8(warning, kMaxErrorBytes));
+		} else if (counts.notExpanded > 0) {
+			BString warning;
+			warning << counts.notExpanded
+				<< (counts.notExpanded == 1 ? " repeating event shown once: "
+					: " repeating events shown once: ")
+				<< counts.notExpandedReason;
+			status = write_string(node, CAL_ATTR_SUB_ERROR,
+				cut_utf8(warning, kMaxErrorBytes));
 		} else
 			status = remove_attr(node, CAL_ATTR_SUB_ERROR);
 	}
@@ -576,8 +757,8 @@ refresh(const char* directory, BNode& node, CalMirrorSource& source,
 			status);
 	std::vector<Item> items;
 	BString error;
-	status = split_feed(fetch.data, path.Leaf(), resolver, &items, counts,
-		&error);
+	status = split_feed(fetch.data, path.Leaf(), resolver, now, &items,
+		counts, &error);
 	if (status != B_OK)
 		return record_failure(node, now, error, status);
 
@@ -599,14 +780,17 @@ refresh(const char* directory, BNode& node, CalMirrorSource& source,
 	if (status != B_OK)
 		return record_failure(node, now, error, status);
 
+	BString once;
+	if (counts->notExpanded > 0)
+		once << ", " << counts->notExpanded << " repeating shown once";
 	BString reasons;
 	for (size_t i = 0; i < counts->skipReasons.size(); i++)
 		reasons << (i == 0 ? "; skipped: " : "; ") << counts->skipReasons[i];
 	CalLog::Write(kCalLogInfo, kComponent, B_OK,
 		"refreshed: %" B_PRId32 " created, %" B_PRId32 " replaced, %"
 		B_PRId32 " deleted, %" B_PRId32 " unchanged, %" B_PRId32
-		" skipped%s", counts->created, counts->replaced, counts->deleted,
-		counts->unchanged, counts->skipped, reasons.String());
+		" skipped%s%s", counts->created, counts->replaced, counts->deleted,
+		counts->unchanged, counts->skipped, once.String(), reasons.String());
 	return record_success(node, now, &fetch, *counts);
 }
 

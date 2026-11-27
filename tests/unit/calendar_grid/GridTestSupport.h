@@ -41,6 +41,7 @@
 #include "../../../src/calendar/layout/CalGridLayout.h"
 #include "../../../src/calendar/model/CalClock.h"
 #include "../../../src/calendar/model/CalEvent.h"
+#include "../../../src/calendar/model/CalEventReader.h"
 #include "../../../src/calendar/model/CalEventStore.h"
 #include "../../../src/calendar/model/CalQuery.h"
 #include "../../../src/calendar/model/CalSources.h"
@@ -347,6 +348,19 @@ public:
 		event.end = CalUtcSeconds(CalDateTime(first.AddDays(days)));
 		fEvents.push_back(event);
 		return fEvents.back();
+	}
+
+	// An event read from a file with CalEventReader (a fixture's mirror,
+	// under root); false when it cannot be read.
+	bool AddFile(const std::string& path)
+	{
+		entry_ref ref;
+		CalEvent event;
+		if (get_ref_for_path(path.c_str(), &ref) != B_OK
+			|| CalEventReader::Read(ref, &event) != B_OK)
+			return false;
+		fEvents.push_back(event);
+		return true;
 	}
 
 	// Builds the store, the source model and the window with the view,

@@ -59,6 +59,21 @@ copy_holidays(const std::string& root)
 }
 
 
+std::string
+copy_series(const std::string& root)
+{
+	std::string from = std::string(EM_TEST_FIXTURE_DIR)
+		+ "/series/Subscriptions/Series";
+	std::string command = "mkdir -p '" + root + "/Subscriptions' && cp -R '"
+		+ from + "' '" + root + "/Subscriptions/'";
+	if (system(command.c_str()) != 0) {
+		printf("    cannot copy %s into %s\n", from.c_str(), root.c_str());
+		return "";
+	}
+	return root + "/Subscriptions/Series";
+}
+
+
 bool
 read_text_file(const std::string& path, std::string* text)
 {
