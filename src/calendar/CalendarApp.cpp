@@ -26,6 +26,7 @@
 #include <HaikuCalendar/Log.h>
 #include <HaikuCalendar/Paths.h>
 #include <HaikuCalendar/PimFiles.h>
+#include <HaikuCalendar/Subscriptions.h>
 
 #include "MainWindow.h"
 #include "UiNames.h"
@@ -39,6 +40,7 @@
 #include "model/CalQuery.h"
 #include "model/CalRoot.h"
 #include "model/CalSources.h"
+#include "model/CalSyncClient.h"
 #include "model/CalTime.h"
 #include "model/CalUndo.h"
 #include "ui/EventWindow.h"
@@ -215,6 +217,7 @@ CalendarApp::CalendarApp(CalViewFactory* views)
 	fWriter(NULL),
 	fUndo(NULL),
 	fEventIo(NULL),
+	fSync(NULL),
 	fMoveWriter(NULL),
 	fMoves(NULL),
 	fSettingsLock("calendar settings"),
@@ -252,6 +255,7 @@ CalendarApp::~CalendarApp()
 		fIo->RemoveHandler(fMoves);
 		fIo->Quit();
 	}
+	delete fSync;
 	delete fMoves;
 	delete fMoveWriter;
 	delete fEventIo;
@@ -704,7 +708,27 @@ CalendarApp::_Setup()
 #endif
 
 	window->Show();
+	fSync = new CalSyncClient(fOptions.syncSignature.String());
+	_StartSync();
 	return B_OK;
+}
+
+
+// At start, when subscriptions.settings lists any, the sync server is
+// started if it is not running (standalone-calendar.md 6.2 step 2: a newly
+// installed package starts nothing until the next login).
+void
+CalendarApp::_StartSync()
+{
+	CalSubscriptions subscriptions;
+	if (subscriptions.Load(fSettingsDirectory.Path()) != B_OK
+		|| subscriptions.Count() == 0)
+		return;
+	status_t status = fSync->EnsureRunning();
+	if (status != B_OK) {
+		CalLog::Write(kCalLogWarning, "calendar.app", status,
+			"the calendar sync program could not be started");
+	}
 }
 
 

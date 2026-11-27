@@ -48,6 +48,10 @@
 // settings), and while that is in effect the same item reads "Stop using
 // Calendar for calendar files" and gives the type back. Nothing else
 // changes the MIME database: not the build, not a start, not a test.
+//
+// At start, when subscriptions.settings lists a subscription, the sync
+// server is started if it is not running (CalSyncClient::EnsureRunning,
+// standalone-calendar.md 6.2); --sync names its signature.
 
 
 #include <map>
@@ -79,6 +83,7 @@ struct EventWindowContext;
 class CalEventStore;
 class CalLocale;
 class CalSourceModel;
+class CalSyncClient;
 class CalViewFactory;
 class CalZone;
 
@@ -116,7 +121,6 @@ struct CalendarOptions {
 
 	BString						calendarRoot;
 	BString						settingsDir;
-	// shortcut: parsed only; CalSyncClient (phase 4) is its first user.
 	BString						syncSignature;
 	bool						hasNow;
 	int64						now;
@@ -184,6 +188,7 @@ private:
 			void				_CalendarUsed(BMessage* message);
 			void				_DeleteConfirmed(BMessage* message);
 			status_t			_SaveSettings();
+			void				_StartSync();
 
 			void				_OpenFile(const entry_ref& ref);
 			void				_OpenOwnEvent(const entry_ref& ref);
@@ -212,6 +217,7 @@ private:
 			CalEventWriter*		fWriter;
 			CalUndoStack*		fUndo;
 			CalEventIo*			fEventIo;
+			CalSyncClient*		fSync;
 			CalGridMoveWriter*	fMoveWriter;
 			BHandler*			fMoves;			// the drags' writes
 			BLocker				fSettingsLock;
