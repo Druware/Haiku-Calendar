@@ -14,6 +14,10 @@
 
 #include <algorithm>
 
+#include <Node.h>
+
+#include <HaikuCalendar/PimFiles.h>
+
 #include "UnitTest.h"
 
 #include "OpenSupport.h"
@@ -116,6 +120,35 @@ TEST(ImportWindowPreviewsAndAdds)
 		} else if (messages[i].what == kEventWindowMsgCalendarUsed)
 			CHECK_STR_EQ(messages[i].GetString("key", ""), synced.String());
 	}
+}
+
+
+// "Add to calendar" offers writable calendars only: a subscription's
+// mirror is not listed, not even as the default calendar.
+TEST(ImportWindowSkipsReadOnlyCalendars)
+{
+	OpnRig rig;
+	CHECK(rig.SetUp("windowreadonly"));
+	std::string mirror = rig.root + "/Subscriptions/Holidays";
+	CHECK(ed_make_dir(rig.root + "/Subscriptions"));
+	CHECK(ed_make_dir(mirror));
+	BNode node(mirror.c_str());
+	int32 marker = 1;
+	CHECK_EQ(node.WriteAttr(CAL_ATTR_READONLY, B_INT32_TYPE, 0, &marker,
+		sizeof(marker)), (ssize_t)sizeof(marker));
+	CHECK_STATUS(rig.sources->Rescan(), B_OK);
+	CHECK(rig.sources->FindSource("Subscriptions/Holidays", NULL));
+	rig.defaultCalendar = "Subscriptions/Holidays";
+	std::string path = rig.downloads + "/invite.ics";
+	CHECK(write_file(path, invitation()));
+
+	ImportWindow* window = rig.Open(path);
+	CHECK(opn_wait_settled(window));
+	CHECK(!opn_choose_calendar(window, "Subscriptions/Holidays"));
+	CHECK_STR_EQ(opn_marked(window, kUiImportCalendar).String(),
+		kOpnSyncedName);
+	opn_close(window);
+	CHECK_EQ(ed_entries(mirror).size(), 0u);
 }
 
 

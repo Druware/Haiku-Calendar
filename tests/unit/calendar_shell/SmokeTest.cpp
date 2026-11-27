@@ -405,6 +405,25 @@ TEST(CalendarAppDrivenThroughTheHook)
 			&& value == day + 12 * 3600;
 	}, 10000000));
 
+	// The same drop on a subscription's mirrored file (CAL:readonly,
+	// standalone-calendar.md 5.5) is refused, and the status line says
+	// why: not the series text.
+	int32 marker = 1;
+	CHECK_EQ(BNode(created.c_str()).WriteAttr("CAL:readonly", B_INT32_TYPE,
+		0, &marker, sizeof(marker)), (ssize_t)sizeof(marker));
+	BMessage refused(move);
+	refused.ReplaceInt64(kCalFieldStart, day + 14 * 3600);
+	refused.ReplaceInt64(kCalFieldEnd, day + 15 * 3600);
+	CHECK_STATUS(app.SendMessage(&refused), B_OK);
+	CHECK_STATUS(wait_for(app, kUiMainStatus,
+		"text-contains:This event is part of a read-only subscription"),
+		B_OK);
+	BNode stayed(created.c_str());
+	int64 kept = 0;
+	CHECK_EQ(stayed.ReadAttr("CAL:start", B_INT64_TYPE, 0, &kept,
+		sizeof(kept)), (ssize_t)sizeof(kept));
+	CHECK_EQ(kept, day + 12 * 3600);
+
 	// "open" main is answered; the hook knows no other Calendar target.
 	BMessage open = hook_request("open");
 	open.AddString("target", "main");

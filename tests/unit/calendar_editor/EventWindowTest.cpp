@@ -511,6 +511,93 @@ TEST(EditorViewOnlyFindsMasterRule)
 }
 
 
+// A subscription's mirror (the hand-made Subscriptions/Holidays,
+// standalone-calendar.md 5.5): a marked file and the user's own file in
+// the marked directory open view-only with the subscription's note, no
+// sync line, every control but Cancel disabled, and nothing is written.
+TEST(EditorMirroredEventIsViewOnly)
+{
+	EdtRig rig;
+	CHECK(rig.SetUp("editor-mirror"));
+	std::string mirror = copy_holidays(rig.root);
+	CHECK(!mirror.empty());
+	CHECK_STATUS(rig.sources->Rescan(), B_OK);
+	const char* const names[] = { kHolidaysMarket, kHolidaysNote };
+	for (size_t n = 0; n < sizeof(names) / sizeof(names[0]); n++) {
+		std::string path = mirror + "/" + names[n];
+		std::string original = ed_content(path);
+		EventWindow* window = rig.Open(path);
+		CHECK(edt_wait_ready(window));
+		bool viewOnly = false;
+		with_lock(window, [&]() { viewOnly = window->IsViewOnly(); });
+		CHECK(viewOnly);
+		CHECK(edt_visible(window, kUiEventNote));
+		CHECK_STR_EQ(edt_text(window, kUiEventNote).String(),
+			"This event is part of the subscription \"Holidays\", which "
+			"is read-only.");
+		CHECK(!edt_visible(window, kUiEventSync));
+		CHECK_STR_EQ(edt_marked(window, kUiEventCalendar).String(),
+			"Holidays");
+		const char* const controls[] = { kUiEventTitle, kUiEventCalendar,
+			kUiEventAllDay, kUiEventStartDate, kUiEventStartTime,
+			kUiEventEndDate, kUiEventEndTime, kUiEventLocation,
+			kUiEventAlert, kUiEventNotes, kUiEventSave, kUiEventDelete };
+		for (size_t i = 0; i < sizeof(controls) / sizeof(controls[0]); i++) {
+			if (edt_enabled(window, controls[i]))
+				printf("    %s is enabled\n", controls[i]);
+			CHECK(!edt_enabled(window, controls[i]));
+		}
+		CHECK(edt_enabled(window, kUiEventCancel));
+		window->PostMessage('EwSv');
+		window->PostMessage('EwDl');
+		CHECK(edt_sync(window));
+		CHECK(edt_click(window, kUiEventCancel));
+		CHECK(edt_wait_closed(window));
+		CHECK(rig.Asked().empty());
+		CHECK_EQ(ed_content(path), original);
+		CHECK(path_exists(path));
+	}
+	CHECK_EQ(rig.CountUndo(), (int32)0);
+	CHECK_EQ(ed_entries(rig.trash).size(), (size_t)0);
+}
+
+
+// The calendar menu offers no read-only calendar: not for a new event,
+// even when it is the default calendar, and not as a move target of a
+// local event.
+TEST(EditorPickerSkipsReadOnlyCalendars)
+{
+	EdtRig rig;
+	CHECK(rig.SetUp("editor-picker"));
+	std::string mirror = copy_holidays(rig.root);
+	CHECK(!mirror.empty());
+	CHECK_STATUS(rig.sources->Rescan(), B_OK);
+	CHECK(rig.sources->FindSource(kHolidaysKey, NULL));
+	EventWindowContext context = rig.Context();
+	context.defaultCalendar = kHolidaysKey;
+	rig.UseContext(context);
+
+	EventWindow* window = rig.OpenNew(kEdNoon, kEdNoon + 3600);
+	CHECK(edt_state(window) == kEventWindowReady);
+	CHECK(!edt_choose_calendar(window, kHolidaysKey));
+	// The first writable calendar instead; one account, so plain names.
+	CHECK_STR_EQ(edt_marked(window, kUiEventCalendar).String(),
+		kEdtSyncedName);
+	CHECK(edt_choose_calendar(window, (BString(kEdtAccountDir) << "/"
+		<< kEdtTripsName).String()));
+	edt_close(window);
+
+	std::string path = rig.local + "/" + kEdtFileName;
+	CHECK(write_file(path, ed_event_text("Lunch")));
+	window = rig.Open(path);
+	CHECK(edt_wait_ready(window));
+	CHECK(edt_enabled(window, kUiEventCalendar));
+	CHECK(!edt_choose_calendar(window, kHolidaysKey));
+	edt_close(window);
+	CHECK_EQ(ed_entries(mirror).size(), (size_t)3);
+}
+
+
 TEST(EditorValidationMessages)
 {
 	EdtRig rig;

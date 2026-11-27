@@ -94,6 +94,13 @@ public:
 	// present (the calendars that exist now); section 3.1.
 			void				ForgetOtherSources(const BStringList& present);
 
+	// A calendar renamed (a subscription's directory, standalone-calendar.md
+	// 5.3): the unticked flag, colour override and default calendar of
+	// oldKey become newKey's, replacing whatever newKey had. B_BAD_VALUE
+	// for a NULL or empty key; nothing changes when the keys are equal.
+			status_t			RenameKey(const char* oldKey,
+									const char* newKey);
+
 	// The calendar key new events go to; "" until the user chooses one.
 			const BString&		DefaultCalendar() const
 									{ return fDefaultCalendar; }

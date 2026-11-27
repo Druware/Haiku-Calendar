@@ -265,3 +265,68 @@ TEST(CalSourcesWaitsForTheRootToExist)
 	CHECK(watched.collector->WaitFor(1, kWait));
 	remove_scratch("calendar_store-sources-noroot");
 }
+
+
+// The hand-made mirror next to a local calendar: CAL:readonly,
+// CAL:subscription, CAL:sub_error and CAL:sub_busy of the directory are
+// listed (standalone-calendar.md 5.1, 5.5), and a change of any of them is
+// a change of the list.
+TEST(CalSourcesListsReadOnlySubscriptions)
+{
+	std::string root = reset_scratch("calendar_store-sources-mirror");
+	CHECK(!make_directory(root + "/Local").empty());
+	CHECK(!make_directory(root + "/Local/Calendar").empty());
+	std::string dir = copy_holidays(root);
+	CHECK(!dir.empty());
+
+	CalSourceModel model(root.c_str());
+	CHECK_STATUS(model.Rescan(), B_OK);
+	CHECK_STR_EQ(keys_of(model).c_str(),
+		"Local/Calendar Subscriptions/Holidays");
+	CalSource local;
+	CHECK(model.FindSource("Local/Calendar", &local));
+	CHECK(!local.readOnly);
+	CHECK_STR_EQ(local.subscriptionId.String(), "");
+	CalSource mirror;
+	CHECK(model.FindSource(kHolidaysKey, &mirror));
+	CHECK(mirror.readOnly);
+	CHECK_STR_EQ(mirror.accountName.String(), "Subscriptions");
+	CHECK_STR_EQ(mirror.calendarName.String(), "Holidays");
+	CHECK_STR_EQ(mirror.subscriptionId.String(), kHolidaysId);
+	CHECK_EQ(mirror.lastSync, kHolidaysLastSync);
+	CHECK_STR_EQ(mirror.subError.String(), "");
+	CHECK(!mirror.busy);
+	// No PIM:collection_href: local in the daemon's sense, which is not
+	// what read-only means.
+	CHECK(mirror.IsLocal());
+
+	BNode node(dir.c_str());
+	CHECK_STATUS(node.InitCheck(), B_OK);
+	BString error("The feed contains no events");
+	CHECK_STATUS(node.WriteAttrString(CAL_ATTR_SUB_ERROR, &error), B_OK);
+	int32 busy = 1;
+	CHECK_EQ(node.WriteAttr(CAL_ATTR_SUB_BUSY, B_INT32_TYPE, 0, &busy,
+		sizeof(busy)), (ssize_t)sizeof(busy));
+	bool changed = false;
+	CHECK_STATUS(model.Rescan(&changed), B_OK);
+	CHECK(changed);
+	CHECK(model.FindSource(kHolidaysKey, &mirror));
+	CHECK_STR_EQ(mirror.subError.String(), "The feed contains no events");
+	CHECK(mirror.busy);
+
+	busy = 0;
+	CHECK_EQ(node.WriteAttr(CAL_ATTR_SUB_BUSY, B_INT32_TYPE, 0, &busy,
+		sizeof(busy)), (ssize_t)sizeof(busy));
+	CHECK_STATUS(model.Rescan(&changed), B_OK);
+	CHECK(changed);
+	CHECK(model.FindSource(kHolidaysKey, &mirror));
+	CHECK(!mirror.busy);
+
+	// The marker removed: writable again, and a change.
+	CHECK_STATUS(node.RemoveAttr(CAL_ATTR_READONLY), B_OK);
+	CHECK_STATUS(model.Rescan(&changed), B_OK);
+	CHECK(changed);
+	CHECK(model.FindSource(kHolidaysKey, &mirror));
+	CHECK(!mirror.readOnly);
+	remove_scratch("calendar_store-sources-mirror");
+}

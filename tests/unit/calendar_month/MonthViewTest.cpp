@@ -507,6 +507,50 @@ TEST(MonthViewOnlyEventRefusesToLift)
 }
 
 
+// A single event of a subscription's mirror (CalEvent::sourceReadOnly,
+// standalone-calendar.md 5.5) is drawn, not hidden as a series master, and
+// is view-only: no drag, no delete.
+TEST(MonthMirroredEventIsDrawnButNotChanged)
+{
+	CalFixedZone utc(0);
+	ViewRig rig("mirror", new MonthView("month"), &utc,
+		FakeCalLocale::UsLike(), kNow);
+	CalEvent mirrored = rig.Event("holiday", mo_utc(2026, 11, 10, 9),
+		mo_utc(2026, 11, 10, 10));
+	mirrored.sourceReadOnly = true;
+	rig.source->Put(mirrored);
+	rig.SetCursor(CalDate(2026, 11, 10));
+	CHECK(rig.Load());
+	BString description = rig.Describe();
+	std::vector<std::string> rows = mo_rows(description, "event holiday ");
+	CHECK_EQ(rows.size(), (size_t)1);
+	CHECK(!rows.empty() && rows[0].find(" viewonly") != std::string::npos);
+
+	BPoint press = event_point(rig, "holiday");
+	BPoint target;
+	CHECK(mo_cell_centre(rig, CalDate(2026, 11, 26), &target));
+	rig.MouseDown(press);
+	rig.MouseMoved(BPoint(press.x + 40, press.y));
+	rig.MouseMoved(target);
+	rig.MouseUp(target);
+	CHECK(rig.window->Requests(kCalMsgMoveEvent).empty());
+	std::vector<BMessage> notes = rig.window->Requests(kCalMsgStatusNote);
+	CHECK_EQ(notes.size(), (size_t)1);
+	CHECK(!notes.empty() && BString(notes[0].GetString(kCalFieldNote, ""))
+		== "This event is part of a read-only subscription");
+	CHECK(mo_rows(rig.Describe(), "ghost ").empty());
+	CHECK(contains(rig.Describe(), "selected holiday\n"));
+
+	rig.window->ClearRequests();
+	rig.Key(B_DELETE);
+	CHECK(rig.window->Requests(kCalMsgDeleteEvent).empty());
+	notes = rig.window->Requests(kCalMsgStatusNote);
+	CHECK_EQ(notes.size(), (size_t)1);
+	CHECK(!notes.empty() && BString(notes[0].GetString(kCalFieldNote, ""))
+		== "This event is part of a read-only subscription");
+}
+
+
 TEST(MonthEscapeCancelsDrag)
 {
 	CalFixedZone utc(0);

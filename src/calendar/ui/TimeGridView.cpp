@@ -41,6 +41,17 @@
 namespace {
 
 
+// The note for a view-only event the user tried to change: a
+// subscription's mirror (standalone-calendar.md 5.5) or a series.
+BString
+view_only_note(bool mirror)
+{
+	return mirror
+		? B_TRANSLATE("This event is part of a read-only subscription")
+		: B_TRANSLATE("Repeating events cannot be changed yet");
+}
+
+
 enum {
 	kMsgTick			= 'CgTk',
 	kMsgAutoScroll		= 'CgAs',
@@ -215,6 +226,7 @@ TimeGridView::Drag::Drag()
 	kind(DRAG_NONE),
 	mode(CAL_MOVE_BODY),
 	viewOnly(false),
+	mirror(false),
 	moved(false),
 	rangeFrom(0),
 	rangeTo(0)
@@ -677,9 +689,9 @@ TimeGridView::PointerMoved(BPoint where, uint32 modifiers)
 			if (fDrag.kind == DRAG_PRESS_SLOT)
 				fDrag.kind = DRAG_RANGE;
 			else if (fDrag.viewOnly) {
+				bool mirror = fDrag.mirror;
 				fDrag = Drag();
-				_PostNote(B_TRANSLATE("Repeating events cannot be changed "
-					"yet"));
+				_PostNote(view_only_note(mirror));
 				return;
 			} else
 				fDrag.kind = DRAG_EVENT;
@@ -782,8 +794,7 @@ TimeGridView::KeyPressed(const char* bytes, int32 numBytes,
 			if (index < 0)
 				break;
 			if (fEvents[index].IsViewOnly()) {
-				_PostNote(B_TRANSLATE("Repeating events cannot be changed "
-					"yet"));
+				_PostNote(view_only_note(fEvents[index].sourceReadOnly));
 				break;
 			}
 			BMessage message(kCalMsgDeleteEvent);
@@ -1164,6 +1175,7 @@ TimeGridView::_StartDrag(BPoint where, int32 event, CalMoveMode mode,
 	fDrag.kind = DRAG_PRESS_EVENT;
 	fDrag.mode = mode;
 	fDrag.viewOnly = fEvents[event].IsViewOnly();
+	fDrag.mirror = fEvents[event].sourceReadOnly;
 	fDrag.key = fEvents[event].Key();
 	fDrag.original = CalMoveTimes::Of(fEvents[event]);
 	fDrag.target = fDrag.original;
@@ -1867,7 +1879,7 @@ CalGridMoveWriter::Commit(const entry_ref& ref, const CalMoveTimes& times,
 	BString text;
 	CalLoadedEvent loaded;
 	status_t status = fWriter.Load(ref, &loaded, &text);
-	if (status == B_OK && loaded.sync.readonly)
+	if (status == B_OK && (loaded.sync.readonly || loaded.sourceReadOnly))
 		status = B_NOT_ALLOWED;
 	CalWriteResult written;
 	if (status == B_OK) {

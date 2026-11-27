@@ -53,6 +53,18 @@
 namespace {
 
 
+// The hint for a write refused with B_NOT_ALLOWED: the file at ref (or its
+// directory) is a subscription's mirror (standalone-calendar.md 5.5), else
+// it is a series.
+BString
+refused_note(const entry_ref& ref)
+{
+	return CalPimStore::CheckWritable(ref) == B_NOT_ALLOWED
+		? B_TRANSLATE("This event is part of a read-only subscription")
+		: B_TRANSLATE("Repeating events cannot be changed yet");
+}
+
+
 enum {
 	kMsgActivate		= 'CaAw',
 	kMsgDeleteAnswer	= 'CaDa',	// int32 "token", int32 "which"
@@ -148,7 +160,7 @@ private:
 		BString error;
 		status_t status = fWriter.Commit(event.ref, times, NULL, &error);
 		if (status == B_NOT_ALLOWED)
-			_Hint(B_TRANSLATE("Repeating events cannot be changed yet"));
+			_Hint(refused_note(event.ref));
 		else if (status == B_MISMATCHED_VALUES) {
 			_Hint(B_TRANSLATE("The event was changed outside this window "
 				"meanwhile; it was not moved"));
@@ -860,7 +872,14 @@ CalendarApp::_Written(BMessage* reply)
 	BString error = reply->GetString(kCalIoFieldError, "");
 	bool deleted = reply->GetInt32(kCalIoFieldKind, CAL_WRITE_EDIT)
 		== CAL_WRITE_DELETE;
-	if (deleted) {
+	// A refused write of a subscription's mirror (the reply names the file).
+	entry_ref ref;
+	bool mirror = status == B_NOT_ALLOWED
+		&& reply->FindRef(kCalIoFieldRef, &ref) == B_OK
+		&& CalPimStore::CheckWritable(ref) == B_NOT_ALLOWED;
+	if (mirror)
+		_Hint(B_TRANSLATE("This event is part of a read-only subscription"));
+	else if (deleted) {
 		BString text(B_TRANSLATE("The event could not be deleted: %error%"));
 		text.ReplaceFirst("%error%", status == B_NOT_ALLOWED
 			? BString(B_TRANSLATE("repeating events cannot be changed yet"))

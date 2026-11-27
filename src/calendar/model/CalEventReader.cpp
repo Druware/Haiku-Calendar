@@ -79,6 +79,8 @@ read_once(const entry_ref& ref, CalEvent* event)
 	event->readonly = sync.readonly;
 	event->dirty = sync.dirty;
 	event->synced = !sync.href.IsEmpty();
+	event->sourceReadOnly
+		= CalPimStore::CheckWritable(node) == B_NOT_ALLOWED;
 	return B_OK;
 }
 

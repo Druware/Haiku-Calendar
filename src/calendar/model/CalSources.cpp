@@ -48,7 +48,11 @@ same_listing(const std::vector<CalSource>& a,
 		if (a[i].key != b[i].key || a[i].node != b[i].node
 			|| a[i].path != b[i].path
 			|| a[i].collectionHref != b[i].collectionHref
-			|| a[i].lastSync != b[i].lastSync)
+			|| a[i].lastSync != b[i].lastSync
+			|| a[i].readOnly != b[i].readOnly
+			|| a[i].subscriptionId != b[i].subscriptionId
+			|| a[i].subError != b[i].subError
+			|| a[i].busy != b[i].busy)
 			return false;
 	}
 	return true;
@@ -69,6 +73,18 @@ listed_directory(BEntry& entry, BString* name)
 }
 
 
+// A string attribute of node into *value; "" when absent, of another type
+// or unreadable.
+void
+read_string_attribute(BNode& node, const char* name, BString* value)
+{
+	attr_info info;
+	if (node.GetAttrInfo(name, &info) != B_OK || info.type != B_STRING_TYPE
+		|| node.ReadAttrString(name, value) != B_OK)
+		value->Truncate(0);
+}
+
+
 }	// namespace
 
 
@@ -78,6 +94,8 @@ listed_directory(BEntry& entry, BString* name)
 CalSource::CalSource()
 	:
 	lastSync(0),
+	readOnly(false),
+	busy(false),
 	enabled(true),
 	colourIndex(-1)
 {
@@ -321,17 +339,27 @@ CalSourceModel::_Scan(std::vector<CalSource>* sources, int32* unreadable,
 			source.calendarName = calendarName;
 			source.path = path.Path();
 			attr_info info;
-			if (calendar.GetAttrInfo(CAL_ATTR_PIM_COLLECTION_HREF, &info)
-					== B_OK && info.type == B_STRING_TYPE
-				&& calendar.ReadAttrString(CAL_ATTR_PIM_COLLECTION_HREF,
-					&source.collectionHref) != B_OK)
-				source.collectionHref = "";
+			read_string_attribute(calendar, CAL_ATTR_PIM_COLLECTION_HREF,
+				&source.collectionHref);
 			int64 lastSync;
 			if (calendar.GetAttrInfo(CAL_ATTR_PIM_LAST_SYNC, &info) == B_OK
 				&& info.type == B_INT64_TYPE && info.size == sizeof(lastSync)
 				&& calendar.ReadAttr(CAL_ATTR_PIM_LAST_SYNC, B_INT64_TYPE, 0,
 					&lastSync, sizeof(lastSync)) == (ssize_t)sizeof(lastSync))
 				source.lastSync = lastSync;
+			source.readOnly
+				= CalPimStore::CheckWritable(calendar) == B_NOT_ALLOWED;
+			read_string_attribute(calendar, CAL_ATTR_SUBSCRIPTION,
+				&source.subscriptionId);
+			read_string_attribute(calendar, CAL_ATTR_SUB_ERROR,
+				&source.subError);
+			int32 busy;
+			source.busy = calendar.GetAttrInfo(CAL_ATTR_SUB_BUSY, &info)
+					== B_OK && info.type == B_INT32_TYPE
+				&& info.size == sizeof(busy)
+				&& calendar.ReadAttr(CAL_ATTR_SUB_BUSY, B_INT32_TYPE, 0, &busy,
+					sizeof(busy)) == (ssize_t)sizeof(busy)
+				&& busy != 0;
 			sources->push_back(source);
 		}
 	}

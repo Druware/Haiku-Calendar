@@ -23,6 +23,21 @@
 std::string	reset_scratch(const char* name);
 void		remove_scratch(const char* name);
 
+// The hand-made subscription mirror (tests/support/holidays, built into
+// EM_TEST_FIXTURE_DIR/holidays by an area's fixtures.mk including
+// holidays.mk) copied with its attributes into root: the path of
+// root/Subscriptions/Holidays, or "" on a failure. It holds
+// kHolidaysChristmas and kHolidaysMarket (CAL:readonly) and kHolidaysNote
+// (the user's own file, unmarked); the directory has CAL:readonly,
+// CAL:subscription kHolidaysId and PIM:last_sync kHolidaysLastSync.
+static const char* const kHolidaysKey = "Subscriptions/Holidays";
+static const char* const kHolidaysId = "6f1c2a9e-3b7d-4e21-9a55-0c8d1e2f3a4b";
+static const char* const kHolidaysChristmas = "2026-12-25 Christmas Day.ics";
+static const char* const kHolidaysMarket = "2026-11-10 Market Day.ics";
+static const char* const kHolidaysNote = "2026-11-11 My own note.ics";
+static const int64 kHolidaysLastSync = 1794312000;
+std::string	copy_holidays(const std::string& root);
+
 // Reads a file; to_crlf converts LF line ends to CRLF.
 bool		read_text_file(const std::string& path, std::string* text);
 std::string	to_crlf(const std::string& text);

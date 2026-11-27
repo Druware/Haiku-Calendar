@@ -76,7 +76,8 @@ CalEvent::CalEvent()
 	recurrenceId(0),
 	readonly(false),
 	dirty(false),
-	synced(false)
+	synced(false),
+	sourceReadOnly(false)
 {
 }
 
@@ -105,7 +106,7 @@ CalEvent::IsCancelled() const
 bool
 CalEvent::IsViewOnly() const
 {
-	return readonly || IsSeriesMaster();
+	return readonly || sourceReadOnly || IsSeriesMaster();
 }
 
 

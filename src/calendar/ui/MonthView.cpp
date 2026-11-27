@@ -34,6 +34,17 @@
 namespace {
 
 
+// The note for a view-only event the user tried to change: a
+// subscription's mirror (standalone-calendar.md 5.5) or a series.
+BString
+view_only_note(bool mirror)
+{
+	return mirror
+		? B_TRANSLATE("This event is part of a read-only subscription")
+		: B_TRANSLATE("Repeating events cannot be changed yet");
+}
+
+
 enum {
 	kMsgTick = 'cmtk'
 };
@@ -533,7 +544,7 @@ MonthView::MouseMoved(BPoint where, uint32 transit,
 		}
 		if (fEvents[index].IsViewOnly()) {
 			fDragRefused = true;
-			_PostNote(B_TRANSLATE("Repeating events cannot be changed yet"));
+			_PostNote(view_only_note(fEvents[index].sourceReadOnly));
 			return;
 		}
 		fDragging = true;
@@ -594,8 +605,7 @@ MonthView::KeyDown(const char* bytes, int32 numBytes)
 				break;
 			int32 index = _FindEvent(fSelected);
 			if (index >= 0 && fEvents[index].IsViewOnly()) {
-				_PostNote(B_TRANSLATE(
-					"Repeating events cannot be changed yet"));
+				_PostNote(view_only_note(fEvents[index].sourceReadOnly));
 				break;
 			}
 			_PostKey(kCalMsgDeleteEvent, fSelected);

@@ -8,7 +8,8 @@
 
 // A calendar row of the sidebar: a check box, the calendar's colour dot
 // (model/CalColour.h) and its name (section 2.1 of docs/design/
-// calendar-app.md, package CA-6). The row is a SettingsTestRow, so
+// calendar-app.md, package CA-6), then a lock for a read-only calendar
+// (standalone-calendar.md 5.5). The row is a SettingsTestRow, so
 // the test hook reads its name and check box and sets the check box as a
 // click on it would (through the SidebarView that holds the list).
 
@@ -61,6 +62,9 @@ public:
 									bool on);
 
 private:
+			void				_DrawLock(BView* owner, BRect frame,
+									rgb_color colour);
+
 			CalSource			fSource;
 			float				fBoxSize;
 			BRect				fLastFrame;

@@ -61,6 +61,13 @@ class CalICalComponent;
 #define CAL_ATTR_PIM_COLLECTION_HREF		"PIM:collection_href"	// string, on a calendar directory
 #define CAL_ATTR_PIM_LAST_SYNC			"PIM:last_sync"			// int64, on a calendar directory
 
+// The subscription mirrors (standalone-calendar.md 5.1, 5.5). Not CAL:*
+// names of CalEventAttributes::Names(): a rewrite keeps them.
+#define CAL_ATTR_READONLY				"CAL:readonly"			// int32 1, on a mirrored file and on its calendar directory: the apps never write either
+#define CAL_ATTR_SUBSCRIPTION			"CAL:subscription"		// string, the subscription id, on a calendar directory
+#define CAL_ATTR_SUB_ERROR				"CAL:sub_error"			// string, the last refresh failure, on a calendar directory
+#define CAL_ATTR_SUB_BUSY				"CAL:sub_busy"			// int32 1 while a refresh runs, on a calendar directory
+
 
 #define CAL_EVENT_TYPE		"text/calendar"
 
@@ -212,6 +219,15 @@ public:
 							CalPimSyncAttributes* attributes);
 	static	status_t	SetDirty(const entry_ref& ref, bool dirty);		// 1, or removed
 	static	status_t	SetError(const entry_ref& ref, const char* error);	// cut to 200 bytes; NULL or "" removes it
+
+	// The read-only marker CAL_ATTR_READONLY. B_NOT_ALLOWED when node
+	// carries it (as int32 1, or with another type or size: a marker is
+	// never taken as absent), B_OK when it is absent or int32 0, else the
+	// error of node or of reading it. The ref form checks the file at ref
+	// and its directory (ref need not exist), B_NOT_ALLOWED when either is
+	// marked.
+	static	status_t	CheckWritable(BNode& node);
+	static	status_t	CheckWritable(const entry_ref& ref);
 
 	// Trash (section 3.10). The B_TRASH_DIRECTORY of every mounted volume
 	// that has one (nothing is created).

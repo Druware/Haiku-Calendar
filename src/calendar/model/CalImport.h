@@ -113,8 +113,9 @@ public:
 
 	// Writes item as a new event in calendar's directory (see above).
 	// *result is filled as CalEventWriter::Create fills it (a create, for
-	// the undo stack). B_NOT_ALLOWED for a refused item, B_BAD_VALUE for a
-	// calendar without a path; CreateLocalEvent's error (and text in
+	// the undo stack). B_NOT_ALLOWED for a refused item and for a
+	// calendar directory with CAL:readonly, B_BAD_VALUE for a calendar
+	// without a path; CreateLocalEvent's error (and text in
 	// result->error) otherwise. Nothing is written on an error.
 	static	status_t			Add(const CalImportItem& item,
 									const CalSource& calendar, int64 now,

@@ -43,6 +43,22 @@ remove_scratch(const char* name)
 }
 
 
+std::string
+copy_holidays(const std::string& root)
+{
+	// Haiku's cp copies the attributes.
+	std::string from = std::string(EM_TEST_FIXTURE_DIR)
+		+ "/holidays/Subscriptions";
+	std::string command = "mkdir -p '" + root + "' && cp -R '" + from
+		+ "' '" + root + "/'";
+	if (system(command.c_str()) != 0) {
+		printf("    cannot copy %s into %s\n", from.c_str(), root.c_str());
+		return "";
+	}
+	return root + "/Subscriptions/Holidays";
+}
+
+
 bool
 read_text_file(const std::string& path, std::string* text)
 {

@@ -50,6 +50,9 @@ struct CalEvent {
 	int64		recurrenceId;
 	bool		readonly, dirty, synced;	// PIM:readonly, PIM:dirty,
 											// PIM:href present
+	bool		sourceReadOnly;		// CAL:readonly: a subscription's mirror
+									// (standalone-calendar.md 5.5); not a
+									// series rule, so it is still drawn
 
 	// A series master a sync materialised: PIM:readonly and no
 	// CAL:recurrence_id (D5). Never drawn; its occurrences are files of
@@ -59,7 +62,8 @@ struct CalEvent {
 			bool				IsRepeatMember() const;		// hasRecurrenceId
 			bool				IsCancelled() const;	// status "CANCELLED"
 			bool				IsViewOnly() const;
-									// readonly || IsSeriesMaster()
+									// readonly || sourceReadOnly
+									// || IsSeriesMaster()
 			CalKey				Key() const;
 
 	// The store's order: start, end, summary, then the key.

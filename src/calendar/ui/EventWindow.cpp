@@ -93,6 +93,7 @@ const char* const kSyncError = "sync:error";
 const char* const kSyncReadonly = "sync:readonly";
 const char* const kSyncDirty = "sync:dirty";
 const char* const kSyncSynthesised = "sync:synthesised";
+const char* const kSourceReadOnly = "source:readonly";
 const char* const kDraftTitle = "draft:title";
 const char* const kDraftLocation = "draft:location";
 const char* const kDraftNotes = "draft:notes";
@@ -645,6 +646,7 @@ CalEventIo::AddLoaded(BMessage* message, const CalLoadedEvent& loaded,
 	message->AddBool(kSyncDirty, loaded.sync.dirty);
 	message->AddBool(kSyncSynthesised, loaded.sync.synthesised);
 	message->AddString(kCalIoFieldCalendarName, loaded.calendarName);
+	message->AddBool(kSourceReadOnly, loaded.sourceReadOnly);
 	message->AddRef(kCalIoFieldRef, &ref);
 }
 
@@ -855,6 +857,9 @@ CalEventIo::_Delete(BMessage* message)
 	if (status == B_OK) {
 		reply.AddRef(kCalIoFieldRef, &result.ref);
 		_Wrote(result);
+	} else if (ref.name != NULL) {
+		// The file not deleted, so the application can say why.
+		reply.AddRef(kCalIoFieldRef, &ref);
 	}
 	message->SendReply(&reply, (BHandler*)NULL, kPostTimeout);
 }
@@ -984,6 +989,7 @@ EventWindow::EventWindow(const EventWindowContext& context, BRect frame,
 	fState(kEventWindowLoading),
 	fIsNew(false),
 	fViewOnly(false),
+	fSourceReadOnly(false),
 	fStale(false),
 	fClosing(false),
 	fCheckPending(false),
@@ -1007,6 +1013,7 @@ EventWindow::EventWindow(const EventWindowContext& context, BRect frame,
 	fState(kEventWindowReady),
 	fIsNew(true),
 	fViewOnly(false),
+	fSourceReadOnly(false),
 	fStale(false),
 	fClosing(false),
 	fCheckPending(false),
@@ -1299,8 +1306,8 @@ EventWindow::_Build()
 
 
 // The calendars the menu offers: for a new event and an event of a local
-// calendar the enabled ones (and the event's own), for an event of a
-// synced calendar only its own.
+// calendar the enabled ones that are not read-only (and the event's own),
+// for an event of a synced or read-only calendar only its own.
 void
 EventWindow::_BuildCalendarMenu()
 {
@@ -1321,11 +1328,12 @@ EventWindow::_BuildCalendarMenu()
 	std::vector<CalSource> sources;
 	fContext.sources->GetSources(&sources);
 	bool movable = fIsNew || (fHasSource && fSource.IsLocal()
-		&& fSync.account.IsEmpty() && fSync.href.IsEmpty());
+		&& fSync.account.IsEmpty() && fSync.href.IsEmpty()
+		&& !fSourceReadOnly);
 	for (size_t i = 0; i < sources.size(); i++) {
 		const CalSource& source = sources[i];
 		bool own = fHasSource && source.key == fSource.key;
-		if (own || (movable && source.enabled))
+		if (own || (movable && source.enabled && !source.readOnly))
 			fCalendars.push_back(source);
 	}
 
@@ -1487,6 +1495,7 @@ EventWindow::_Adopt(const BMessage* reply, bool keepDraft)
 	fVersion = CalEventIo::GetVersion(reply);
 	CalEventIo::GetSync(reply, &fSync);
 	fCalendarName = reply->GetString(kCalIoFieldCalendarName, "");
+	fSourceReadOnly = reply->GetBool(kSourceReadOnly, false);
 	fBaseContent = reply->GetString(kCalIoFieldContent, "");
 
 	BString error;
@@ -1505,7 +1514,7 @@ EventWindow::_Adopt(const BMessage* reply, bool keepDraft)
 
 	fHasSource = _FindSourceOfRef(&fSource);
 	draft.calendarKey = fHasSource ? fSource.key : BString();
-	fViewOnly = fSync.readonly;
+	fViewOnly = fSync.readonly || fSourceReadOnly;
 	fBase = draft;
 	_BuildCalendarMenu();
 	if (!keepDraft)
@@ -1578,7 +1587,12 @@ EventWindow::_UpdateNote()
 	BString error;
 	bool hasDerived = !fIsNew
 		&& CalEventAttributes::Derive(fCalendar, "", &derived, &error) == B_OK;
-	if (fViewOnly) {
+	if (fSourceReadOnly) {
+		text = B_TRANSLATE("This event is part of the subscription "
+			"\"%name%\", which is read-only.");
+		text.ReplaceFirst("%name%", fHasSource ? fSource.calendarName
+			: fCalendarName);
+	} else if (fViewOnly) {
 		text = B_TRANSLATE("Repeating events cannot be changed yet.");
 	} else if (hasDerived && !derived.rrule.IsEmpty()) {
 		text = B_TRANSLATE("This calendar entry repeats; the repeats are not "
@@ -1639,8 +1653,9 @@ EventWindow::_UpdateInfo()
 	fRepeat->SetText(repeat.String());
 	set_visible(fRepeat, !repeat.IsEmpty());
 
+	// A mirror has no sync line: the note says what it is.
 	BString sync;
-	if (!fIsNew) {
+	if (!fIsNew && !fSourceReadOnly) {
 		bool local = fHasSource && fSource.IsLocal()
 			&& fSync.account.IsEmpty() && fSync.href.IsEmpty();
 		if (!fSync.error.IsEmpty()) {
@@ -2106,8 +2121,8 @@ ImportWindow::_Build()
 }
 
 
-// The enabled calendars, as for a new event; the default calendar (else
-// the first) is marked.
+// The enabled writable calendars, as for a new event; the default calendar
+// (else the first) is marked.
 void
 ImportWindow::_BuildCalendarMenu()
 {
@@ -2119,7 +2134,7 @@ ImportWindow::_BuildCalendarMenu()
 	if (fContext.sources != NULL)
 		fContext.sources->GetSources(&sources);
 	for (size_t i = 0; i < sources.size(); i++) {
-		if (sources[i].enabled)
+		if (sources[i].enabled && !sources[i].readOnly)
 			fCalendars.push_back(sources[i]);
 	}
 	bool manyAccounts = false;

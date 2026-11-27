@@ -844,6 +844,45 @@ CalPimStore::RemoveStaleTemporaries(const char* directory, const char* tag)
 
 
 /*static*/ status_t
+CalPimStore::CheckWritable(BNode& node)
+{
+	status_t status = node.InitCheck();
+	if (status != B_OK)
+		return status;
+	attr_info info;
+	status = node.GetAttrInfo(CAL_ATTR_READONLY, &info);
+	if (status == B_ENTRY_NOT_FOUND)
+		return B_OK;
+	if (status != B_OK)
+		return status;
+	int32 marker = 1;
+	status = read_fixed(node, CAL_ATTR_READONLY, B_INT32_TYPE, &marker);
+	if (status == B_BAD_TYPE || status == B_BAD_DATA)
+		return B_NOT_ALLOWED;
+	if (status != B_OK)
+		return status;
+	return marker != 0 ? B_NOT_ALLOWED : B_OK;
+}
+
+
+/*static*/ status_t
+CalPimStore::CheckWritable(const entry_ref& ref)
+{
+	node_ref directoryRef;
+	directoryRef.device = ref.device;
+	directoryRef.node = ref.directory;
+	BDirectory directory(&directoryRef);
+	status_t status = CheckWritable(directory);
+	if (status != B_OK)
+		return status;
+	BNode file(&ref);
+	if (file.InitCheck() == B_ENTRY_NOT_FOUND)
+		return B_OK;
+	return CheckWritable(file);
+}
+
+
+/*static*/ status_t
 CalPimStore::ReadSyncAttributes(const entry_ref& ref,
 	CalPimSyncAttributes* attributes)
 {

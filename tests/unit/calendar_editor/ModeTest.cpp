@@ -40,6 +40,27 @@ TEST(RootEnsureLocalCalendar)
 }
 
 
+// A subscription's read-only mirror is no calendar for new events: a root
+// holding only Subscriptions/Holidays gets Local/Calendar (and keeps it).
+TEST(RootEnsureLocalCalendarCountsWritableCalendarsOnly)
+{
+	std::string root = reset_scratch("mode-readonly");
+	CHECK(!copy_holidays(root).empty());
+	CHECK_STATUS(CalEnsureLocalCalendar(root.c_str()), B_OK);
+	CHECK(path_exists(root + "/Local/Calendar"));
+	CalSourceModel sources(root.c_str());
+	CHECK_STATUS(sources.Rescan(), B_OK);
+	CalSource local;
+	CHECK(sources.FindSource("Local/Calendar", &local));
+	CHECK(!local.readOnly);
+	CalSource mirror;
+	CHECK(sources.FindSource(kHolidaysKey, &mirror));
+	CHECK(mirror.readOnly);
+	CHECK_STATUS(CalEnsureLocalCalendar(root.c_str()), B_OK);
+	remove_scratch("mode-readonly");
+}
+
+
 // A calendar in each old tree (made for the test when the tree is missing,
 // left alone when it exists): CalLocalRoot answers ~/Calendar, which lists
 // a calendar of its own and none of the old trees'.

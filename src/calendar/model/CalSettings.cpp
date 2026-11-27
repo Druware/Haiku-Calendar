@@ -7,6 +7,7 @@
 #include "CalSettings.h"
 
 #include <math.h>
+#include <string.h>
 #include <sys/stat.h>
 
 #include <Directory.h>
@@ -337,6 +338,33 @@ CalSettings::ForgetOtherSources(const BStringList& present)
 		else
 			++it;
 	}
+}
+
+
+status_t
+CalSettings::RenameKey(const char* oldKey, const char* newKey)
+{
+	if (oldKey == NULL || oldKey[0] == '\0' || newKey == NULL
+		|| newKey[0] == '\0')
+		return B_BAD_VALUE;
+	if (strcmp(oldKey, newKey) == 0)
+		return B_OK;
+	bool enabled = IsEnabled(oldKey);
+	SetEnabled(oldKey, true);
+	SetEnabled(newKey, enabled);
+
+	fColours.erase(BString(newKey));
+	std::map<BString, int32>::iterator colour = fColours.find(BString(oldKey));
+	if (colour != fColours.end()) {
+		fColours[BString(newKey)] = colour->second;
+		fColours.erase(colour);
+	}
+
+	if (fDefaultCalendar == oldKey)
+		fDefaultCalendar = newKey;
+	else if (fDefaultCalendar == newKey)
+		fDefaultCalendar = "";
+	return B_OK;
 }
 
 

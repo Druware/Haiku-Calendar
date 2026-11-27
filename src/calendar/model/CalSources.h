@@ -12,7 +12,9 @@
 // Only directories count: files directly in the root or in an account
 // directory are ignored, and so are entries whose name starts with a dot
 // and symbolic links. A directory without PIM:collection_href is a local,
-// never-synced calendar and is listed the same way. An account or
+// never-synced calendar and is listed the same way. A directory with
+// CAL:readonly is a subscription's read-only mirror (standalone-calendar.md
+// 5.1, 5.5): listed, but never offered for writing. An account or
 // calendar directory that cannot be opened is skipped and counted
 // (CountUnreadable).
 
@@ -45,6 +47,11 @@ struct CalSource {
 	BString		collectionHref;		// PIM:collection_href, "" for a local
 									// calendar
 	int64		lastSync;			// PIM:last_sync, 0 when absent
+	bool		readOnly;			// CAL:readonly (CalPimStore::
+									// CheckWritable refuses the directory)
+	BString		subscriptionId;		// CAL:subscription, "" when absent
+	BString		subError;			// CAL:sub_error, "" when absent
+	bool		busy;				// CAL:sub_busy set: a refresh runs
 	bool		enabled;			// true unless SetEnabled turned it off
 	int32		colourIndex;		// -1: automatic (the settings' choice
 									// otherwise, SetColourIndex)
@@ -83,7 +90,7 @@ public:
 
 	// Watches the root (or, while it does not exist, its parent), every
 	// account directory (B_WATCH_DIRECTORY) and every calendar directory
-	// (B_WATCH_ATTR, for PIM:last_sync), rescans on each notification and
+	// (B_WATCH_ATTR, for PIM:last_sync and the CAL:* markers), rescans on each notification and
 	// sends kCalMsgSourcesChanged to listener when the list changed. The
 	// handler must be attached to a running looper; StartMonitoring rescans
 	// first. Returns the watch_node error, if any (B_BAD_VALUE without a

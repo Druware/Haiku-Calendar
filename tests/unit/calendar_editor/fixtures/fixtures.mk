@@ -24,3 +24,7 @@ $(CAL_EDITOR_OUT)/obj/%.o: $(CAL_EDITOR_SRC)/%.cpp $(BUILD_CONFIG_H)
 
 $(BIN_DIR)/UnitTests-calendar_editor: $(CAL_EDITOR_OBJECTS)
 UNIT_LIBS_calendar_editor += $(CAL_EDITOR_OBJECTS) -ltracker -llocalestub
+
+# The hand-made subscription mirror Subscriptions/Holidays
+# (tests/support/holidays).
+include $(TOP)/tests/support/holidays/holidays.mk

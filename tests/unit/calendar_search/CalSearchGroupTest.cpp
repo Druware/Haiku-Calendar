@@ -137,6 +137,29 @@ TEST(CalSearchGroupOnlyAMasterGivesNoRow)
 }
 
 
+// Events of a subscription's mirror (CalEvent::sourceReadOnly,
+// standalone-calendar.md 5.5) are events: rows of their own, not masters.
+TEST(CalSearchGroupIncludesMirroredEvents)
+{
+	CalFixedZone utc(0);
+	std::vector<CalEvent> events;
+	CalEvent holiday = make_event("h", "Market Day", kNow + kDay,
+		kNow + kDay + kHour);
+	holiday.sourceReadOnly = true;
+	events.push_back(holiday);
+	events.push_back(make_event("u", "Budget", kNow + kHour,
+		kNow + 2 * kHour));
+	CalSearchResult result;
+	CalSearch::Group(events, kNow, utc, &result);
+	CHECK_EQ(result.rows.size(), (size_t)2);
+	CHECK_STR_EQ(result.rows[1].event.uid.String(), "h");
+	CHECK(result.rows[1].event.sourceReadOnly);
+	CHECK(result.rows[1].event.IsViewOnly());
+	CHECK_EQ(result.rows[1].count, (int32)1);
+	CHECK_EQ(result.totalRows, (int32)2);
+}
+
+
 TEST(CalSearchGroupRepeatMarkers)
 {
 	CalFixedZone utc(0);

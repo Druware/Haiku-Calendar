@@ -37,7 +37,8 @@ static const char* const kCalOldSettingsDirName = "EnhancedMail";
 status_t	CalOldSettingsDirectory(BPath* path);
 
 // Creates <root>/Local/Calendar (and root) unless root already holds a
-// calendar (CalSourceModel), so a new event always has a calendar.
+// writable calendar (CalSourceModel, not CalSource::readOnly), so a new
+// event always has a calendar.
 status_t	CalEnsureLocalCalendar(const char* root);
 
 // ~/Calendar with its calendar ensured and the calendar indices created.

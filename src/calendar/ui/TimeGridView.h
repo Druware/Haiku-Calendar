@@ -147,6 +147,7 @@ private:
 			DragKind			kind;
 			CalMoveMode			mode;
 			bool				viewOnly;
+			bool				mirror;		// CalEvent::sourceReadOnly
 			CalKey				key;
 			CalMoveTimes		original;
 			CalMovePoint		from;

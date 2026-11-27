@@ -12,6 +12,7 @@
 #include <Entry.h>
 #include <File.h>
 #include <Mime.h>
+#include <Node.h>
 #include <Path.h>
 
 #include <HaikuCalendar/EventAttributes.h>
@@ -329,6 +330,11 @@ CalImport::Add(const CalImportItem& item, const CalSource& calendar,
 {
 	if (result == NULL || calendar.path.IsEmpty())
 		return B_BAD_VALUE;
+	// A subscription's mirror is never written (CalEventWriter.h); other
+	// errors are CreateLocalEvent's.
+	BNode directory(calendar.path.String());
+	if (CalPimStore::CheckWritable(directory) == B_NOT_ALLOWED)
+		return B_NOT_ALLOWED;
 	CalWriteResult written;
 	written.kind = CAL_WRITE_CREATE;
 	written.calendarNameAfter = calendar.calendarName;

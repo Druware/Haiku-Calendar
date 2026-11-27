@@ -18,6 +18,8 @@
 // hit-tested with its scroll offset; the colours of section 2.7.
 
 
+#include <algorithm>
+
 #include <Bitmap.h>
 #include <InterfaceDefs.h>
 
@@ -652,6 +654,47 @@ TEST(GridViewOnlyEventsRefuseToLift)
 	rig.Settle();
 	CHECK_EQ(rig.recorder->Count(kCalMsgDeleteEvent), (int32)0);
 	// It still opens (view-only in the event window).
+	rig.Key(B_RETURN);
+	CHECK(rig.recorder->WaitFor(kCalMsgOpenEvent, 1));
+}
+
+
+// A single event of a subscription's mirror (CalEvent::sourceReadOnly,
+// standalone-calendar.md 5.5) is drawn, not hidden as a series master, and
+// is view-only: no drag, no delete, still opens.
+TEST(GridMirroredEventIsDrawnButNotChanged)
+{
+	GridRig rig("mirror", CAL_VIEW_WEEK, kTuesday, kLater);
+	CalEvent& event = rig.AddTimed("m", kTuesday, 9, 0, 10, 0);
+	event.sourceReadOnly = true;
+	CHECK(rig.Start(1));
+	std::vector<std::string> row = rig.EventRow("m");
+	CHECK(!row.empty());
+	CHECK(std::find(row.begin(), row.end(), "viewonly") != row.end());
+
+	BPoint chip = GridRig::Middle(row);
+	rig.Down(chip);
+	CHECK(rig.recorder->WaitFor(kCalMsgSelection, 1));
+	BPoint to = rig.GridPoint(3, 12 * 60);
+	rig.Move(to);
+	rig.Move(rig.GridPoint(4, 13 * 60));
+	rig.Up(to);
+	CHECK(rig.recorder->WaitFor(kCalMsgStatusNote, 1));
+	BMessage message;
+	CHECK(rig.recorder->Last(kCalMsgStatusNote, &message));
+	CHECK_EQ(BString(message.GetString(kCalFieldNote, "")),
+		BString("This event is part of a read-only subscription"));
+	rig.Settle();
+	CHECK_EQ(rig.recorder->Count(kCalMsgMoveEvent), (int32)0);
+	CHECK(rig.Rows("ghost").empty());
+
+	rig.Key(B_DELETE);
+	CHECK(rig.recorder->WaitFor(kCalMsgStatusNote, 2));
+	CHECK(rig.recorder->Last(kCalMsgStatusNote, &message));
+	CHECK_EQ(BString(message.GetString(kCalFieldNote, "")),
+		BString("This event is part of a read-only subscription"));
+	rig.Settle();
+	CHECK_EQ(rig.recorder->Count(kCalMsgDeleteEvent), (int32)0);
 	rig.Key(B_RETURN);
 	CHECK(rig.recorder->WaitFor(kCalMsgOpenEvent, 1));
 }

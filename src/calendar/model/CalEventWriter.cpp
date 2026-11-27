@@ -51,6 +51,19 @@ read_calendar(const entry_ref& ref, CalICalComponent* calendar, BString* error)
 }
 
 
+// CalPimStore::CheckWritable of the directory of ref (ref need not
+// exist).
+status_t
+check_directory(const entry_ref& ref)
+{
+	node_ref directoryRef;
+	directoryRef.device = ref.device;
+	directoryRef.node = ref.directory;
+	BDirectory directory(&directoryRef);
+	return CalPimStore::CheckWritable(directory);
+}
+
+
 bool
 same_version(const CalPimEventVersion& a, const CalPimEventVersion& b)
 {
@@ -154,6 +167,12 @@ CalEventWriter::Load(const entry_ref& ref, CalLoadedEvent* loaded,
 	if (status == B_OK)
 		status = _CalendarName(ref, &result.calendarName);
 	if (status == B_OK) {
+		status = CalPimStore::CheckWritable(ref);
+		result.sourceReadOnly = status == B_NOT_ALLOWED;
+		if (result.sourceReadOnly)
+			status = B_OK;
+	}
+	if (status == B_OK) {
 		status = CalEventDraft::FromCalendar(result.calendar, fZone,
 			&result.draft);
 	}
@@ -220,6 +239,12 @@ CalEventWriter::Create(const CalSource& calendar, const CalEventDraft& draft,
 {
 	if (result == NULL || draft.Validate() != CAL_DRAFT_VALID)
 		return B_BAD_VALUE;
+
+	// Only the marker is refused here: a missing directory is
+	// CreateLocalEvent's B_BAD_VALUE.
+	BNode directory(calendar.path.String());
+	if (CalPimStore::CheckWritable(directory) == B_NOT_ALLOWED)
+		return B_NOT_ALLOWED;
 
 	CalWriteResult written;
 	written.kind = CAL_WRITE_CREATE;
@@ -296,6 +321,12 @@ CalEventWriter::Save(const entry_ref& ref, const CalPimEventVersion& expected,
 		error = &ignored;
 	*written = ref;
 
+	status_t writable = CalPimStore::CheckWritable(ref);
+	if (writable == B_OK && moveTo != NULL)
+		writable = check_directory(*moveTo);
+	if (writable != B_OK)
+		return writable;
+
 	entry_ref target = ref;
 	bool moved = false;
 	if (moveTo != NULL && !(*moveTo == ref)) {
@@ -344,6 +375,9 @@ CalEventWriter::Trash(const entry_ref& ref, entry_ref* trashed)
 {
 	if (trashed == NULL)
 		return B_BAD_VALUE;
+	status_t status = CalPimStore::CheckWritable(ref);
+	if (status != B_OK)
+		return status;
 	return CalPimStore::MoveToTrash(ref,
 		fTrashDirectory.IsEmpty() ? NULL : fTrashDirectory.String(), trashed);
 }
@@ -355,6 +389,11 @@ CalEventWriter::PutBack(const entry_ref& trashed, const entry_ref& original,
 {
 	if (restored == NULL)
 		return B_BAD_VALUE;
+	status_t status = CalPimStore::CheckWritable(trashed);
+	if (status == B_OK)
+		status = check_directory(original);
+	if (status != B_OK)
+		return status;
 	return move_entry(trashed, original, restored);
 }
 

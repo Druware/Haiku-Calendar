@@ -34,8 +34,11 @@ CalEnsureLocalCalendar(const char* root)
 	sources.Rescan();
 	std::vector<CalSource> list;
 	sources.GetSources(&list);
-	if (!list.empty())
-		return B_OK;
+	// A subscription's read-only mirror is no place for a new event.
+	for (size_t i = 0; i < list.size(); i++) {
+		if (!list[i].readOnly)
+			return B_OK;
+	}
 	BPath calendar(root);
 	status_t status = calendar.Append(kCalLocalAccountName);
 	if (status == B_OK)

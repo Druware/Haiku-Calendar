@@ -16,6 +16,10 @@
 
 #include <string>
 
+#include <Node.h>
+
+#include <HaikuCalendar/PimFiles.h>
+
 #include "../calendar_edit/EditSupport.h"
 #include "UnitTest.h"
 
@@ -155,6 +159,29 @@ TEST(MoveWriterRefusesAViewOnlyEvent)
 	CHECK_EQ(ed_attr_number(path, "CAL:start"), kEdNoon);
 	CHECK(!rig.undo.CanUndo());
 	remove_scratch("calendar-grid-readonly");
+}
+
+
+// A subscription's mirrored file (CAL:readonly, standalone-calendar.md
+// 5.5) is refused with nothing written or recorded.
+TEST(MoveWriterRefusesAMirroredEvent)
+{
+	std::string dir = reset_scratch("calendar-grid-mirror");
+	std::string path = dir + "/" + kName;
+	CHECK(write_file(path, ed_event_text("Holiday")));
+	BNode node(path.c_str());
+	int32 marker = 1;
+	CHECK_EQ(node.WriteAttr(CAL_ATTR_READONLY, B_INT32_TYPE, 0, &marker,
+		sizeof(marker)), (ssize_t)sizeof(marker));
+	std::string original = ed_content(path);
+	ino_t inode = ed_inode(path);
+	Rig rig;
+	CalMoveTimes times(kEdNoon + 3600, kEdNoon + 7200, false);
+	CHECK_STATUS(rig.mover.Commit(ed_ref(path), times), B_NOT_ALLOWED);
+	CHECK_EQ(ed_content(path), original);
+	CHECK_EQ(ed_inode(path), inode);
+	CHECK(!rig.undo.CanUndo());
+	remove_scratch("calendar-grid-mirror");
 }
 
 

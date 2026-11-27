@@ -306,6 +306,28 @@ TEST(ImportAddFailsWithoutWriting)
 }
 
 
+// A subscription's mirror (a calendar directory with CAL:readonly,
+// standalone-calendar.md 5.5) is never written: refused, nothing written.
+TEST(ImportAddRefusesAReadOnlyCalendar)
+{
+	OpnRig rig;
+	CHECK(rig.SetUp("addreadonly"));
+	std::string mirror = rig.root + "/Subscriptions/Holidays";
+	CHECK(ed_make_dir(rig.root + "/Subscriptions"));
+	CHECK(ed_make_dir(mirror));
+	BNode node(mirror.c_str());
+	int32 marker = 1;
+	CHECK_EQ(node.WriteAttr(CAL_ATTR_READONLY, B_INT32_TYPE, 0, &marker,
+		sizeof(marker)), (ssize_t)sizeof(marker));
+	std::vector<CalImportItem> items;
+	CHECK_STATUS(parse(three_events(), &items), B_OK);
+	CalWriteResult result;
+	CHECK_STATUS(CalImport::Add(items[0], ed_source(mirror, "Holidays"),
+		kOpnNow, &result), B_NOT_ALLOWED);
+	CHECK_EQ(ed_entries(mirror).size(), 0u);
+}
+
+
 TEST(ImportReadFileLimits)
 {
 	OpnRig rig;

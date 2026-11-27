@@ -476,6 +476,61 @@ TEST(CalSettingsForgetOtherSources)
 }
 
 
+// A renamed subscription (standalone-calendar.md 5.3): the old key's
+// unticked flag, colour and default-calendar choice move to the new key,
+// replacing the new key's; other keys stay; a save keeps the result.
+TEST(CalSettingsRenameKey)
+{
+	CalSettings settings;
+	settings.SetEnabled("Subscriptions/Old", false);
+	CHECK_STATUS(settings.SetColourIndex("Subscriptions/Old", 5), B_OK);
+	settings.SetDefaultCalendar("Subscriptions/Old");
+	CHECK_STATUS(settings.SetColourIndex("Subscriptions/New", 9), B_OK);
+	settings.SetEnabled("Local/Calendar", false);
+	CHECK_STATUS(settings.RenameKey("Subscriptions/Old", "Subscriptions/New"),
+		B_OK);
+	CHECK(settings.IsEnabled("Subscriptions/Old"));
+	CHECK(!settings.HasColourOverride("Subscriptions/Old"));
+	CHECK(!settings.IsEnabled("Subscriptions/New"));
+	CHECK_EQ(settings.ColourIndex("Subscriptions/New"), (int32)5);
+	CHECK_STR_EQ(settings.DefaultCalendar().String(), "Subscriptions/New");
+	CHECK(!settings.IsEnabled("Local/Calendar"));
+	CHECK_EQ(settings.DisabledKeys().CountStrings(), (int32)2);
+
+	// A key with nothing set: the new key's state goes, as it would be the
+	// old one's; the default calendar elsewhere stays.
+	settings.SetDefaultCalendar("Local/Calendar");
+	CHECK_STATUS(settings.RenameKey("Subscriptions/Plain",
+		"Subscriptions/New"), B_OK);
+	CHECK(settings.IsEnabled("Subscriptions/New"));
+	CHECK(!settings.HasColourOverride("Subscriptions/New"));
+	CHECK_STR_EQ(settings.DefaultCalendar().String(), "Local/Calendar");
+	// The new key as the default, renamed over by a key that is not.
+	settings.SetDefaultCalendar("Subscriptions/New");
+	CHECK_STATUS(settings.RenameKey("Subscriptions/Plain",
+		"Subscriptions/New"), B_OK);
+	CHECK_STR_EQ(settings.DefaultCalendar().String(), "");
+
+	// Equal keys change nothing; empty or NULL keys are refused.
+	CHECK_STATUS(settings.SetColourIndex("a/b", 3), B_OK);
+	CHECK_STATUS(settings.RenameKey("a/b", "a/b"), B_OK);
+	CHECK_EQ(settings.ColourIndex("a/b"), (int32)3);
+	CHECK_STATUS(settings.RenameKey("", "a/c"), B_BAD_VALUE);
+	CHECK_STATUS(settings.RenameKey("a/b", NULL), B_BAD_VALUE);
+	CHECK_STATUS(settings.RenameKey(NULL, "a/c"), B_BAD_VALUE);
+	CHECK_EQ(settings.ColourIndex("a/b"), (int32)3);
+
+	std::string dir = search_scratch("settings-rename");
+	CHECK_STATUS(settings.RenameKey("a/b", "a/c"), B_OK);
+	CHECK_STATUS(settings.Save(dir.c_str()), B_OK);
+	CalSettings loaded;
+	CHECK_STATUS(loaded.Load(dir.c_str()), B_OK);
+	CHECK(!loaded.HasColourOverride("a/b"));
+	CHECK_EQ(loaded.ColourIndex("a/c"), (int32)3);
+	CHECK(!loaded.IsEnabled("Local/Calendar"));
+}
+
+
 TEST(CalSettingsSettersRefuseInvalidValues)
 {
 	CalSettings settings;

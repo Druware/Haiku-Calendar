@@ -99,12 +99,38 @@ CalendarListItem::DrawItem(BView* owner, BRect frame, bool complete)
 	float textLeft = dotLeft + dot + floorf(fBoxSize / 2);
 	float baseline = floorf(frame.top + (frame.Height() + 1
 		+ fontHeight.ascent - fontHeight.descent) / 2);
+	// A read-only calendar (a subscription's mirror) ends in a lock.
+	float lockWidth = fSource.readOnly ? floorf(fBoxSize * 0.6f) : 0;
+	float lockGap = fSource.readOnly ? floorf(fBoxSize / 3) : 0;
 	BString name(fSource.calendarName);
 	owner->TruncateString(&name, B_TRUNCATE_END,
-		std::max(0.0f, frame.right - textLeft - 2));
-	owner->SetHighColor(ui_color(IsSelected()
-		? B_LIST_SELECTED_ITEM_TEXT_COLOR : B_LIST_ITEM_TEXT_COLOR));
+		std::max(0.0f, frame.right - textLeft - 2 - lockWidth - lockGap));
+	rgb_color text = ui_color(IsSelected()
+		? B_LIST_SELECTED_ITEM_TEXT_COLOR : B_LIST_ITEM_TEXT_COLOR);
+	owner->SetHighColor(text);
 	owner->DrawString(name.String(), BPoint(textLeft, baseline));
+	if (fSource.readOnly) {
+		float left = textLeft + owner->StringWidth(name.String()) + lockGap;
+		float height = ceilf(fontHeight.ascent);
+		_DrawLock(owner, BRect(left, baseline - height + 1,
+			left + lockWidth - 1, baseline), text);
+	}
+}
+
+
+// A padlock in frame: the shackle's arc over the upper part, the body
+// filled below it.
+void
+CalendarListItem::_DrawLock(BView* owner, BRect frame, rgb_color colour)
+{
+	float bodyTop = floorf(frame.top + frame.Height() * 0.45f);
+	float inset = floorf(frame.Width() * 0.2f);
+	owner->SetHighColor(colour);
+	owner->SetPenSize(std::max(1.0f, floorf(frame.Width() / 6)));
+	owner->StrokeArc(BRect(frame.left + inset, frame.top,
+		frame.right - inset, bodyTop + (bodyTop - frame.top)), 0, 180);
+	owner->SetPenSize(1);
+	owner->FillRect(BRect(frame.left, bodyTop, frame.right, frame.bottom));
 }
 
 

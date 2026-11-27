@@ -343,6 +343,8 @@ private:
 			EventWindowState	fState;
 			bool				fIsNew;
 			bool				fViewOnly;
+			bool				fSourceReadOnly;	// a subscription's
+													// mirror (5.5)
 			bool				fStale;
 			bool				fClosing;
 			bool				fCheckPending;

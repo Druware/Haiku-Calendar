@@ -318,3 +318,46 @@ TEST(CalKeyComparesUidAndRecurrenceId)
 	CHECK(CalEvent::Before(e, a));
 	CHECK(!CalEvent::Before(a, a));
 }
+
+
+// The hand-made mirror (tests/support/holidays): a file with CAL:readonly
+// is sourceReadOnly and view-only but not a series master (it is drawn);
+// the user's own file in the same directory is not marked
+// (standalone-calendar.md 5.5: the reader reads the file's marker).
+TEST(CalEventReaderReadsTheMirrorMarker)
+{
+	std::string root = reset_scratch("calendar_store-reader-mirror");
+	std::string dir = copy_holidays(root);
+	CHECK(!dir.empty());
+
+	CalEvent market;
+	CHECK_STATUS(read_path(dir + "/" + kHolidaysMarket, &market), B_OK);
+	CHECK_STR_EQ(market.uid.String(), "holiday-market-2026@example.com");
+	CHECK_STR_EQ(market.summary.String(), "Market Day");
+	CHECK_EQ(market.start, kNoon);
+	CHECK(market.sourceReadOnly);
+	CHECK(!market.readonly);
+	CHECK(market.IsViewOnly());
+	CHECK(!market.IsSeriesMaster());
+
+	CalEvent christmas;
+	CHECK_STATUS(read_path(dir + "/" + kHolidaysChristmas, &christmas),
+		B_OK);
+	CHECK(christmas.allDay);
+	CHECK(christmas.sourceReadOnly);
+	CHECK(!christmas.IsSeriesMaster());
+
+	CalEvent note;
+	CHECK_STATUS(read_path(dir + "/" + kHolidaysNote, &note), B_OK);
+	CHECK(!note.sourceReadOnly);
+	CHECK(!note.IsViewOnly());
+
+	// The default is unmarked; the flag alone makes an event view-only.
+	CalEvent plain = fake_event("p", 10, 20);
+	CHECK(!plain.sourceReadOnly);
+	CHECK(!plain.IsViewOnly());
+	plain.sourceReadOnly = true;
+	CHECK(plain.IsViewOnly());
+	CHECK(!plain.IsSeriesMaster());
+	remove_scratch("calendar_store-reader-mirror");
+}

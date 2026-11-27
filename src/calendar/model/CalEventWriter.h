@@ -18,6 +18,12 @@
 // keeps its identity there). WriteEvent is never called. No
 // write changes a file name, except that an event of a local calendar (no
 // PIM:* identity) moved to another calendar gets a unique name there.
+//
+// A subscription's mirror is never written (standalone-calendar.md 5.5):
+// every write below returns B_NOT_ALLOWED, with nothing written, for a file
+// carrying CAL:readonly, for a file in a directory carrying it, and for a
+// target directory (Create, a move, PutBack) carrying it
+// (CalPimStore::CheckWritable).
 
 
 #include <Entry.h>
@@ -44,6 +50,8 @@ struct CalLoadedEvent {
 	CalPimSyncAttributes	sync;			// readonly, error, href (the sync
 										// line of the window)
 	BString				calendarName;	// CAL:calendar, else the directory
+	bool				sourceReadOnly = false;	// the file or its directory
+										// has CAL:readonly: view-only
 };
 
 
