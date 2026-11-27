@@ -16,14 +16,16 @@
 #   (its generated gen/HaikuCalendar/BuildConfig.h says which);
 # - stages the package tree fresh in <out>/stage (paths relative to
 #   ~/config) with "cp -a", so the BEOS:* attributes of the programs are
-#   kept, and sets the modes;
+#   kept, and sets the modes: the three programs, the ical source add-on and
+#   the launch file packaging/launch/haiku-calendar-sync, which must launch
+#   the staged calendar_sync;
 # - renders <out>/PackageInfo from packaging/PackageInfo.in;
 # - checks the build and the staged tree for dev-only strings (the markers
 #   of tools/check-release-clean.sh);
 # - runs "package create" into <out>/haiku_calendar-<version>-<arch>.hpkg
 #   and prints "package info" and "package list -a" of it and its path.
 # It never installs or activates the package. libcal is linked into the
-# programs statically.
+# programs statically; the package needs no enhanced_mail package.
 #
 # Exit status:
 #   0  the package was built
@@ -33,9 +35,12 @@
 #      incomplete build or sources, output exists without --force, or an
 #      output directory inside an installation location
 
-PROGRAMS="Calendar Event"
+PROGRAMS="Calendar Event calendar_sync"
 PKG_NAME=haiku_calendar
 APP_REL=apps/HaikuCalendar
+ADDON_REL=add-ons/HaikuCalendar/sources
+ADDONS="ical"
+LAUNCH_REL=data/launch/haiku-calendar-sync
 # Deskbar menu entries: "<entry name>:<program>". Not the entry names of
 # the old Enhanced Mail test4 package, so the two never claim one file.
 DESKBAR_ENTRIES="Haiku Calendar:Calendar
@@ -172,6 +177,10 @@ for p in $PROGRAMS; do
 	[ -f "$BUILD/bin/$p" ] || refuse "$BUILD/bin/$p is missing; run" \
 		"make RELEASE=1"
 done
+for a in $ADDONS; do
+	[ -f "$BUILD/addons/sources/$a" ] || refuse "$BUILD/addons/sources/$a" \
+		"is missing; run make RELEASE=1"
+done
 
 # app_sig <file>: the BEOS:APP_SIG attribute, empty when there is none.
 app_sig()
@@ -198,9 +207,14 @@ TEMPLATE=$SRC/packaging/PackageInfo.in
 POST_INSTALL_SRC=$SRC/packaging/scripts/post-install.sh
 PRE_UNINSTALL_SRC=$SRC/packaging/scripts/pre-uninstall.sh
 TESTING_SRC=$SRC/packaging/TESTING.txt
-for f in "$TEMPLATE" "$SRC/LICENSE" "$SRC/THIRD_PARTY.md"; do
+LAUNCH_SRC=$SRC/packaging/launch/haiku-calendar-sync
+for f in "$TEMPLATE" "$LAUNCH_SRC" "$SRC/LICENSE" "$SRC/THIRD_PARTY.md"; do
 	[ -f "$f" ] || refuse "$f is missing"
 done
+# The launch file must start the server from the staged path.
+grep -q "^	launch /boot/home/config/$APP_REL/calendar_sync\$" "$LAUNCH_SRC" \
+	|| refuse "$LAUNCH_SRC does not launch" \
+		"/boot/home/config/$APP_REL/calendar_sync"
 HAVE_POST_INSTALL=1
 HAVE_PRE_UNINSTALL=1
 HAVE_TESTING=1
@@ -248,13 +262,20 @@ fi
 say "staging $STAGE"
 run mkdir -p "$OUT"
 run rm -rf "$STAGE"
-run mkdir -p "$STAGE/$APP_REL" "$STAGE/data/deskbar/menu/Applications" \
+run mkdir -p "$STAGE/$APP_REL" "$STAGE/$ADDON_REL" \
+	"$STAGE/$(dirname "$LAUNCH_REL")" "$STAGE/data/deskbar/menu/Applications" \
 	"$STAGE/$DOC_REL"
 
 for p in $PROGRAMS; do
 	run cp -a "$BUILD/bin/$p" "$STAGE/$APP_REL/$p"
 	run chmod 755 "$STAGE/$APP_REL/$p"
 done
+for a in $ADDONS; do
+	run cp -a "$BUILD/addons/sources/$a" "$STAGE/$ADDON_REL/$a"
+	run chmod 755 "$STAGE/$ADDON_REL/$a"
+done
+run cp -a "$LAUNCH_SRC" "$STAGE/$LAUNCH_REL"
+run chmod 644 "$STAGE/$LAUNCH_REL"
 printf '%s\n' "$DESKBAR_ENTRIES" | while IFS=: read -r entry program; do
 	run ln -s "../../../../$APP_REL/$program" \
 		"$STAGE/data/deskbar/menu/Applications/$entry"

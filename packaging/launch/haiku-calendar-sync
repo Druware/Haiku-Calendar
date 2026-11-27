@@ -1,0 +1,6 @@
+job x-vnd.Druware-CalendarSync {
+	launch /boot/home/config/apps/HaikuCalendar/calendar_sync
+	on initial_volumes_mounted
+	if file_exists /boot/home/config/apps/HaikuCalendar/calendar_sync
+	no_safemode
+}

@@ -12,6 +12,8 @@ WHAT THIS IS
 
 The Calendar and Event applications, formerly part of Enhanced Mail, now standalone. Calendar shows and edits the events in ~/Calendar in day, week, month and year views; Event opens one event per window and previews .ics files you choose it for.
 
+Calendar can also subscribe to calendar feeds (a webcal://, https:// or http:// address, or a .ics file): Calendar > Subscriptions. A subscribed calendar is shown read-only and kept up to date by a small background program, calendar_sync, that comes with the package. It has no window. It starts at the first login after the install, or as soon as the Calendar needs it (when you add a subscription, or when the Calendar starts and you have subscriptions). Repeating events in a feed are shown once, at their first date, in this version.
+
 This is a PRE-RELEASE, and the package is new: nobody except the author has installed or removed it yet.
 
 
@@ -20,7 +22,8 @@ WHAT YOU NEED
 
 - Haiku R1/beta6 or RenkuOS, revision hrev60072_799 or newer, 64-bit (x86_64 or arm64).
 - The hpkg file of your machine: haiku_calendar-0.1.0~test1-1-x86_64.hpkg or haiku_calendar-0.1.0~test1-1-arm64.hpkg.
-- The enhanced_mail package is not needed. The Calendar no longer shows the ~/calendar folder that the Enhanced Mail daemon syncs. Its files are left alone, and you can copy events from it into ~/Calendar/Local/Calendar in Tracker if you want them.
+- The enhanced_mail package is not needed and not recommended for the Calendar. The Calendar no longer shows the ~/calendar folder that the Enhanced Mail daemon syncs. Its files are left alone (the daemon, if still installed, keeps syncing them on its own), and you can copy events from it into ~/Calendar/Local/Calendar in Tracker if you want them: they are plain .ics files, and Tracker keeps their attributes.
+- For subscriptions: internet access. Nothing else.
 
 
 INSTALL
@@ -32,7 +35,9 @@ Copy the hpkg file into your home packages folder (x86_64 shown):
 
 (or drag it into /boot/home/config/packages in Tracker). If you have enhanced_mail test4, update it to test5 or newer at the same time and remove the test4 hpkg from that folder: test4 still has its own Calendar and Event. Do NOT put the files into /boot/system/packages.
 
-Updating from enhanced_mail test4: Calendar and Event used to come with enhanced_mail ("EnhancedMail Calendar" and "EnhancedMail Event" in the Deskbar's Applications menu). They now come from haiku_calendar and are called "Haiku Calendar" and "Haiku Calendar Event" in that menu; their settings are copied once from ~/config/settings/EnhancedMail/calendar.settings, your events in ~/Calendar stay as they are, and the events in ~/calendar are no longer shown.
+Updating from enhanced_mail test4: Calendar and Event used to come with enhanced_mail ("EnhancedMail Calendar" and "EnhancedMail Event" in the Deskbar's Applications menu). They now come from haiku_calendar and are called "Haiku Calendar" and "Haiku Calendar Event" in that menu; their settings are copied once from ~/config/settings/EnhancedMail/calendar.settings, your events in ~/Calendar stay as they are, and the events in ~/calendar are no longer shown. The programs have new signatures, so if you had made the Calendar the application for calendar files, choose "Use Calendar for calendar files" again.
+
+Updating from an older haiku_calendar test package: put the new hpkg in place of the old one. The sync program starts at the next login or when the Calendar starts it.
 
 
 CHECK THAT IT WORKS
@@ -40,18 +45,20 @@ CHECK THAT IT WORKS
 
 - The Deskbar's Applications menu has "Haiku Calendar" and "Haiku Calendar Event". Both open.
 - In Terminal: catattr META:PPATH ~/config/settings/mime_db/application/x-vnd.druware-calendar names /boot/home/config/apps/HaikuCalendar/Calendar.
+- Calendar > Subscriptions, add a feed (for example webcal://www.officeholidays.com/ics/usa): after a few seconds its events appear, read-only. In Terminal, roster | grep CalendarSync shows calendar_sync running. Its log is ~/config/var/log/HaikuCalendarSync.log (it never names your feed's address, only its host).
 
 
 REMOVE
 ------
 
-Delete the hpkg from ~/config/packages (or pkgman uninstall -H haiku_calendar). The package quits Calendar and Event and removes their app hints. Your events, calendar.settings and the application that opens calendar files stay as they are; if you made Calendar that application ("Use Calendar for calendar files"), choose "Stop using Calendar for calendar files" before you remove the package.
+Delete the hpkg from ~/config/packages (or pkgman uninstall -H haiku_calendar). The package quits Calendar, Event and calendar_sync and removes their app hints. Subscribed calendars stay in ~/Calendar/Subscriptions as files; remove the subscriptions in the Calendar first if you want them gone. Your events, calendar.settings and the application that opens calendar files stay as they are; if you made Calendar that application ("Use Calendar for calendar files"), choose "Stop using Calendar for calendar files" before you remove the package.
 
 
 WHAT IS NOT TESTED
 ------------------
 
 - The package itself, its install, its removal and an upgrade from enhanced_mail test4.
+- That calendar_sync starts by itself at login from the package (it was seen to on arm64 from a settings file, not yet from the package).
 - The Calendar has had only a short live trial.
 - Printing is not built in this version.
 
@@ -59,7 +66,7 @@ WHAT IS NOT TESTED
 DEVELOPER CHECKS: THE SUBSCRIPTION ADD-ON
 -----------------------------------------
 
-Not for testers of the package: subscriptions are not in this package yet. These are the manual checks of the ical add-on (the part that downloads subscribed calendars), run from a source tree on each architecture with internet access:
+Not for testers of the package. These are the manual checks of the ical add-on (the part that downloads subscribed calendars), run from a source tree on each architecture with internet access:
 
     make all
     EM_IT_HOST=1 build/dev/bin/UnitTests-sync_ical 'Real*'

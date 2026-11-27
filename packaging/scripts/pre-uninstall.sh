@@ -8,8 +8,9 @@
 # is idempotent.
 #
 # What it does:
-# 1. quits the Calendar and Event, which hold the packaged files; waits up
-#    to 30 seconds and goes on anyway;
+# 1. quits the Calendar, Event and the sync server calendar_sync, which hold
+#    the packaged files (the server also the ical add-on); waits up to 30
+#    seconds and goes on anyway;
 # 2. removes the app hints (META:PPATH) of their signatures from the user
 #    MIME database when they point into the package.
 # It never touches the preferred application of text/calendar (the user may
@@ -31,7 +32,8 @@ export HOME
 
 CALENDAR_SIG=application/x-vnd.Druware-Calendar
 EVENT_SIG=application/x-vnd.Druware-CalendarEvent
-SIGS="$CALENDAR_SIG $EVENT_SIG"
+SYNC_SIG=application/x-vnd.Druware-CalendarSync
+SIGS="$CALENDAR_SIG $EVENT_SIG $SYNC_SIG"
 STOP_WAIT=30
 
 ROOT=${EM_PKG_ROOT:-}
@@ -158,7 +160,7 @@ else
 			warn "still running after $STOP_WAIT s:$left (an open" \
 				"dialog?); quit them yourself, the package is removed anyway"
 		else
-			log "the Calendar and Event are not running"
+			log "the Calendar, Event and calendar_sync are not running"
 		fi
 	fi
 fi

@@ -1,8 +1,8 @@
 name			haiku_calendar
 version			@PACKAGE_VERSION@
 architecture		@ARCH@
-summary			"Calendar and Event applications"
-description		"Test package of the Calendar and Event applications (Druware). They show and edit the event files in ~/Calendar and open .ics files. They need no other Druware package. Read documentation/packages/haiku_calendar/TESTING.txt first."
+summary			"Calendar and Event applications with calendar subscriptions"
+description		"Test package of the Calendar and Event applications (Druware). They show and edit the event files in ~/Calendar, open .ics files and subscribe to calendar feeds (webcal, https or a file), which a background program keeps up to date. They need no other Druware package. Read documentation/packages/haiku_calendar/TESTING.txt first."
 packager		"Druware <dru@druware.com>"
 vendor			"Druware"
 copyrights {
@@ -15,10 +15,11 @@ provides {
 	haiku_calendar = @PACKAGE_VERSION@
 	app:haiku_calendar = @PACKAGE_VERSION@
 	app:haiku_calendar_event = @PACKAGE_VERSION@
+	app:haiku_calendar_sync = @PACKAGE_VERSION@
 }
-# libcal is linked statically: no other Druware package is required.
-# haiku provides
-# the system libraries the programs link (libbe, libtracker).
+# libcal and the HTTP client (libnetservices.a) are linked statically: no
+# other Druware package is required. haiku provides the system libraries the
+# programs link (libbe, libtracker, libbnetapi).
 requires {
 	haiku >= r1~beta6_hrev60072_799
 	lib:libstdc++

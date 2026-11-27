@@ -4,10 +4,12 @@
 #
 # Checks the package scripts packaging/scripts/post-install.sh and
 # pre-uninstall.sh on the Haiku box. Every run of a script has EM_PKG_ROOT
-# under the scratch directory, so the real ~/config and the real MIME
-# database are never written, and a scratch PATH puts recording stubs in
-# front of quit and roster; the fixture programs record every execution
-# too. No call may be recorded. The real app hints of the two signatures,
+# under the scratch directory, or is a dry run (the quit of the running
+# programs, which only the real root does), so the real ~/config and the
+# real MIME database are never written, and a scratch PATH puts recording
+# stubs in front of quit and roster; the fixture programs record every
+# execution too. No call may be recorded. The real app hints of the three
+# signatures,
 # the real preferred application of text/calendar and the real package log
 # are compared before and after.
 #
@@ -52,6 +54,7 @@ DB=$CONFIG/settings/mime_db
 LOGFILE=$CONFIG/var/log/HaikuCalendar-package.log
 CALENDAR_ENTRY=$DB/application/x-vnd.druware-calendar
 EVENT_ENTRY=$DB/application/x-vnd.druware-calendarevent
+SYNC_ENTRY=$DB/application/x-vnd.druware-calendarsync
 
 FAILURES=0
 CASES=0
@@ -155,7 +158,8 @@ expect_same()
 real_state()
 {
 	for e in application/x-vnd.druware-calendar \
-			application/x-vnd.druware-calendarevent; do
+			application/x-vnd.druware-calendarevent \
+			application/x-vnd.druware-calendarsync; do
 		printf '%s=%s\n' "$e" "$(attr_value \
 			"/boot/home/config/settings/mime_db/$e" META:PPATH)"
 	done
@@ -191,6 +195,8 @@ make_program "$APPDIR/Calendar" \
 	application/x-vnd.Druware-Calendar
 make_program "$APPDIR/Event" \
 	application/x-vnd.Druware-CalendarEvent
+make_program "$APPDIR/calendar_sync" \
+	application/x-vnd.Druware-CalendarSync
 APPDIR_P=$(cd "$APPDIR" && pwd -P)
 
 # The user chose the Calendar for calendar files (its menu item): no script
@@ -224,6 +230,7 @@ script "$POST" EM_PKG_DRY_RUN=1
 expect_status 0
 expect_output "would run: mimeset --apps -f -m $DB $APPDIR/Calendar"
 expect_output "would run: mimeset --apps -f -m $DB $APPDIR/Event"
+expect_output "would run: mimeset --apps -f -m $DB $APPDIR/calendar_sync"
 expect_same "$before" "$(snapshot)" "the dry run changed the scratch root"
 expect_no_calls
 end
@@ -233,6 +240,7 @@ script "$POST"
 expect_status 0
 expect_attr "$CALENDAR_ENTRY" META:PPATH "$APPDIR_P/Calendar"
 expect_attr "$EVENT_ENTRY" META:PPATH "$APPDIR_P/Event"
+expect_attr "$SYNC_ENTRY" META:PPATH "$APPDIR_P/calendar_sync"
 expect_attr "$DB/text/calendar" META:PREF_APP \
 	application/x-vnd.Druware-Calendar
 grep -q 'post-install: haiku_calendar post-install done' "$LOGFILE" \
@@ -269,6 +277,7 @@ script "$PRE" EM_PKG_DRY_RUN=1
 expect_status 0
 expect_output "would run: rmattr META:PPATH $CALENDAR_ENTRY"
 expect_output "would run: rmattr META:PPATH $EVENT_ENTRY"
+expect_output "would run: rmattr META:PPATH $SYNC_ENTRY"
 expect_same "$before" "$(snapshot)" "the dry run changed the scratch root"
 expect_no_calls
 end
@@ -278,6 +287,7 @@ addattr -c MPTH META:PPATH "$OTHER_EVENT" "$EVENT_ENTRY"
 script "$PRE"
 expect_status 0
 expect_attr "$CALENDAR_ENTRY" META:PPATH ""
+expect_attr "$SYNC_ENTRY" META:PPATH ""
 expect_attr "$EVENT_ENTRY" META:PPATH "$OTHER_EVENT"
 expect_output "the app hint of application/x-vnd.Druware-CalendarEvent is $OTHER_EVENT, not the package's; left"
 expect_attr "$DB/text/calendar" META:PREF_APP \
@@ -295,6 +305,28 @@ script "$PRE"
 expect_status 0
 expect_no_output "WARNING"
 expect_same "$before" "$(snapshot "$LOGFILE")" "the second run changed files"
+expect_no_calls
+end
+
+# Without EM_PKG_ROOT the script quits the running programs; in a dry run
+# it only says so. The roster stub reports the server and the Calendar as
+# running; the real MIME database is only read (the final case compares it).
+begin "pre-uninstall dry run on the real system would quit the server"
+cat > "$STUBS/roster" <<'EOF2'
+#!/bin/sh
+echo "  team         path                       port    flags   signature"
+echo "   901 /boot/home/config/apps/HaikuCalendar/calendar_sync  1  1 (application/x-vnd.Druware-CalendarSync)"
+echo "   902 /boot/home/config/apps/HaikuCalendar/Calendar  1  1 (application/x-vnd.Druware-Calendar)"
+EOF2
+chmod 755 "$STUBS/roster"
+env PATH="$STUBS:$PATH" EM_PKG_DRY_RUN=1 sh "$PRE" > "$OUT" 2>&1
+STATUS=$?
+expect_status 0
+expect_output "would run: quit application/x-vnd.Druware-CalendarSync"
+grep -q 'would run: quit application/x-vnd.Druware-Calendar$' "$OUT" \
+	|| fail "output lacks the quit of the Calendar"
+expect_no_output "would run: quit application/x-vnd.Druware-CalendarEvent"
+expect_no_output "not quitting the programs"
 expect_no_calls
 end
 

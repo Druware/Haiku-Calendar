@@ -7,7 +7,8 @@
 # under the scratch directory and is only inspected (package info, package
 # list, package extract into the scratch directory). The release build is a
 # fixture made here: small files with the release signatures as BEOS:APP_SIG
-# attributes, and a release gen/HaikuCalendar/BuildConfig.h. The dev build
+# attributes, a small ical add-on file with an attribute, and a release
+# gen/HaikuCalendar/BuildConfig.h. The dev build
 # of the tree, with its dev BuildConfig.h, is the one that must be refused.
 #
 # A second source tree without the package scripts checks the
@@ -48,7 +49,9 @@ case $(uname -m) in
 esac
 HPKG_NAME=$PKG_NAME-$VERSION-$ARCH.hpkg
 APP_REL=apps/HaikuCalendar
-PROGRAMS="Calendar Event"
+PROGRAMS="Calendar Event calendar_sync"
+ADDON_REL=add-ons/HaikuCalendar/sources
+LAUNCH_REL=data/launch/haiku-calendar-sync
 DEV_SUFFIX=-dev
 MARKERS=$(sed -n 's/^MARKERS="\(.*\)"$/\1/p' \
 	"$TOP/tools/check-release-clean.sh")
@@ -62,6 +65,7 @@ sig_of()
 {
 	case $1 in
 		Event) echo application/x-vnd.Druware-CalendarEvent ;;
+		calendar_sync) echo application/x-vnd.Druware-CalendarSync ;;
 		*) echo "application/x-vnd.Druware-$1" ;;
 	esac
 }
@@ -131,6 +135,10 @@ make_build()
 			|| return 1
 	done
 	printf 'fixture runner\n' > "$d/bin/UnitTests-calendar_shell"
+	mkdir -p "$d/addons/sources" || return 1
+	printf 'fixture ical add-on\n' > "$d/addons/sources/ical"
+	chmod 775 "$d/addons/sources/ical"
+	addattr -t string HC:fixture ical "$d/addons/sources/ical" || return 1
 	cat > "$d/gen/HaikuCalendar/BuildConfig.h" <<EOF
 /* Fixture for tests/packaging/package-check.sh. */
 #ifndef HAIKU_CALENDAR_BUILD_CONFIG_H
@@ -146,7 +154,8 @@ expected_paths()
 {
 	{
 		echo .PackageInfo
-		for d in apps $APP_REL data data/deskbar data/deskbar/menu \
+		for d in apps $APP_REL add-ons add-ons/HaikuCalendar $ADDON_REL \
+				data data/launch data/deskbar data/deskbar/menu \
 				data/deskbar/menu/Applications documentation \
 				documentation/packages documentation/packages/$PKG_NAME; do
 			echo "$d"
@@ -154,6 +163,8 @@ expected_paths()
 		for p in $PROGRAMS; do
 			echo "$APP_REL/$p"
 		done
+		echo $ADDON_REL/ical
+		echo $LAUNCH_REL
 		echo "data/deskbar/menu/Applications/Haiku Calendar"
 		echo "data/deskbar/menu/Applications/Haiku Calendar Event"
 		echo documentation/packages/$PKG_NAME/LICENSE
@@ -237,6 +248,32 @@ check_package()
 		mode=$(ls -l "$f" 2>/dev/null | cut -c1-10)
 		[ "$mode" = -rwxr-xr-x ] || fail "$f has mode '$mode', expected 755"
 	done
+	f=$x/$ADDON_REL/ical
+	mode=$(ls -l "$f" 2>/dev/null | cut -c1-10)
+	[ "$mode" = -rwxr-xr-x ] || fail "$f has mode '$mode', expected 755"
+	[ "$(catattr HC:fixture "$f" 2>/dev/null \
+			| sed -n 's/^.* : string : //p')" = ical ] \
+		|| fail "the packaged ical add-on lost its attribute"
+	# The launch file: the staged server path, the job name of the server
+	# signature, a job (never restarted) and not a service.
+	lf=$x/$LAUNCH_REL
+	mode=$(ls -l "$lf" 2>/dev/null | cut -c1-10)
+	[ "$mode" = -rw-r--r-- ] || fail "$lf has mode '$mode', expected 644"
+	cmp -s "$src/packaging/launch/haiku-calendar-sync" "$lf" \
+		|| fail "the packaged launch file is not the source"
+	launch=$(sed -n 's/^[ 	]*launch[ 	][ 	]*//p' "$lf")
+	[ "$launch" = /boot/home/config/$APP_REL/calendar_sync ] \
+		|| fail "the launch file launches '$launch'"
+	[ -f "$x${launch#/boot/home/config}" ] \
+		|| fail "the launch path $launch is not a packaged file"
+	grep -q "^[ 	]*if file_exists $launch\$" "$lf" \
+		|| fail "the launch file has no 'if file_exists $launch'"
+	job=$(sed -n 's/^job[ 	][ 	]*\([^ 	{]*\).*/\1/p' "$lf" \
+		| tr 'A-Z' 'a-z')
+	sync_sig=$(sig_of calendar_sync | tr 'A-Z' 'a-z')
+	[ "$job" = "${sync_sig#application/}" ] \
+		|| fail "the job name '$job' is not the server signature" \
+			"'$sync_sig' without application/"
 	# The Deskbar entries resolve to the programs inside the package.
 	for e in "Haiku Calendar:Calendar" \
 			"Haiku Calendar Event:Event"; do
@@ -277,6 +314,7 @@ check_package()
 	# libcal is linked in: the package needs no other Druware package.
 	grep -qi 'druware\|mail' "$out/requires" \
 		&& fail "requires names another Druware package"
+	grep -q 'enhanced_mail' "$pi" && fail ".PackageInfo names enhanced_mail"
 	grep -q "^architecture[ 	]*$ARCH\$" "$pi" \
 		|| fail ".PackageInfo architecture is not $ARCH"
 	for lib in lib:libstdc++ lib:libgcc_s; do
@@ -323,6 +361,16 @@ expect_output "BuildConfig.h is missing"
 [ -e "$SCRATCH/out-noconfig" ] && fail "$SCRATCH/out-noconfig was created"
 end
 
+begin "a build without the ical add-on is refused"
+NOADDON=$SCRATCH/build-noaddon
+make_build "$NOADDON" && rm -f "$NOADDON/addons/sources/ical"
+build_package "$TOP" --build-dir "$NOADDON" --out "$SCRATCH/out-noaddon" \
+	--version "$VERSION" --allow-missing
+expect_status 3
+expect_output "addons/sources/ical is missing"
+[ -e "$SCRATCH/out-noaddon" ] && fail "$SCRATCH/out-noaddon was created"
+end
+
 # ---- the package of this tree
 
 HAVE_SCRIPTS=0
@@ -354,7 +402,8 @@ NOSCRIPTS=$SCRATCH/src-noscripts
 mkdir -p "$NOSCRIPTS/tools" "$NOSCRIPTS/packaging" || exit 1
 cp -a "$TOP/tools/build-package.sh" "$TOP/tools/check-release-clean.sh" \
 	"$NOSCRIPTS/tools/" || exit 1
-cp -a "$TOP/packaging/PackageInfo.in" "$NOSCRIPTS/packaging/" || exit 1
+cp -a "$TOP/packaging/PackageInfo.in" "$TOP/packaging/launch" \
+	"$NOSCRIPTS/packaging/" || exit 1
 [ $HAVE_TESTING = 1 ] && { cp -a "$TOP/packaging/TESTING.txt" \
 	"$NOSCRIPTS/packaging/" || exit 1; }
 cp -a "$TOP/LICENSE" "$TOP/THIRD_PARTY.md" "$NOSCRIPTS/" || exit 1
@@ -375,6 +424,22 @@ expect_output "post-install.sh is missing; the package is built without it"
 expect_output "pre-uninstall.sh is missing; the package is built without it"
 [ $STATUS = 0 ] && check_package "$NOSCRIPTS" "$SCRATCH/out-noscripts" 0 \
 	$HAVE_TESTING
+end
+
+# ---- a launch file that does not launch the staged server
+
+BADLAUNCH=$SCRATCH/src-badlaunch
+cp -a "$NOSCRIPTS" "$BADLAUNCH" || exit 1
+sed 's|calendar_sync$|calendar_sync-elsewhere|' \
+	"$TOP/packaging/launch/haiku-calendar-sync" \
+	> "$BADLAUNCH/packaging/launch/haiku-calendar-sync" || exit 1
+
+begin "a launch file that launches another path is refused"
+build_package "$BADLAUNCH" --build-dir "$FIXTURE" \
+	--out "$SCRATCH/out-badlaunch" --version "$VERSION" --allow-missing
+expect_status 3
+expect_output "does not launch /boot/home/config/$APP_REL/calendar_sync"
+[ -e "$SCRATCH/out-badlaunch" ] && fail "$SCRATCH/out-badlaunch was created"
 end
 
 echo "package-check: $((CASES - FAILURES)) passed, $FAILURES failed"
