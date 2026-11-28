@@ -375,12 +375,13 @@ TEST(EventAttributesReadWrongType)
 		type_code	type;
 		size_t		size;
 	} cases[] = {
-		{ "CAL:start", B_STRING_TYPE, 6 },
-		{ "CAL:start", B_INT32_TYPE, 4 },
-		{ "CAL:end", B_INT64_TYPE, 4 },			// wrong size
+		// No indexed attribute (CAL:start, CAL:end, CAL:summary, CAL:uid,
+		// CAL:calendar): BFS indexes a wrong-sized value without checking
+		// and corrupts the index tree of the whole volume (RenkuOS
+		// bug-bfs-vnode-already-exists). The reader's checks are the same
+		// for every attribute, so the unindexed ones cover them.
 		{ "CAL:allday", B_INT32_TYPE, 4 },
 		{ "CAL:allday", B_BOOL_TYPE, 2 },		// wrong size
-		{ "CAL:summary", B_INT32_TYPE, 4 },
 		{ "CAL:recurrence_id", B_INT32_TYPE, 4 },
 		{ "CAL:last_modified", B_STRING_TYPE, 6 },
 		{ "CAL:description", B_RAW_TYPE, 6 },
