@@ -26,9 +26,6 @@
 namespace {
 
 
-const float kDraggerSize = 7;
-
-
 float
 font_height_of(const BView* view)
 {
@@ -65,6 +62,10 @@ CalReplicantSize(CalViewKind kind, const BView* view)
 			3 * (CalMiniMonthPreferredHeight(fontHeight) + gap) + gap
 				+ title);
 	}
+	if (kind == CAL_VIEW_DAY)
+		return BSize(ceilf(22 * fontHeight), ceilf(26 * fontHeight));
+	if (kind == CAL_VIEW_WEEK)
+		return BSize(ceilf(52 * fontHeight), ceilf(26 * fontHeight));
 	return BSize(ceilf(30 * fontHeight), ceilf(22 * fontHeight));
 }
 
@@ -113,9 +114,9 @@ void
 CalAddDragger(BView* view)
 {
 	BRect bounds = view->Bounds();
-	BRect frame(0, 0, kDraggerSize - 1, kDraggerSize - 1);
-	frame.OffsetTo(bounds.right - kDraggerSize + 1,
-		bounds.bottom - kDraggerSize + 1);
+	BRect frame(0, 0, kCalDraggerSize - 1, kCalDraggerSize - 1);
+	frame.OffsetTo(bounds.right - kCalDraggerSize + 1,
+		bounds.bottom - kCalDraggerSize + 1);
 	view->AddChild(new BDragger(frame, view,
 		B_FOLLOW_RIGHT | B_FOLLOW_BOTTOM));
 }
@@ -128,8 +129,8 @@ CalPlaceDragger(BView* view)
 	if (dragger == NULL)
 		return;
 	BRect bounds = view->Bounds();
-	dragger->MoveTo(bounds.right - kDraggerSize + 1,
-		bounds.bottom - kDraggerSize + 1);
+	dragger->MoveTo(bounds.right - kCalDraggerSize + 1,
+		bounds.bottom - kCalDraggerSize + 1);
 }
 
 

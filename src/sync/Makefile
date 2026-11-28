@@ -32,8 +32,11 @@ all: $(APP)
 
 $(APP): $(OBJECTS) $(RSRC) $(LIBCAL)
 	@mkdir -p $(dir $@)
-	$(CXX) -o $@ $(OBJECTS) $(LIBS)
-	$(XRES) -o $@ $(RSRC)
+	@# Renamed into place: overwriting a loaded executable in place crashes
+	@# its team (Tracker holds the Calendar's replicants; replicants.md 6).
+	$(CXX) -o $@.tmp $(OBJECTS) $(LIBS)
+	$(XRES) -o $@.tmp $(RSRC)
+	mv -f $@.tmp $@
 	$(MIMESET) -f $@
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp $(BUILD_CONFIG_H)

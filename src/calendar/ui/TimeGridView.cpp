@@ -11,6 +11,7 @@
 #include <stdlib.h>
 
 #include <algorithm>
+#include <new>
 
 #include <Catalog.h>
 #include <Cursor.h>
@@ -21,6 +22,7 @@
 #include <ScrollBar.h>
 #include <Window.h>
 
+#include "../CalReplicantHost.h"
 #include "../layout/HitTest.h"
 #include "../model/CalEventStore.h"
 #include "../model/CalEventWriter.h"
@@ -30,6 +32,7 @@
 #include "../model/CalSettings.h"
 #include "../model/CalSources.h"
 #include "../model/CalUndo.h"
+#include "CalReplicant.h"
 
 
 #undef B_TRANSLATION_CONTEXT
@@ -64,6 +67,21 @@ const bigtime_t kAutoScrollInterval = 50000;
 const bigtime_t kCommitGhostTime = 3000000;
 const pattern kHatch = { { 0x11, 0x22, 0x44, 0x88, 0x11, 0x22, 0x44,
 	0x88 } };
+
+// Desktop style: the alpha of chips, of hour rules, of the other rules and
+// of dimmed text.
+const uint8 kDesktopChipAlpha = 0xc0;
+const uint8 kDesktopHourAlpha = 0x60;
+const uint8 kDesktopRuleAlpha = 0x30;
+const uint8 kDesktopDimAlpha = 0x99;
+
+
+rgb_color
+with_alpha(rgb_color colour, uint8 alpha)
+{
+	colour.alpha = alpha;
+	return colour;
+}
 
 
 // base made a little darker on a light background and a little lighter on
@@ -211,6 +229,19 @@ public:
 		fOwner->PointerUp(ConvertToParent(where), message_modifiers(this));
 	}
 
+	virtual void MessageReceived(BMessage* message)
+	{
+		// No scroll bar to take the wheel in desktop style.
+		if (message->what == B_MOUSE_WHEEL_CHANGED
+			&& fOwner->fScrollBar == NULL) {
+			float delta = message->GetFloat("be:wheel_delta_y", 0);
+			fOwner->_ScrollGridTo(fOwner->_GridScroll()
+				+ delta * fOwner->fLayout.metrics.hourHeight);
+			return;
+		}
+		BView::MessageReceived(message);
+	}
+
 private:
 	TimeGridView*	fOwner;
 	BCursor			fResizeCursor;
@@ -236,24 +267,85 @@ TimeGridView::Drag::Drag()
 
 TimeGridView::TimeGridView(const char* name, CalViewKind kind)
 	:
-	CalView(name),
-	fContext(NULL),
-	fKind(kind == CAL_VIEW_DAY ? CAL_VIEW_DAY : CAL_VIEW_WEEK),
-	fDays(0),
-	fListening(false),
-	fDateRowHeight(0),
-	fBandScroll(0),
-	fInitialScroll(false),
-	fHasSelection(false),
-	fNow(0),
-	fTickRunner(NULL),
-	fShowCommitted(false),
-	fCommitRunner(NULL),
-	fAutoScrollRunner(NULL),
-	fAutoScrollDelta(0),
-	fLastModifiers(0)
+	CalView(name)
 {
-	SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
+	_Init(kind);
+}
+
+
+TimeGridView::TimeGridView(BMessage* archive)
+	:
+	CalView(archive)
+{
+	fHost = CalReplicantHost::Acquire();
+	_Init((CalViewKind)archive->GetInt32(kCalFieldReplicantView,
+		CAL_VIEW_WEEK));
+}
+
+
+TimeGridView::~TimeGridView()
+{
+	delete fTickRunner;
+	delete fCommitRunner;
+	delete fAutoScrollRunner;
+	// Last: the host may be torn down here (its threads joined).
+	if (fHost != NULL)
+		CalReplicantHost::Release();
+}
+
+
+/*static*/ BArchivable*
+TimeGridView::Instantiate(BMessage* archive)
+{
+	if (!CalReplicantValid(archive, "TimeGridView"))
+		return NULL;
+	return new(std::nothrow) TimeGridView(archive);
+}
+
+
+status_t
+TimeGridView::Archive(BMessage* into, bool /*deep*/) const
+{
+	return CalReplicantArchive(this, into, fKind);
+}
+
+
+void
+TimeGridView::SetDesktopTextColour(rgb_color colour)
+{
+	fDesktopText = colour;
+	fHeader->Invalidate();
+	fBody->Invalidate();
+}
+
+
+// Both constructors; fHost is set before (NULL in the window style).
+void
+TimeGridView::_Init(CalViewKind kind)
+{
+	bool desktop = fStyle == CAL_STYLE_DESKTOP;
+	if (!desktop)
+		fHost = NULL;
+	fContext = NULL;
+	fDesktopText = ui_color(B_PANEL_TEXT_COLOR);
+	fScrolledHour = -1;
+	fKind = kind == CAL_VIEW_DAY ? CAL_VIEW_DAY : CAL_VIEW_WEEK;
+	fDays = 0;
+	fListening = false;
+	fDateRowHeight = 0;
+	fBandScroll = 0;
+	fInitialScroll = false;
+	fHasSelection = false;
+	fNow = 0;
+	fTickRunner = NULL;
+	fShowCommitted = false;
+	fCommitRunner = NULL;
+	fAutoScrollRunner = NULL;
+	fAutoScrollDelta = 0;
+	fLastModifiers = 0;
+
+	if (!desktop)
+		SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
 	fLayout.metrics = CalGridMetricsFor(_FontHeight());
 	fLayout.gutterWidth = 0;
 	fLayout.lanes = 0;
@@ -264,20 +356,26 @@ TimeGridView::TimeGridView(const char* name, CalViewKind kind)
 
 	fHeader = new TimeGridHeader(this);
 	fBody = new TimeGridBody(this);
-	fScrollBar = new BScrollBar(BRect(0, 0, B_V_SCROLL_BAR_WIDTH, 100),
-		"timegrid.scroll", fBody, 0, 0, B_VERTICAL);
 	AddChild(fHeader);
 	AddChild(fBody);
-	AddChild(fScrollBar);
+	// The wheel scrolls a replicant's grid (TimeGridBody).
+	fScrollBar = NULL;
+	if (!desktop) {
+		fScrollBar = new BScrollBar(BRect(0, 0, B_V_SCROLL_BAR_WIDTH, 100),
+			"timegrid.scroll", fBody, 0, 0, B_VERTICAL);
+		AddChild(fScrollBar);
+	}
+	// Last, so it is drawn over the others.
+	CalAddDragger(this);
+
+	if (desktop && fHost != NULL) {
+		// The context only: listening needs the window (AttachedToWindow).
+		fContext = fHost->Context();
+		SetTarget(fHost->Messenger());
+		ClockChanged();
+		fCursor = fToday;
+	}
 	SetCursor(fCursor);
-}
-
-
-TimeGridView::~TimeGridView()
-{
-	delete fTickRunner;
-	delete fCommitRunner;
-	delete fAutoScrollRunner;
 }
 
 
@@ -547,8 +645,10 @@ void
 TimeGridView::ScrollToNow()
 {
 	int32 hour = 7;
-	if (_TodayShown() && fContext != NULL && fContext->zone != NULL)
-		hour = std::max((int32)0, fContext->zone->ToLocal(fNow).hour - 2);
+	if (_TodayShown() && fContext != NULL && fContext->zone != NULL) {
+		fScrolledHour = fContext->zone->ToLocal(fNow).hour;
+		hour = std::max((int32)0, fScrolledHour - 2);
+	}
 	_ScrollGridTo(fLayout.YForMinute(hour * 60));
 }
 
@@ -576,6 +676,10 @@ TimeGridView::ClockChanged()
 void
 TimeGridView::PointerDown(BPoint where, int32 clicks, uint32 modifiers)
 {
+	if (fStyle == CAL_STYLE_DESKTOP) {
+		_DesktopClick(where);
+		return;
+	}
 	MakeFocus(true);
 	if (fDrag.kind != DRAG_NONE)
 		_CancelDrag();
@@ -736,6 +840,9 @@ void
 TimeGridView::KeyPressed(const char* bytes, int32 numBytes,
 	uint32 modifiers)
 {
+	// A replicant takes no keys (it never has the focus).
+	if (fStyle == CAL_STYLE_DESKTOP)
+		return;
 	if (numBytes != 1 || (modifiers & B_COMMAND_KEY) != 0) {
 		CalView::KeyDown(bytes, numBytes);
 		return;
@@ -809,6 +916,12 @@ void
 TimeGridView::AttachedToWindow()
 {
 	CalView::AttachedToWindow();
+	if (fStyle == CAL_STYLE_DESKTOP) {
+		CalSetTransparent(this);
+		fDesktopText = CalDesktopTextColour(this);
+		if (fHost != NULL)
+			fHost->ViewChanged(this);
+	}
 	if (!fListening && fContext != NULL && fContext->store != NULL) {
 		fContext->store->AddListener(BMessenger(this));
 		fListening = true;
@@ -821,6 +934,8 @@ TimeGridView::AttachedToWindow()
 void
 TimeGridView::DetachedFromWindow()
 {
+	if (fHost != NULL)
+		fHost->ViewGone(this);
 	if (fListening && fContext != NULL && fContext->store != NULL)
 		fContext->store->RemoveListener(BMessenger(this));
 	fListening = false;
@@ -858,6 +973,21 @@ TimeGridView::MessageReceived(BMessage* message)
 			break;
 		case kMsgTick:
 			ClockChanged();
+			if (fStyle == CAL_STYLE_DESKTOP)
+				_FollowNow();
+			break;
+		case B_WORKSPACE_ACTIVATED:
+			// Tracker forwards it after a new desktop background.
+			if (fStyle == CAL_STYLE_DESKTOP)
+				SetDesktopTextColour(CalDesktopTextColour(this));
+			CalView::MessageReceived(message);
+			break;
+		case B_ABOUT_REQUESTED:
+			// A replicant's host shows it, off Tracker's thread.
+			if (fTarget.IsValid())
+				fTarget.SendMessage(message, (BHandler*)NULL, 0);
+			else
+				CalShowAbout();
 			break;
 		case kMsgAutoScroll:
 			_AutoScrollStep();
@@ -885,7 +1015,95 @@ TimeGridView::KeyDown(const char* bytes, int32 numBytes)
 }
 
 
-// #pragma mark - Colours
+// #pragma mark - Desktop style
+
+
+// Every click opens the Calendar (section 2 of replicants.md): an event at
+// that event, a date, the band or an empty slot at that day in the day
+// view. Nothing is selected, moved or created here.
+void
+TimeGridView::_DesktopClick(BPoint where)
+{
+	int32 buttons = B_PRIMARY_MOUSE_BUTTON;
+	if (Window() != NULL && Window()->CurrentMessage() != NULL)
+		Window()->CurrentMessage()->FindInt32("buttons", &buttons);
+	if ((buttons & B_PRIMARY_MOUSE_BUTTON) == 0)
+		return;
+	PointRegion region = _RegionOf(where);
+	if (region == REGION_GRID) {
+		CalGridHit hit = CalHitTestGrid(fLayout, _GridPoint(where));
+		if (hit.kind == CAL_GRID_HIT_SLOT)
+			_PostShowDate(hit.date, CAL_VIEW_DAY);
+		else if (hit.kind != CAL_GRID_HIT_NONE) {
+			BMessage message(kCalMsgOpenEvent);
+			_AddKey(&message, fEvents[hit.event].Key());
+			_Post(&message);
+		}
+		return;
+	}
+	if (region == REGION_BAND) {
+		CalBandHit hit = CalHitTestBand(fLayout, _BandPoint(where));
+		if (hit.kind == CAL_BAND_HIT_BAR) {
+			BMessage message(kCalMsgOpenEvent);
+			_AddKey(&message, fEvents[hit.event].Key());
+			_Post(&message);
+		} else if (hit.kind != CAL_BAND_HIT_NONE)
+			_PostShowDate(hit.date, CAL_VIEW_DAY);
+		return;
+	}
+	int32 column = fLayout.ColumnAt(where.x);
+	if (column >= 0)
+		_PostShowDate(fLayout.columns[column].date, CAL_VIEW_DAY);
+}
+
+
+// Every minute: today or this week (and its events again, which also makes
+// good a notification the store dropped), and the grid scrolled to now
+// minus two hours whenever the hour changes.
+void
+TimeGridView::_FollowNow()
+{
+	CalDate shown = fFirstDay;
+	SetCursor(fToday);
+	if (fFirstDay != shown && fHost != NULL)
+		fHost->ViewChanged(this);
+	Reload();
+	int32 hour = fContext != NULL && fContext->zone != NULL
+		? fContext->zone->ToLocal(fNow).hour : -1;
+	if (hour != fScrolledHour) {
+		fScrolledHour = hour;
+		ScrollToNow();
+	}
+}
+
+
+// Text that is not on a chip: as it is in the window, with the Desktop's
+// halo in desktop style.
+void
+TimeGridView::_Label(BView* view, const char* text, BPoint where,
+	rgb_color colour)
+{
+	if (fStyle == CAL_STYLE_DESKTOP) {
+		CalDrawLabel(view, text, where, colour);
+		return;
+	}
+	view->SetHighColor(colour);
+	view->DrawString(text, where);
+}
+
+
+// The colour of the rules that follow: the window's colour, or the desktop
+// text at desktopAlpha in the alpha mode.
+void
+TimeGridView::_Rule(BView* view, rgb_color colour, uint8 desktopAlpha)
+{
+	if (fStyle == CAL_STYLE_DESKTOP) {
+		CalSetAlphaMode(view);
+		view->SetHighColor(with_alpha(fDesktopText, desktopAlpha));
+		return;
+	}
+	view->SetHighColor(colour);
+}
 
 
 // #pragma mark - Layout
@@ -905,7 +1123,8 @@ TimeGridView::_Relayout()
 	gutter = std::max(gutter, StringWidth("+999"));
 	gutter = ceilf(gutter + fontHeight);
 
-	float width = floorf(Bounds().Width() + 1 - (B_V_SCROLL_BAR_WIDTH + 1));
+	float barWidth = fScrollBar != NULL ? B_V_SCROLL_BAR_WIDTH + 1 : 0;
+	float width = floorf(Bounds().Width() + 1 - barWidth);
 	CalGridInput input;
 	input.firstDay = fFirstDay;
 	input.days = std::max((int32)1, fDays);
@@ -930,18 +1149,24 @@ TimeGridView::_LayoutChildren()
 {
 	BRect bounds = Bounds();
 	float headerHeight = fDateRowHeight + fLayout.bandHeight + 1;
-	float barWidth = B_V_SCROLL_BAR_WIDTH + 1;
+	float barWidth = fScrollBar != NULL ? B_V_SCROLL_BAR_WIDTH + 1 : 0;
+	// The dragger's corner: below the scroll bar in the window, below the
+	// grid on the Desktop (it has no scroll bar).
 	float bodyWidth = std::max((float)1, floorf(bounds.Width() + 1
 		- barWidth));
 	float bodyHeight = std::max((float)1, floorf(bounds.Height() + 1
-		- headerHeight));
+		- headerHeight - (fScrollBar != NULL ? 0 : kCalDraggerSize)));
 
 	fHeader->MoveTo(0, 0);
 	fHeader->ResizeTo(std::max((float)0, bounds.Width()), headerHeight - 1);
 	fBody->MoveTo(0, headerHeight);
 	fBody->ResizeTo(bodyWidth - 1, bodyHeight - 1);
-	fScrollBar->MoveTo(bodyWidth, headerHeight);
-	fScrollBar->ResizeTo(barWidth - 1, bodyHeight - 1);
+	if (fScrollBar != NULL) {
+		fScrollBar->MoveTo(bodyWidth, headerHeight);
+		fScrollBar->ResizeTo(barWidth - 1, std::max((float)0,
+			bodyHeight - 1 - kCalDraggerSize));
+	}
+	CalPlaceDragger(this);
 	_UpdateScrollBar();
 
 	if (!fInitialScroll && Window() != NULL && bounds.Height() > headerHeight) {
@@ -954,6 +1179,8 @@ TimeGridView::_LayoutChildren()
 void
 TimeGridView::_UpdateScrollBar()
 {
+	if (fScrollBar == NULL)
+		return;
 	float visible = fBody->Bounds().Height() + 1;
 	float total = fLayout.metrics.gridHeight;
 	float range = std::max((float)0, total - visible);
@@ -1293,11 +1520,14 @@ TimeGridView::_StepSelection(bool backwards)
 void
 TimeGridView::_ScrollGridTo(float top)
 {
-	float minimum;
-	float maximum;
-	fScrollBar->GetRange(&minimum, &maximum);
+	float minimum = 0;
+	float maximum = std::max((float)0, fLayout.metrics.gridHeight
+		- (fBody->Bounds().Height() + 1));
+	if (fScrollBar != NULL)
+		fScrollBar->GetRange(&minimum, &maximum);
 	top = std::max(minimum, std::min(floorf(top), maximum));
-	fScrollBar->SetValue(top);
+	if (fScrollBar != NULL)
+		fScrollBar->SetValue(top);
 	if (_GridScroll() != top)
 		fBody->ScrollTo(0, top);
 }
@@ -1502,13 +1732,16 @@ TimeGridView::_EventColour(int32 eventIndex, bool stripe) const
 void
 TimeGridView::_DrawHeader(BView* view, BRect update)
 {
+	bool desktop = fStyle == CAL_STYLE_DESKTOP;
 	rgb_color panel = ui_color(B_PANEL_BACKGROUND_COLOR);
-	rgb_color text = ui_color(B_PANEL_TEXT_COLOR);
+	rgb_color text = desktop ? fDesktopText : ui_color(B_PANEL_TEXT_COLOR);
 	rgb_color document = ui_color(B_DOCUMENT_BACKGROUND_COLOR);
 	rgb_color highlight = ui_color(B_CONTROL_HIGHLIGHT_COLOR);
 	BRect bounds = view->Bounds();
-	view->SetHighColor(panel);
-	view->FillRect(update);
+	if (!desktop) {
+		view->SetHighColor(panel);
+		view->FillRect(update);
+	}
 
 	font_height height;
 	view->GetFontHeight(&height);
@@ -1530,18 +1763,20 @@ TimeGridView::_DrawHeader(BView* view, BRect update)
 		float total = nameWidth + space + 2 * radius;
 		float x = column.left + std::max((float)2, floorf((column.right
 			- column.left + 1 - total) / 2));
-		view->SetHighColor(text);
-		view->DrawString(name.String(), BPoint(x, baseline));
+		_Label(view, name.String(), BPoint(x, baseline), text);
 		BPoint centre(x + nameWidth + space + radius,
 			floorf(baseline - height.ascent / 2));
+		BPoint numberAt(centre.x - numberWidth / 2, baseline);
 		if (column.date == fToday) {
+			// On the opaque circle: no halo.
 			view->SetHighColor(highlight);
 			view->FillEllipse(centre, radius, radius);
 			view->SetHighColor(CalChipTextColour(highlight, text));
-		}
-		view->DrawString(number.String(),
-			BPoint(centre.x - numberWidth / 2, baseline));
-		if (fDays > 1 && column.date == fCursor) {
+			view->DrawString(number.String(), numberAt);
+		} else
+			_Label(view, number.String(), numberAt, text);
+		// A replicant has no cursor to show.
+		if (fDays > 1 && column.date == fCursor && !desktop) {
 			view->SetHighColor(highlight);
 			view->StrokeRoundRect(BRect(column.left + 1, 1, column.right - 1,
 				fDateRowHeight - 2), 3, 3);
@@ -1551,15 +1786,18 @@ TimeGridView::_DrawHeader(BView* view, BRect update)
 	// The all-day band.
 	BRect band(0, _BandTop(), bounds.right,
 		_BandTop() + fLayout.bandHeight - 1);
-	view->SetHighColor(document);
-	view->FillRect(band);
+	if (!desktop) {
+		view->SetHighColor(document);
+		view->FillRect(band);
+	}
 	view->PushState();
 	view->ClipToRect(band);
-	view->SetHighColor(shade(document, 2));
+	_Rule(view, shade(document, 2), kDesktopRuleAlpha);
 	for (size_t i = 0; i + 1 < fLayout.columns.size(); i++) {
 		float x = fLayout.columns[i].right;
 		view->StrokeLine(BPoint(x, band.top), BPoint(x, band.bottom));
 	}
+	view->SetDrawingMode(B_OP_COPY);
 	bool dragging = fDrag.kind == DRAG_EVENT && fDrag.moved;
 	for (size_t i = 0; i < fLayout.bars.size(); i++) {
 		const CalBandBar& bar = fLayout.bars[i];
@@ -1567,8 +1805,9 @@ TimeGridView::_DrawHeader(BView* view, BRect update)
 		if (!frame.Intersects(band) || !frame.Intersects(update))
 			continue;
 		const CalEvent& event = fEvents[bar.event];
-		_DrawChip(view, frame, bar.event, _IsSelected(event.Key()),
-			bar.startsBefore, bar.endsAfter, true, false);
+		_DrawChip(view, frame, bar.event, !desktop
+			&& _IsSelected(event.Key()), bar.startsBefore, bar.endsAfter, true,
+			false);
 	}
 	int32 ghostEvent = _EventIndex(fDrag.key);
 	if ((dragging || fShowCommitted) && ghostEvent >= 0) {
@@ -1586,29 +1825,32 @@ TimeGridView::_DrawHeader(BView* view, BRect update)
 	if (hidden > 0) {
 		BString more;
 		more << "+" << hidden;
-		view->SetHighColor(text);
-		view->DrawString(more.String(), BPoint(fLayout.gutterWidth
+		_Label(view, more.String(), BPoint(fLayout.gutterWidth
 			- view->StringWidth(more.String()) - 4,
-			band.bottom - height.descent - 1));
+			band.bottom - height.descent - 1), text);
 	}
 
-	view->SetHighColor(shade(panel, 3));
+	_Rule(view, shade(panel, 3), kDesktopHourAlpha);
 	view->StrokeLine(BPoint(fLayout.gutterWidth - 1, band.top),
 		BPoint(fLayout.gutterWidth - 1, bounds.bottom));
 	view->StrokeLine(BPoint(0, bounds.bottom),
 		BPoint(bounds.right, bounds.bottom));
+	view->SetDrawingMode(B_OP_COPY);
 }
 
 
 void
 TimeGridView::_DrawBody(BView* view, BRect update)
 {
+	bool desktop = fStyle == CAL_STYLE_DESKTOP;
 	rgb_color document = ui_color(B_DOCUMENT_BACKGROUND_COLOR);
 	rgb_color text = ui_color(B_DOCUMENT_TEXT_COLOR);
 	rgb_color highlight = ui_color(B_CONTROL_HIGHLIGHT_COLOR);
 	BRect bounds = view->Bounds();
-	view->SetHighColor(document);
-	view->FillRect(update);
+	if (!desktop) {
+		view->SetHighColor(document);
+		view->FillRect(update);
+	}
 
 	float gutter = fLayout.gutterWidth;
 	float right = fLayout.columns.empty() ? bounds.right
@@ -1617,32 +1859,35 @@ TimeGridView::_DrawBody(BView* view, BRect update)
 	view->GetFontHeight(&height);
 	rgb_color hourRule = shade(document, 3);
 	rgb_color halfRule = shade(document, 1);
-	rgb_color label = tint_color(text, CalBrightness(text) < 128
-		? B_LIGHTEN_1_TINT : B_DARKEN_1_TINT);
+	rgb_color label = desktop ? fDesktopText : tint_color(text,
+		CalBrightness(text) < 128 ? B_LIGHTEN_1_TINT : B_DARKEN_1_TINT);
 	for (int32 hour = 0; hour < 24; hour++) {
 		float y = floorf(fLayout.YForMinute(hour * 60));
 		float half = floorf(fLayout.YForMinute(hour * 60 + 30));
-		view->SetHighColor(halfRule);
+		_Rule(view, halfRule, kDesktopRuleAlpha);
 		view->StrokeLine(BPoint(gutter, half), BPoint(right, half));
-		if (hour == 0)
+		if (hour == 0) {
+			view->SetDrawingMode(B_OP_COPY);
 			continue;
-		view->SetHighColor(hourRule);
+		}
+		_Rule(view, hourRule, kDesktopHourAlpha);
 		view->StrokeLine(BPoint(gutter, y), BPoint(right, y));
+		view->SetDrawingMode(B_OP_COPY);
 		if (fContext != NULL && fContext->locale != NULL) {
 			BString name = fContext->locale->FormatTime(hour, 0);
-			view->SetHighColor(label);
-			view->DrawString(name.String(), BPoint(gutter
+			_Label(view, name.String(), BPoint(gutter
 				- view->StringWidth(name.String()) - ceilf(height.ascent / 2),
-				y + floorf(height.ascent / 2) - 1));
+				y + floorf(height.ascent / 2) - 1), label);
 		}
 	}
-	view->SetHighColor(hourRule);
+	_Rule(view, hourRule, kDesktopHourAlpha);
 	for (size_t i = 0; i + 1 < fLayout.columns.size(); i++) {
 		float x = fLayout.columns[i].right;
 		view->StrokeLine(BPoint(x, bounds.top), BPoint(x, bounds.bottom));
 	}
 	view->StrokeLine(BPoint(gutter - 1, bounds.top),
 		BPoint(gutter - 1, bounds.bottom));
+	view->SetDrawingMode(B_OP_COPY);
 
 	if (fDrag.kind == DRAG_RANGE && !fLayout.columns.empty()) {
 		int32 column = (int32)CalDate::DaysBetween(fFirstDay,
@@ -1676,8 +1921,9 @@ TimeGridView::_DrawBody(BView* view, BRect update)
 		if (!chip.frame.Intersects(update))
 			continue;
 		const CalEvent& event = fEvents[chip.event];
-		_DrawChip(view, chip.frame, chip.event, _IsSelected(event.Key()),
-			chip.continuesBefore, chip.continuesAfter, false, false);
+		_DrawChip(view, chip.frame, chip.event, !desktop
+			&& _IsSelected(event.Key()), chip.continuesBefore,
+			chip.continuesAfter, false, false);
 	}
 
 	int32 ghostEvent = _EventIndex(fDrag.key);
@@ -1715,7 +1961,16 @@ TimeGridView::_DrawChip(BView* view, BRect frame, int32 eventIndex,
 	rgb_color stripe = _EventColour(eventIndex, true);
 	rgb_color text = CalChipTextColour(fill, documentText);
 	bool cancelled = event.IsCancelled();
-	if (cancelled) {
+	bool desktop = fStyle == CAL_STYLE_DESKTOP;
+	if (desktop) {
+		// The calendar's own fill, translucent; the text where it stands
+		// out on it. Cancelled: dimmed text, struck through.
+		fill = _EventColour(eventIndex, false);
+		text = CalChipTextColour(fill, fDesktopText);
+		fill.alpha = kDesktopChipAlpha;
+		if (cancelled)
+			text.alpha = kDesktopDimAlpha;
+	} else if (cancelled) {
 		fill = shade(ui_color(B_DOCUMENT_BACKGROUND_COLOR), 2);
 		stripe = shade(fill, 4);
 		text = CalChipTextColour(fill, documentText);
@@ -1724,14 +1979,25 @@ TimeGridView::_DrawChip(BView* view, BRect frame, int32 eventIndex,
 	}
 
 	view->PushState();
+	if (ghost || desktop)
+		CalSetAlphaMode(view);
 	if (ghost) {
-		view->SetDrawingMode(B_OP_ALPHA);
-		view->SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
 		fill.alpha = 160;
 		stripe.alpha = 220;
 	}
 	float radius = std::min((float)3, floorf((frame.Height() + 1) / 2));
-	if (event.status == "TENTATIVE") {
+	if (desktop) {
+		// One translucent fill (a hatch's low colour would blend twice);
+		// the tentative hatch over it.
+		view->SetHighColor(fill);
+		view->FillRoundRect(frame, radius, radius);
+		if (event.status == "TENTATIVE") {
+			view->SetDrawingMode(B_OP_OVER);
+			view->SetHighColor(stripe);
+			view->FillRoundRect(frame, radius, radius, kHatch);
+			CalSetAlphaMode(view);
+		}
+	} else if (event.status == "TENTATIVE") {
 		view->SetLowColor(fill);
 		view->SetHighColor(shade(fill, 3));
 		view->FillRoundRect(frame, radius, radius, kHatch);

@@ -31,6 +31,13 @@ Run every scenario on x86_64 and on arm64 (the hpkg of that architecture). Packa
 1. From U-HC1: remove the `enhanced_mail` hpkg.
 2. `haiku_calendar` stays active (it has no `enhanced_mail` requirement: the kit is linked in); `open application/x-vnd.Druware-Calendar` starts the Calendar on local files in `~/Calendar`. Record anything else `pkgman` or the package daemon report.
 
+## U-HC5 Desktop replicants across install, upgrade and removal
+
+1. From U-HC1: turn on "Show replicants" in the Deskbar, open the Calendar and drag its day, week, month and year views onto the Desktop. They draw with no background, over a wallpaper and over a plain colour.
+2. Log out and in: the four replicants are back at their place and size, and clicks open the Calendar at the event or day.
+3. Upgrade: put a newer `haiku_calendar` hpkg in place of the installed one without logging out (the package file system replaces the executable Tracker has loaded; untested so far). The replicants keep drawing and Tracker does not crash; log out and in, and they come back from the new package. Record the result.
+4. Remove: `pkgman uninstall -H -y haiku_calendar`; the replicants still draw until Tracker restarts. Log out and in: they are gone, and reinstalling does not bring them back (known: no zombies, `replicants.md` section 12).
+
 ## Manual steps
 
 Then the steps M1 to M10 and E1 to E5 of `docs/HARDWARE-TEST.md`, from the packaged paths, owner-run.

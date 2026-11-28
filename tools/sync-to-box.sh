@@ -19,6 +19,11 @@
 # deleted files do not linger. build/, .git and agent files are not copied.
 # The exit status is the one of make on the box; 1 if the copy fails (also
 # when the connection dies during it).
+#
+# Only sources are replaced here. The programs in build/ are written by make,
+# whose link steps rename a new binary into place: Tracker may have the
+# Calendar loaded for its replicants, and overwriting a loaded executable in
+# place crashes it (docs/design/replicants.md section 6).
 
 PKG=scratch
 TARGETS="all test"

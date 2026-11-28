@@ -26,7 +26,9 @@ all: $(ADDON)
 
 $(ADDON): $(OBJECTS) $(LIBCAL)
 	@mkdir -p $(dir $@)
-	$(CXX) -shared -o $@ $(OBJECTS) $(LIBS)
+	@# Renamed into place: calendar_sync may have it loaded.
+	$(CXX) -shared -o $@.tmp $(OBJECTS) $(LIBS)
+	mv -f $@.tmp $@
 
 $(OBJ_DIR)/IcalHttp.o: $(SRC_DIR)/IcalHttp.cpp $(BUILD_CONFIG_H)
 	@mkdir -p $(dir $@)

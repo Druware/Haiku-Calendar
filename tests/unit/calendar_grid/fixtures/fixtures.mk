@@ -7,6 +7,8 @@
 # compiled into its own object (they are separate translation units in the
 # application too) and linked into the runner. The list is explicit: the
 # other views of src/calendar/ui belong to other packages and other areas.
+# The replicant helpers and host the view uses (docs/design/replicants.md)
+# are linked in too; their own tests are in calendar_replicant.
 
 CAL_GRID_SRC := $(TOP)/src/calendar
 CAL_GRID_OUT := $(FIXTURE_OUT_DIR)
@@ -17,7 +19,7 @@ CAL_GRID_SOURCES := model/CalTime.cpp model/CalClock.cpp \
 	model/CalMove.cpp model/CalUndo.cpp \
 	layout/EventPacking.cpp layout/CalGridLayout.cpp layout/MonthLayout.cpp \
 	layout/MiniMonthLayout.cpp layout/YearLayout.cpp layout/HitTest.cpp \
-	ui/TimeGridView.cpp
+	ui/TimeGridView.cpp ui/CalReplicant.cpp CalReplicantHost.cpp
 CAL_GRID_OBJECTS := $(addprefix $(CAL_GRID_OUT)/obj/,\
 	$(CAL_GRID_SOURCES:.cpp=.o))
 

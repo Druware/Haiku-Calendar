@@ -28,11 +28,14 @@
 static const char* const kCalFieldReplicantVersion = "cal:version";	// int32
 static const char* const kCalFieldReplicantView = "cal:view";		// int32
 static const int32 kCalReplicantVersion = 1;
+// The side of the dragger in a view's bottom right corner.
+static const float kCalDraggerSize = 7;
 
 
-// The replicant size of a kind at the view's font (D7): the month 30 by 22
-// font heights, the year its four months by three as the year view prefers
-// them, both with the title row.
+// The replicant size of a kind at the view's font (D7): the day 22 by 26
+// font heights, the week 52 by 26, the month 30 by 22, the year its four
+// months by three as the year view prefers them (month and year with the
+// title row).
 BSize			CalReplicantSize(CalViewKind kind, const BView* view);
 // The title row of the desktop style.
 float			CalReplicantTitleHeight(float fontHeight);

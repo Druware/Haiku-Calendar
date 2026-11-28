@@ -17,7 +17,8 @@ if [ ! -f "$APP" ]; then
 fi
 
 SYMBOLS="_ZN9MonthView11InstantiateEP8BMessage
-_ZN8YearView11InstantiateEP8BMessage"
+_ZN8YearView11InstantiateEP8BMessage
+_ZN12TimeGridView11InstantiateEP8BMessage"
 
 exported=$(nm -D --defined-only "$APP") || exit 2
 status=0

@@ -41,6 +41,17 @@
 // (PointerDown, PointerMoved, PointerUp, KeyPressed) take points in this
 // view's coordinates; the children forward theirs to them, and the tests
 // call them directly.
+//
+// As a replicant (docs/design/replicants.md; the archive constructor, desktop
+// style) it shows today or the current week over the Desktop: no background
+// of its own and no scroll bar, translucent chips and rules, the desktop's
+// text colour with a halo. It draws from the team's CalReplicantHost, moves
+// on at midnight and scrolls to now minus two hours at attach and on every
+// hour; the wheel scrolls the grid. Every click asks the Calendar to open:
+// an event at that event, anything else at that day in the day view. There
+// is no selection, drag or keyboard. A 7 by 7 BDragger sits in the bottom
+// right corner in both styles (in the window below the shortened scroll
+// bar): in the Calendar window it is how the user drags a replicant out.
 
 
 #include <vector>
@@ -59,6 +70,7 @@
 
 class BMessageRunner;
 class BScrollBar;
+class CalReplicantHost;
 class CalEventWriter;
 class CalUndoStack;
 class TimeGridBody;
@@ -70,7 +82,21 @@ class TimeGridView : public CalView {
 public:
 								TimeGridView(const char* name,
 									CalViewKind kind = CAL_VIEW_WEEK);
+	// A replicant (desktop style) from an archive of Archive(); a missing
+	// cal:view gives a week.
+								TimeGridView(BMessage* archive);
 	virtual						~TimeGridView();
+
+	// NULL for an archive that is not a TimeGridView's or is of a newer
+	// cal:version.
+	static	BArchivable*		Instantiate(BMessage* archive);
+	// Shallow whatever deep says, sized as a replicant (ui/CalReplicant.h).
+	virtual	status_t			Archive(BMessage* into,
+									bool deep = true) const;
+
+	// The text colour of the desktop style (the Desktop's label colour,
+	// read at attach and on B_WORKSPACE_ACTIVATED; tests set it).
+			void				SetDesktopTextColour(rgb_color colour);
 
 	// CalView
 	virtual	void				SetContext(CalContext* context);
@@ -163,6 +189,13 @@ private:
 		REGION_GRID
 	};
 
+			void				_Init(CalViewKind kind);
+			void				_DesktopClick(BPoint where);
+			void				_FollowNow();
+			void				_Label(BView* view, const char* text,
+									BPoint where, rgb_color colour);
+			void				_Rule(BView* view, rgb_color colour,
+									uint8 desktopAlpha);
 			void				_Relayout();
 			void				_LayoutChildren();
 			void				_UpdateScrollBar();
@@ -227,6 +260,10 @@ private:
 									bool stripe) const;
 
 			CalContext*			fContext;
+			CalReplicantHost*	fHost;			// desktop style only
+			rgb_color			fDesktopText;
+			int32				fScrolledHour;	// desktop style: of the last
+												// scroll to now
 			CalViewKind			fKind;
 			CalDate				fCursor;
 			CalDate				fFirstDay;
@@ -240,7 +277,7 @@ private:
 
 			TimeGridHeader*		fHeader;
 			TimeGridBody*		fBody;
-			BScrollBar*			fScrollBar;
+			BScrollBar*			fScrollBar;		// NULL in desktop style
 			float				fDateRowHeight;
 			float				fBandScroll;
 			bool				fInitialScroll;
