@@ -12,7 +12,7 @@ WHAT THIS IS
 
 The Calendar and Event applications, formerly part of Enhanced Mail, now standalone. Calendar shows and edits the events in ~/Calendar in day, week, month and year views; Event opens one event per window and previews .ics files you choose it for.
 
-Calendar can also subscribe to calendar feeds (a webcal://, https:// or http:// address, or a .ics file): Calendar > Subscriptions. A subscribed calendar is shown read-only and kept up to date by a small background program, calendar_sync, that comes with the package. It has no window. It starts at the first login after the install, or as soon as the Calendar needs it (when you add a subscription, or when the Calendar starts and you have subscriptions). Repeating events in a feed are shown once, at their first date, in this version.
+Calendar can also subscribe to calendar feeds (a webcal://, https:// or http:// address, or a .ics file): Calendar > Subscriptions. A subscribed calendar is shown read-only and kept up to date by a small background program, calendar_sync, that comes with the package. It has no window. It starts at the first login after the install, or as soon as the Calendar needs it (when you add a subscription, or when the Calendar starts and you have subscriptions). Repeating events in a feed are shown at each of their dates from 30 days back to about 400 days ahead; a repeat rule this version does not understand is shown once, at its first date.
 
 This is a PRE-RELEASE, and the package is new: nobody except the author has installed or removed it yet.
 
