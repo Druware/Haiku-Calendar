@@ -480,6 +480,10 @@ CalendarApp::ReadyToRun()
 	files.swap(fPendingFiles);
 	for (size_t i = 0; i < files.size(); i++)
 		_OpenFile(files[i]);
+	std::vector<BMessage> requests;
+	requests.swap(fPendingRequests);
+	for (size_t i = 0; i < requests.size(); i++)
+		MessageReceived(&requests[i]);
 }
 
 
@@ -506,8 +510,30 @@ CalendarApp::MessageReceived(BMessage* message)
 		}
 
 		case kCalMsgOpenEvent:
+			if (!fReady) {
+				fPendingRequests.push_back(*message);
+				break;
+			}
 			_OpenEventWindow(message);
 			break;
+		case kCalMsgShowDate:
+		{
+			if (!fReady) {
+				fPendingRequests.push_back(*message);
+				break;
+			}
+			BLooper* looper = NULL;
+			BWindow* window = NULL;
+			if (fWindow.Target(&looper) == NULL
+				|| (window = dynamic_cast<BWindow*>(looper)) == NULL)
+				break;
+			window->PostMessage(message);
+			if (window->Lock()) {
+				window->Activate();
+				window->Unlock();
+			}
+			break;
+		}
 		case kCalMsgNewEvent:
 			_NewEventWindow(message);
 			break;

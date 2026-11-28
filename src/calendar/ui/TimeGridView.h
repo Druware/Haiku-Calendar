@@ -102,9 +102,6 @@ public:
 	// CAL_VIEW_DAY or CAL_VIEW_WEEK; any other kind is taken as a week.
 			void				SetKind(CalViewKind kind);
 			CalViewKind			Kind() const { return fKind; }
-	// Where the requests go; an invalid messenger (the default) means the
-	// window.
-			void				SetTarget(const BMessenger& target);
 	// Reads the events of the shown days from the store and the colours
 	// from the source model again.
 			void				Reload();
@@ -234,7 +231,6 @@ private:
 			CalDate				fCursor;
 			CalDate				fFirstDay;
 			int32				fDays;
-			BMessenger			fTarget;
 			bool				fListening;
 
 			std::vector<CalEvent> fEvents;

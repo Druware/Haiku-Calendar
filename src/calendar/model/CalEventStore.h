@@ -137,6 +137,8 @@ public:
 
 	static	constexpr int32		kMaxEvents = 5000;
 	static	constexpr bigtime_t	kCoalesceDelay = 150000;	// 150 ms
+	// The longest wait for a listener's port (replicants.md 3.4).
+	static	constexpr bigtime_t	kNotifyTimeout = 200000;	// 200 ms
 
 private:
 			bool				_Shown(const CalEvent& event) const;

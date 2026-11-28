@@ -621,6 +621,9 @@ CalEventStore::_Notify(bool live, int32 added, int32 removed, int32 changed)
 		BAutolock _(fRequestLock);
 		listeners = fListeners;
 	}
+	// A bounded wait: a listener whose port stays full (a stalled window,
+	// Tracker's for a replicant) must not stall this looper. A dropped
+	// notification is made good by the views' minute tick.
 	for (size_t i = 0; i < listeners.size(); i++)
-		listeners[i].SendMessage(&message);
+		listeners[i].SendMessage(&message, (BHandler*)NULL, kNotifyTimeout);
 }

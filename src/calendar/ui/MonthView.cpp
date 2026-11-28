@@ -18,6 +18,7 @@
 #include <MessageRunner.h>
 #include <Window.h>
 
+#include "../CalReplicantHost.h"
 #include "../layout/CalGridLayout.h"
 #include "../layout/HitTest.h"
 #include "../model/CalClock.h"
@@ -25,6 +26,7 @@
 #include "../model/CalEventStore.h"
 #include "../model/CalLocale.h"
 #include "../model/CalSources.h"
+#include "CalReplicant.h"
 
 
 #undef B_TRANSLATION_CONTEXT
@@ -61,6 +63,11 @@ const pattern kHatch = { { 0x88, 0x44, 0x22, 0x11, 0x88, 0x44, 0x22,
 
 // The zone used before a context is set, so that an empty grid lays out.
 const CalFixedZone kUtc(0);
+
+// Desktop style: the alpha of event bars, rules and dimmed text.
+const uint8 kDesktopChipAlpha = 0xc0;
+const uint8 kDesktopRuleAlpha = 0x30;
+const uint8 kDesktopDimAlpha = 0x99;
 
 
 bool
@@ -113,15 +120,32 @@ event_colour_index(const CalContext* context, const CalEvent& event)
 
 // An event's fill, its stripe and its text, from its calendar's colour
 // (model/CalColour.h); a selected event is filled with its stripe colour.
+// On the Desktop the fill is the calendar's own, translucent, and the text
+// is the desktop text where it stands out on it.
 void
 event_colours(int32 colourIndex, bool selected, rgb_color* fill,
-	rgb_color* stripe, rgb_color* text)
+	rgb_color* stripe, rgb_color* text, const rgb_color* desktopText = NULL)
 {
 	*stripe = CalCalendarStripeColour(colourIndex);
+	if (desktopText != NULL) {
+		*fill = CalCalendarFillColour(colourIndex);
+		*text = CalChipTextColour(*fill, *desktopText);
+		fill->alpha = kDesktopChipAlpha;
+		return;
+	}
 	*fill = selected ? *stripe : CalChipFillColour(
 		CalCalendarFillColour(colourIndex),
 		ui_color(B_DOCUMENT_BACKGROUND_COLOR));
 	*text = contrast_text(*fill);
+}
+
+
+// A desktop colour at a lower alpha (rules, dimmed text).
+rgb_color
+with_alpha(rgb_color colour, uint8 alpha)
+{
+	colour.alpha = alpha;
+	return colour;
 }
 
 
@@ -184,20 +208,28 @@ current_modifiers(BWindow* window)
 
 MonthView::MonthView(const char* name)
 	:
-	CalView(name),
-	fContext(NULL),
-	fListening(false),
-	fTicker(NULL),
-	fLayoutValid(false),
-	fLayoutFontSize(0),
-	fHasSelection(false),
-	fPressed(false),
-	fDragging(false),
-	fDragRefused(false),
-	fGhostValid(false),
-	fGhostDays(0)
+	CalView(name)
 {
-	fCursor = CalDate(1970, 1, 1);
+	_Init();
+	CalAddDragger(this);
+}
+
+
+MonthView::MonthView(BMessage* archive)
+	:
+	CalView(archive)
+{
+	_Init();
+	fHost = CalReplicantHost::Acquire();
+	if (fHost != NULL) {
+		// The context only: listening needs the window (AttachedToWindow).
+		fContext = fHost->Context();
+		SetTarget(fHost->Messenger());
+		CalDate today = _Today();
+		if (today.IsValid())
+			fCursor = today;
+	}
+	CalAddDragger(this);
 }
 
 
@@ -205,6 +237,33 @@ MonthView::~MonthView()
 {
 	_StopListening();
 	delete fTicker;
+	// Last: the host may be torn down here (its threads joined).
+	if (fHost != NULL)
+		CalReplicantHost::Release();
+}
+
+
+/*static*/ BArchivable*
+MonthView::Instantiate(BMessage* archive)
+{
+	if (!CalReplicantValid(archive, "MonthView"))
+		return NULL;
+	return new(std::nothrow) MonthView(archive);
+}
+
+
+status_t
+MonthView::Archive(BMessage* into, bool /*deep*/) const
+{
+	return CalReplicantArchive(this, into, CAL_VIEW_MONTH);
+}
+
+
+void
+MonthView::SetDesktopTextColour(rgb_color colour)
+{
+	fDesktopText = colour;
+	Invalidate();
 }
 
 
@@ -348,6 +407,13 @@ MonthView::AttachedToWindow()
 {
 	CalView::AttachedToWindow();
 	SetViewColor(B_TRANSPARENT_COLOR);
+	if (fStyle == CAL_STYLE_DESKTOP) {
+		CalSetTransparent(this);
+		fDesktopText = CalDesktopTextColour(this);
+		if (fHost != NULL)
+			fHost->ViewChanged(this);
+	}
+	CalPlaceDragger(this);
 	_StartListening();
 	delete fTicker;
 	BMessage tick(kMsgTick);
@@ -360,6 +426,8 @@ MonthView::AttachedToWindow()
 void
 MonthView::DetachedFromWindow()
 {
+	if (fHost != NULL)
+		fHost->ViewGone(this);
 	_StopListening();
 	delete fTicker;
 	fTicker = NULL;
@@ -375,9 +443,14 @@ MonthView::Draw(BRect updateRect)
 	CalDate today = _Today();
 	fShownToday = today;
 
+	bool desktop = fStyle == CAL_STYLE_DESKTOP;
 	SetDrawingMode(B_OP_COPY);
-	SetHighColor(ui_color(B_DOCUMENT_BACKGROUND_COLOR));
-	FillRect(updateRect);
+	if (desktop)
+		_DrawTitle(metrics);
+	else {
+		SetHighColor(ui_color(B_DOCUMENT_BACKGROUND_COLOR));
+		FillRect(updateRect);
+	}
 	_DrawHeader(metrics);
 
 	for (size_t i = 0; i < fLayout.cells.size(); i++) {
@@ -402,16 +475,18 @@ MonthView::Draw(BRect updateRect)
 		more.ReplaceFirst("%count%", count);
 		font.TruncateString(&more, B_TRUNCATE_END,
 			cell.moreFrame.Width() - 4);
-		SetHighColor(dimmed(ui_color(B_DOCUMENT_TEXT_COLOR)));
-		DrawString(more.String(), BPoint(cell.moreFrame.left + 4,
-			cell.moreFrame.top + floorf((cell.moreFrame.Height() + 1
-				- metrics.fontHeight) / 2) + metrics.ascent));
+		_Label(more.String(), BPoint(cell.moreFrame.left + 4,
+				cell.moreFrame.top + floorf((cell.moreFrame.Height() + 1
+					- metrics.fontHeight) / 2) + metrics.ascent),
+			desktop ? with_alpha(fDesktopText, kDesktopDimAlpha)
+				: dimmed(ui_color(B_DOCUMENT_TEXT_COLOR)));
 	}
 	SetDrawingMode(B_OP_COPY);
 
 	_DrawGhost();
 
-	int32 cursor = fLayout.CellIndex(fCursor);
+	// A replicant has no cursor to show.
+	int32 cursor = desktop ? -1 : fLayout.CellIndex(fCursor);
 	if (cursor >= 0) {
 		BRect frame = fLayout.cells[cursor].frame;
 		SetHighColor(IsFocus() ? ui_color(B_KEYBOARD_NAVIGATION_COLOR)
@@ -433,6 +508,14 @@ MonthView::FrameResized(float width, float height)
 
 
 void
+MonthView::DoLayout()
+{
+	CalView::DoLayout();
+	CalPlaceDragger(this);
+}
+
+
+void
 MonthView::MakeFocus(bool focus)
 {
 	CalView::MakeFocus(focus);
@@ -443,6 +526,10 @@ MonthView::MakeFocus(bool focus)
 void
 MonthView::MouseDown(BPoint where)
 {
+	if (fStyle == CAL_STYLE_DESKTOP) {
+		_DesktopClick(where);
+		return;
+	}
 	MakeFocus(true);
 	int32 clicks = 1;
 	int32 buttons = B_PRIMARY_MOUSE_BUTTON;
@@ -635,8 +722,23 @@ MonthView::MessageReceived(BMessage* message)
 			_Reload();
 			break;
 		case kMsgTick:
-			if (_Today() != fShownToday)
+			if (fStyle == CAL_STYLE_DESKTOP)
+				_FollowToday();
+			else if (_Today() != fShownToday)
 				Invalidate();
+			break;
+		case B_WORKSPACE_ACTIVATED:
+			// Tracker forwards it after a new desktop background.
+			if (fStyle == CAL_STYLE_DESKTOP)
+				SetDesktopTextColour(CalDesktopTextColour(this));
+			CalView::MessageReceived(message);
+			break;
+		case B_ABOUT_REQUESTED:
+			// A replicant's host shows it, off Tracker's thread.
+			if (fTarget.IsValid())
+				fTarget.SendMessage(message, (BHandler*)NULL, 0);
+			else
+				CalShowAbout();
 			break;
 		default:
 			CalView::MessageReceived(message);
@@ -668,6 +770,108 @@ MonthView::PreferredSize()
 
 
 // #pragma mark - private
+
+
+void
+MonthView::_Init()
+{
+	fContext = NULL;
+	fHost = NULL;
+	fDesktopText = ui_color(B_PANEL_TEXT_COLOR);
+	fCursor = CalDate(1970, 1, 1);
+	fListening = false;
+	fTicker = NULL;
+	fLayoutValid = false;
+	fLayoutFontSize = 0;
+	fHasSelection = false;
+	fPressed = false;
+	fDragging = false;
+	fDragRefused = false;
+	fGhostValid = false;
+	fGhostDays = 0;
+}
+
+
+// Desktop style: every click opens the Calendar (section 2 of
+// replicants.md); nothing is selected or moved here.
+void
+MonthView::_DesktopClick(BPoint where)
+{
+	int32 buttons = B_PRIMARY_MOUSE_BUTTON;
+	if (Window() != NULL && Window()->CurrentMessage() != NULL)
+		Window()->CurrentMessage()->FindInt32("buttons", &buttons);
+	if ((buttons & B_PRIMARY_MOUSE_BUTTON) == 0)
+		return;
+	_EnsureLayout();
+	if (where.y < Bounds().top + _Metrics().titleHeight) {
+		_PostShowDate(fCursor, CAL_VIEW_MONTH);
+		return;
+	}
+	CalMonthHit hit = CalHitTestMonth(fLayout, where);
+	switch (hit.kind) {
+		case CAL_MONTH_HIT_ITEM:
+			if (hit.event >= 0 && hit.event < (int32)fEvents.size())
+				_PostKey(kCalMsgOpenEvent, fEvents[hit.event].Key());
+			break;
+		case CAL_MONTH_HIT_MORE:
+		case CAL_MONTH_HIT_CELL:
+			_PostShowDate(hit.date, CAL_VIEW_DAY);
+			break;
+		case CAL_MONTH_HIT_NONE:
+			break;
+	}
+}
+
+
+// Desktop style, every minute: the current month (and its events again,
+// which also makes good a notification the store dropped).
+void
+MonthView::_FollowToday()
+{
+	CalDate today = _Today();
+	if (today.IsValid() && today != fCursor) {
+		SetCursor(today);
+		if (fHost != NULL)
+			fHost->ViewChanged(this);
+	}
+	_Reload();
+}
+
+
+// Text that is not on a chip: as it is in the window, with the Desktop's
+// halo in desktop style.
+void
+MonthView::_Label(const char* text, BPoint where, rgb_color colour)
+{
+	if (fStyle == CAL_STYLE_DESKTOP) {
+		CalDrawLabel(this, text, where, colour);
+		return;
+	}
+	SetHighColor(colour);
+	SetDrawingMode(B_OP_OVER);
+	DrawString(text, where);
+	SetDrawingMode(B_OP_COPY);
+}
+
+
+void
+MonthView::_DrawTitle(const Metrics& metrics)
+{
+	if (fContext == NULL || fContext->locale == NULL)
+		return;
+	BFont plain;
+	GetFont(&plain);
+	BFont bold(plain);
+	bold.SetFace(B_BOLD_FACE);
+	SetFont(&bold, B_FONT_FACE);
+	BString title = CalPeriodTitle(*fContext->locale, CAL_PERIOD_MONTH,
+		fCursor);
+	bold.TruncateString(&title, B_TRUNCATE_END, Bounds().Width() - 8);
+	_Label(title.String(), BPoint(Bounds().left + 4, Bounds().top
+		+ floorf((metrics.titleHeight - metrics.fontHeight) / 2)
+		+ metrics.ascent), fDesktopText);
+	SetFont(&plain, B_FONT_FACE);
+}
 
 
 void
@@ -748,6 +952,8 @@ MonthView::_Metrics() const
 	metrics.fontHeight = ceilf(height.ascent + height.descent
 		+ height.leading);
 	metrics.ascent = ceilf(height.ascent);
+	metrics.titleHeight = fStyle == CAL_STYLE_DESKTOP
+		? CalReplicantTitleHeight(metrics.fontHeight) : 0;
 	metrics.headerHeight = ceilf(metrics.fontHeight * 1.4f);
 	metrics.numberHeight = ceilf(metrics.fontHeight * 1.3f);
 	metrics.rowHeight = metrics.fontHeight + 3;
@@ -771,8 +977,8 @@ MonthView::_EnsureLayout() const
 	input.month = fCursor.month;
 	input.firstWeekday = fContext != NULL && fContext->locale != NULL
 		? fContext->locale->FirstWeekday() : 0;
-	input.frame.Set(bounds.left, bounds.top + metrics.headerHeight,
-		bounds.right, bounds.bottom);
+	input.frame.Set(bounds.left, bounds.top + metrics.titleHeight
+		+ metrics.headerHeight, bounds.right, bounds.bottom);
 	if (input.frame.bottom < input.frame.top)
 		input.frame.bottom = input.frame.top;
 	if (input.frame.right < input.frame.left)
@@ -820,7 +1026,10 @@ MonthView::_IsSelected(const CalEvent& event) const
 void
 MonthView::_Post(BMessage* message)
 {
-	if (Window() != NULL)
+	// Never wait on the target: a replicant runs on Tracker's thread.
+	if (fTarget.IsValid())
+		fTarget.SendMessage(message, (BHandler*)NULL, 0);
+	else if (Window() != NULL)
 		Window()->PostMessage(message);
 }
 
@@ -970,22 +1179,28 @@ void
 MonthView::_DrawHeader(const Metrics& metrics)
 {
 	BRect bounds = Bounds();
-	BRect header(bounds.left, bounds.top, bounds.right,
-		bounds.top + metrics.headerHeight - 1);
+	BRect header(bounds.left, bounds.top + metrics.titleHeight, bounds.right,
+		bounds.top + metrics.titleHeight + metrics.headerHeight - 1);
+	bool desktop = fStyle == CAL_STYLE_DESKTOP;
 	rgb_color panel = ui_color(B_PANEL_BACKGROUND_COLOR);
-	SetHighColor(panel);
-	FillRect(header);
-	SetHighColor(tint_color(panel, B_DARKEN_2_TINT));
+	if (desktop) {
+		CalSetAlphaMode(this);
+		SetHighColor(with_alpha(fDesktopText, kDesktopRuleAlpha));
+	} else {
+		SetHighColor(panel);
+		FillRect(header);
+		SetHighColor(tint_color(panel, B_DARKEN_2_TINT));
+	}
 	StrokeLine(BPoint(header.left, header.bottom),
 		BPoint(header.right, header.bottom));
+	SetDrawingMode(B_OP_COPY);
 	if (fContext == NULL || fContext->locale == NULL
 		|| fLayout.cells.size() < 7)
 		return;
 
 	BFont font;
 	GetFont(&font);
-	SetHighColor(ui_color(B_PANEL_TEXT_COLOR));
-	SetDrawingMode(B_OP_OVER);
+	rgb_color text = desktop ? fDesktopText : ui_color(B_PANEL_TEXT_COLOR);
 	int32 firstWeekday = fContext->locale->FirstWeekday();
 	float baseline = header.top + floorf((metrics.headerHeight
 		- metrics.fontHeight) / 2) + metrics.ascent;
@@ -995,10 +1210,9 @@ MonthView::_DrawHeader(const Metrics& metrics)
 			(firstWeekday + column) % 7, CAL_NAME_ABBREVIATED);
 		font.TruncateString(&name, B_TRUNCATE_END, cell.Width() - 2);
 		float width = font.StringWidth(name.String());
-		DrawString(name.String(), BPoint(floorf((cell.left + cell.right + 1
-			- width) / 2), baseline));
+		_Label(name.String(), BPoint(floorf((cell.left + cell.right + 1
+			- width) / 2), baseline), text);
 	}
-	SetDrawingMode(B_OP_COPY);
 }
 
 
@@ -1006,16 +1220,23 @@ void
 MonthView::_DrawCell(const CalMonthCell& cell, const CalDate& today,
 	const Metrics& metrics)
 {
+	bool desktop = fStyle == CAL_STYLE_DESKTOP;
 	rgb_color background = ui_color(B_DOCUMENT_BACKGROUND_COLOR);
-	rgb_color text = ui_color(B_DOCUMENT_TEXT_COLOR);
-	SetHighColor(cell.inMonth ? background
-		: shade(background, B_DARKEN_1_TINT));
-	FillRect(cell.frame);
-	SetHighColor(shade(background, B_DARKEN_2_TINT));
+	rgb_color text = desktop ? fDesktopText : ui_color(B_DOCUMENT_TEXT_COLOR);
+	if (desktop) {
+		CalSetAlphaMode(this);
+		SetHighColor(with_alpha(fDesktopText, kDesktopRuleAlpha));
+	} else {
+		SetHighColor(cell.inMonth ? background
+			: shade(background, B_DARKEN_1_TINT));
+		FillRect(cell.frame);
+		SetHighColor(shade(background, B_DARKEN_2_TINT));
+	}
 	StrokeLine(BPoint(cell.frame.right, cell.frame.top),
 		BPoint(cell.frame.right, cell.frame.bottom));
 	StrokeLine(BPoint(cell.frame.left, cell.frame.bottom),
 		BPoint(cell.frame.right, cell.frame.bottom));
+	SetDrawingMode(B_OP_COPY);
 
 	BString number;
 	number << cell.date.day;
@@ -1032,13 +1253,16 @@ MonthView::_DrawCell(const CalMonthCell& cell, const CalDate& today,
 			cell.frame.top + metrics.numberHeight / 2);
 		SetHighColor(highlight);
 		FillEllipse(centre, radius, radius);
-		text = contrast_text(highlight);
-	} else if (!cell.inMonth)
-		text = dimmed(text);
-	SetHighColor(text);
-	SetDrawingMode(B_OP_OVER);
-	DrawString(number.String(), BPoint(left, baseline));
-	SetDrawingMode(B_OP_COPY);
+		// On the opaque circle: no halo.
+		SetHighColor(contrast_text(highlight));
+		SetDrawingMode(B_OP_OVER);
+		DrawString(number.String(), BPoint(left, baseline));
+		SetDrawingMode(B_OP_COPY);
+		return;
+	}
+	if (!cell.inMonth)
+		text = desktop ? with_alpha(text, kDesktopDimAlpha) : dimmed(text);
+	_Label(number.String(), BPoint(left, baseline), text);
 }
 
 
@@ -1048,13 +1272,14 @@ MonthView::_DrawItem(const CalMonthItem& item, const Metrics& metrics)
 	if (item.event < 0 || item.event >= (int32)fEvents.size())
 		return;
 	const CalEvent& event = fEvents[item.event];
-	bool selected = _IsSelected(event);
+	bool desktop = fStyle == CAL_STYLE_DESKTOP;
+	bool selected = !desktop && _IsSelected(event);
 	bool bar = item.kind == CAL_MONTH_BAR;
 	rgb_color fill;
 	rgb_color stripe;
 	rgb_color text;
 	event_colours(event_colour_index(fContext, event), selected, &fill,
-		&stripe, &text);
+		&stripe, &text, desktop ? &fDesktopText : NULL);
 
 	BRect frame = item.frame;
 	float middle = floorf((frame.top + frame.bottom) / 2);
@@ -1062,7 +1287,23 @@ MonthView::_DrawItem(const CalMonthItem& item, const Metrics& metrics)
 	float left = frame.left + 3;
 	float right = frame.right - 2;
 
-	if (bar || selected) {
+	if (bar && desktop) {
+		// One translucent fill: overlapping shapes would blend twice.
+		// shortcut: a bar that continues has square ends on the Desktop.
+		CalSetAlphaMode(this);
+		SetHighColor(fill);
+		if (item.startsBefore || item.endsAfter)
+			FillRect(frame);
+		else
+			FillRoundRect(frame, kRadius, kRadius);
+		SetDrawingMode(B_OP_COPY);
+		if (event.status == "TENTATIVE") {
+			SetDrawingMode(B_OP_OVER);
+			SetHighColor(stripe);
+			FillRect(frame, kHatch);
+			SetDrawingMode(B_OP_COPY);
+		}
+	} else if (bar || selected) {
 		SetHighColor(fill);
 		FillRoundRect(frame, kRadius, kRadius);
 		if (bar && item.startsBefore) {
@@ -1107,10 +1348,10 @@ MonthView::_DrawItem(const CalMonthItem& item, const Metrics& metrics)
 				+ diameter - 1));
 		left = frame.left + 2 + diameter + 3;
 		if (!selected)
-			text = ui_color(B_DOCUMENT_TEXT_COLOR);
+			text = desktop ? fDesktopText : ui_color(B_DOCUMENT_TEXT_COLOR);
 	}
 	if (event.IsCancelled())
-		text = dimmed(text);
+		text = desktop ? with_alpha(text, kDesktopDimAlpha) : dimmed(text);
 
 	_DrawMarks(event, frame, text, &right);
 
@@ -1130,11 +1371,16 @@ MonthView::_DrawItem(const CalMonthItem& item, const Metrics& metrics)
 	font.TruncateString(&line, B_TRUNCATE_END, right - left);
 	float baseline = frame.top + floorf((frame.Height() + 1
 		- metrics.fontHeight) / 2) + metrics.ascent;
-	SetHighColor(text);
-	SetDrawingMode(B_OP_OVER);
-	DrawString(line.String(), BPoint(left, baseline));
-	SetDrawingMode(B_OP_COPY);
+	if (desktop && !bar)
+		_Label(line.String(), BPoint(left, baseline), text);
+	else {
+		SetHighColor(text);
+		SetDrawingMode(B_OP_OVER);
+		DrawString(line.String(), BPoint(left, baseline));
+		SetDrawingMode(B_OP_COPY);
+	}
 	if (event.IsCancelled()) {
+		SetHighColor(text);
 		float width = font.StringWidth(line.String());
 		StrokeLine(BPoint(left, middle), BPoint(left + width, middle));
 	}

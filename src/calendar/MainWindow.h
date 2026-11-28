@@ -47,7 +47,8 @@
 // Settings. The frame, the view, the sidebar's visibility and width, the
 // unticked calendars and the colours are read from the context's
 // CalSettings when the window is built and written back, and saved to its
-// directory, when it closes.
+// directory, when it closes and after every tick and colour change (the
+// Desktop replicants read the file, docs/design/replicants.md D6).
 //
 // Search (CA-10, section 3.6). The field kUiMainToolbarSearch ("Search:";
 // Alt+F focuses it) runs a search on Return over the enabled calendars, on

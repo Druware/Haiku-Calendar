@@ -14,6 +14,9 @@
 #   make RELEASE=1 check-release-clean
 #                              release build contains no dev-only code
 #   make check-provenance      tools/check-provenance.sh
+#   make check-exports         tools/check-exports.sh: the Calendar exports
+#                              the replicants' Instantiate functions; part
+#                              of test
 #   make test-package          on Haiku: tests/packaging/package-check.sh and
 #                              scripts-check.sh; part of test; never installs
 #                              a package
@@ -42,12 +45,15 @@ SUBMAKE = $(MAKE) TOP=$(TOP) BUILD_DIR=$(BUILD_DIR) RELEASE=$(RELEASE)
 APP_DIRS := src/event src/calendar src/sync src/addons/sources/ical
 
 .PHONY: all gen lib apps test test-package catkeys check-release-clean \
-	check-provenance package clean FORCE
+	check-provenance check-exports package clean FORCE
 
 all: check-provenance lib apps
 
 check-provenance:
 	@$(TOP)/tools/check-provenance.sh $(TOP)
+
+check-exports: apps
+	@$(TOP)/tools/check-exports.sh $(BIN_DIR)/Calendar
 
 # Generated <HaikuCalendar/BuildConfig.h> (standalone-calendar.md 3.1).
 # Rewritten only when its content changes, so it does not force rebuilds.
@@ -102,6 +108,8 @@ apps: lib
 test: all
 	@status=0; \
 	$(SUBMAKE) -C $(TOP)/tests run || status=1; \
+	echo "=== check-exports.sh"; \
+	$(TOP)/tools/check-exports.sh $(BIN_DIR)/Calendar || status=1; \
 	echo "=== package-check.sh"; \
 	$(PACKAGE_CHECK) || status=1; \
 	echo "=== scripts-check.sh"; \

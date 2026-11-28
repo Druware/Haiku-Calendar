@@ -1035,6 +1035,8 @@ MainWindow::_Toggled(const char* key, bool enabled)
 	}
 	_UpdateHidden();
 	_UpdateStatus();
+	// The replicants read the file (docs/design/replicants.md D6).
+	_SaveSettings();
 }
 
 
@@ -1054,6 +1056,7 @@ MainWindow::_ShowOnly(const char* key)
 	}
 	_UpdateHidden();
 	_UpdateStatus();
+	_SaveSettings();
 }
 
 
@@ -1070,6 +1073,7 @@ MainWindow::_Colour(const char* key, int32 colourIndex)
 			fContext.settings->SetColourIndex(key, colourIndex);
 	}
 	_ReloadColours();
+	_SaveSettings();
 }
 
 

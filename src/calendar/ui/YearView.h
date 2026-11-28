@@ -22,6 +22,14 @@
 // week. There is no dragging. Requests are messages posted to the window
 // (ViewInterface.h); the view writes nothing. Colours come from ui_color()
 // and tint_color() only.
+//
+// As a replicant (docs/design/replicants.md; the archive constructor,
+// desktop style) it shows the current year under a title row, over the
+// Desktop: no background of its own, the desktop's text colour with a
+// halo. It draws from the team's CalReplicantHost and moves on to the next
+// year by itself. A click on a day asks the Calendar to show that day in
+// the day view, on a month name that month, on the title the year. A 7 by
+// 7 BDragger sits in the bottom right corner in both styles.
 
 
 #include <Messenger.h>
@@ -32,12 +40,26 @@
 
 
 class BMessageRunner;
+class CalReplicantHost;
 
 
 class YearView : public CalView {
 public:
 								YearView(const char* name);
+	// A replicant (desktop style) from an archive of Archive().
+								YearView(BMessage* archive);
 	virtual						~YearView();
+
+	// NULL for an archive that is not a YearView's or is of a newer
+	// cal:version.
+	static	BArchivable*		Instantiate(BMessage* archive);
+	// Shallow whatever deep says, sized as a replicant (ui/CalReplicant.h).
+	virtual	status_t			Archive(BMessage* into,
+									bool deep = true) const;
+
+	// The text colour of the desktop style (the Desktop's label colour,
+	// read at attach and on B_WORKSPACE_ACTIVATED; tests set it).
+			void				SetDesktopTextColour(rgb_color colour);
 
 	// CalView
 	virtual	void				SetContext(CalContext* context);
@@ -63,6 +85,7 @@ public:
 	virtual	void				DetachedFromWindow();
 	virtual	void				Draw(BRect updateRect);
 	virtual	void				FrameResized(float width, float height);
+	virtual	void				DoLayout();
 	virtual	void				MakeFocus(bool focus = true);
 	virtual	void				MouseDown(BPoint where);
 	virtual	void				KeyDown(const char* bytes, int32 numBytes);
@@ -71,6 +94,16 @@ public:
 	virtual	BSize				PreferredSize();
 
 private:
+			void				_Init();
+			float				_TitleHeight() const;
+			void				_DesktopClick(BPoint where);
+			void				_FollowToday();
+			void				_Label(const char* text, BPoint where,
+									rgb_color colour);
+			void				_LabelCentred(const BFont& font,
+									BString text, BRect frame,
+									float fontHeight, float ascent,
+									rgb_color colour);
 			void				_StartListening();
 			void				_StopListening();
 			void				_Reload();
@@ -85,6 +118,8 @@ private:
 									float fontHeight, float ascent);
 
 			CalContext*			fContext;
+			CalReplicantHost*	fHost;			// desktop style only
+			rgb_color			fDesktopText;
 			CalDate				fCursor;
 			bool				fListening;
 			BMessenger			fListener;

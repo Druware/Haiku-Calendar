@@ -49,6 +49,12 @@
 // Calendar for calendar files" and gives the type back. Nothing else
 // changes the MIME database: not the build, not a start, not a test.
 //
+// From other teams (a replicant, docs/design/replicants.md 3.5, through
+// BRoster::Launch): kCalMsgShowDate brings the main window forward at that
+// date and view, kCalMsgOpenEvent opens the event's window as above. Both
+// wait when they arrive before the application is set up (the message of
+// a Launch that starts the application comes before B_READY_TO_RUN).
+//
 // At start, when subscriptions.settings lists a subscription, the sync
 // server is started if it is not running (CalSyncClient::EnsureRunning,
 // standalone-calendar.md 6.2); --sync names its signature.
@@ -245,6 +251,7 @@ private:
 			BMessenger			fWindow;
 			bool				fReady;			// set up: files open at once
 			std::vector<entry_ref> fPendingFiles;
+			std::vector<BMessage> fPendingRequests;
 			CalSystemMimeDatabase fMime;
 #ifdef CAL_DEV_BUILD
 			SettingsTestHook*	fHook;

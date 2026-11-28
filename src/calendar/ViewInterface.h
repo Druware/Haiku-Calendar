@@ -18,6 +18,7 @@
 // with that window locked.
 
 
+#include <Messenger.h>
 #include <String.h>
 #include <SupportDefs.h>
 #include <View.h>
@@ -49,6 +50,17 @@ enum CalViewKind {
 	CAL_VIEW_WEEK,
 	CAL_VIEW_MONTH,
 	CAL_VIEW_YEAR
+};
+
+
+// How a view draws (docs/design/replicants.md section 4.2). The window
+// style is the Calendar's own; the desktop style is a replicant's: no
+// opaque background, translucent chips, text in the desktop's colour with
+// a halo, and every click a request to open the Calendar. Set by the
+// archive constructor only.
+enum CalViewStyle {
+	CAL_STYLE_WINDOW = 0,
+	CAL_STYLE_DESKTOP
 };
 
 
@@ -92,9 +104,25 @@ public:
 								CalView(const char* name)
 									:
 									BView(name, B_WILL_DRAW | B_NAVIGABLE
-										| B_FRAME_EVENTS)
+										| B_FRAME_EVENTS),
+									fStyle(CAL_STYLE_WINDOW)
 								{
 								}
+	// A replicant: the view of a shallow archive, in desktop style.
+								CalView(BMessage* archive)
+									:
+									BView(archive),
+									fStyle(CAL_STYLE_DESKTOP)
+								{
+									SetFlags(Flags() & ~B_NAVIGABLE);
+								}
+
+			CalViewStyle		Style() const { return fStyle; }
+	// Where the requests go; an invalid messenger (the default) means the
+	// window.
+			void				SetTarget(const BMessenger& target)
+									{ fTarget = target; }
+			const BMessenger&	Target() const { return fTarget; }
 
 	// Store, zone, locale, clock and source model; set once, before the
 	// view is shown.
@@ -109,6 +137,10 @@ public:
 	// One row per drawn event, "event <uid> <local start> <local end> x y
 	// w h", for the tests and the test hook.
 	virtual	BString				DescribeForTest() const = 0;
+
+protected:
+			CalViewStyle		fStyle;
+			BMessenger			fTarget;
 };
 
 

@@ -800,6 +800,10 @@ TEST(MainWindowSidebarTicksHideWithoutAQuery)
 	CalSource source;
 	CHECK(rig.sources->FindSource("Home/Family", &source));
 	CHECK(!source.enabled);
+	// Saved at once, for the Desktop replicants (replicants.md D6).
+	CalSettings saved;
+	CHECK_STATUS(saved.Load(rig.settingsDir.c_str()), B_OK);
+	CHECK(!saved.IsEnabled("Home/Family"));
 
 	// Show only Family: Team goes, Family comes back.
 	CHECK(rig.Locked([&]() {
@@ -849,6 +853,10 @@ TEST(MainWindowSidebarColoursAndNewCalendars)
 	CHECK(sync(rig));
 	CHECK(rig.settings.HasColourOverride("Work/Team"));
 	CHECK_EQ(rig.settings.ColourIndex("Work/Team"), 3);
+	// Saved at once, for the Desktop replicants (replicants.md D6).
+	CalSettings saved;
+	CHECK_STATUS(saved.Load(rig.settingsDir.c_str()), B_OK);
+	CHECK_EQ(saved.ColourIndex("Work/Team"), 3);
 	CalSource source;
 	CHECK(rig.sources->FindSource("Work/Team", &source));
 	CHECK_EQ(source.colourIndex, 3);

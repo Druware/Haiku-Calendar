@@ -18,11 +18,13 @@
 #include <ScrollBar.h>
 #include <Window.h>
 
+#include "../CalReplicantHost.h"
 #include "../layout/HitTest.h"
 #include "../model/CalClock.h"
 #include "../model/CalColour.h"
 #include "../model/CalEventStore.h"
 #include "../model/CalLocale.h"
+#include "CalReplicant.h"
 
 
 namespace {
@@ -36,6 +38,8 @@ enum {
 const bigtime_t kTickInterval = 60000000;
 // The second click of a double click must be this close to the first.
 const float kClickSlop = 4;
+// Desktop style: the alpha of dimmed text.
+const uint8 kDesktopDimAlpha = 0x99;
 
 
 rgb_color
@@ -73,15 +77,29 @@ frame_text(const BRect& frame)
 }
 
 
-void
-draw_centred(BView* view, const BFont& font, BString text, BRect frame,
-	float fontHeight, float ascent)
+// Where text of font goes to be centred in frame (truncated to fit).
+BPoint
+centred(const BFont& font, BString* text, BRect frame, float fontHeight,
+	float ascent)
 {
-	font.TruncateString(&text, B_TRUNCATE_END, frame.Width() + 1);
-	float width = font.StringWidth(text.String());
-	view->DrawString(text.String(), BPoint(
-		floorf((frame.left + frame.right + 1 - width) / 2),
-		frame.top + floorf((frame.Height() + 1 - fontHeight) / 2) + ascent));
+	font.TruncateString(text, B_TRUNCATE_END, frame.Width() + 1);
+	float width = font.StringWidth(text->String());
+	return BPoint(floorf((frame.left + frame.right + 1 - width) / 2),
+		frame.top + floorf((frame.Height() + 1 - fontHeight) / 2) + ascent);
+}
+
+
+void
+offset_frames(CalMiniMonthLayout* month, float dy)
+{
+	month->frame.OffsetBy(0, dy);
+	month->titleFrame.OffsetBy(0, dy);
+	month->previousFrame.OffsetBy(0, dy);
+	month->nextFrame.OffsetBy(0, dy);
+	for (int32 i = 0; i < 7; i++)
+		month->weekdayFrames[i].OffsetBy(0, dy);
+	for (int32 i = 0; i < kCalMiniMonthWeeks * 7; i++)
+		month->cells[i].frame.OffsetBy(0, dy);
 }
 
 
@@ -90,15 +108,28 @@ draw_centred(BView* view, const BFont& font, BString text, BRect frame,
 
 YearView::YearView(const char* name)
 	:
-	CalView(name),
-	fContext(NULL),
-	fListening(false),
-	fTicker(NULL),
-	fLayoutValid(false),
-	fLayoutWidth(-1),
-	fLayoutFontSize(0)
+	CalView(name)
 {
-	fCursor = CalDate(1970, 1, 1);
+	_Init();
+	CalAddDragger(this);
+}
+
+
+YearView::YearView(BMessage* archive)
+	:
+	CalView(archive)
+{
+	_Init();
+	fHost = CalReplicantHost::Acquire();
+	if (fHost != NULL) {
+		// The context only: listening needs the window (AttachedToWindow).
+		fContext = fHost->Context();
+		SetTarget(fHost->Messenger());
+		CalDate today = _Today();
+		if (today.IsValid())
+			fCursor = today;
+	}
+	CalAddDragger(this);
 }
 
 
@@ -106,6 +137,33 @@ YearView::~YearView()
 {
 	_StopListening();
 	delete fTicker;
+	// Last: the host may be torn down here (its threads joined).
+	if (fHost != NULL)
+		CalReplicantHost::Release();
+}
+
+
+/*static*/ BArchivable*
+YearView::Instantiate(BMessage* archive)
+{
+	if (!CalReplicantValid(archive, "YearView"))
+		return NULL;
+	return new(std::nothrow) YearView(archive);
+}
+
+
+status_t
+YearView::Archive(BMessage* into, bool /*deep*/) const
+{
+	return CalReplicantArchive(this, into, CAL_VIEW_YEAR);
+}
+
+
+void
+YearView::SetDesktopTextColour(rgb_color colour)
+{
+	fDesktopText = colour;
+	Invalidate();
 }
 
 
@@ -209,6 +267,13 @@ YearView::AttachedToWindow()
 {
 	CalView::AttachedToWindow();
 	SetViewColor(B_TRANSPARENT_COLOR);
+	if (fStyle == CAL_STYLE_DESKTOP) {
+		CalSetTransparent(this);
+		fDesktopText = CalDesktopTextColour(this);
+		if (fHost != NULL)
+			fHost->ViewChanged(this);
+	}
+	CalPlaceDragger(this);
 	_StartListening();
 	delete fTicker;
 	BMessage tick(kMsgTick);
@@ -221,6 +286,8 @@ YearView::AttachedToWindow()
 void
 YearView::DetachedFromWindow()
 {
+	if (fHost != NULL)
+		fHost->ViewGone(this);
 	_StopListening();
 	delete fTicker;
 	fTicker = NULL;
@@ -237,8 +304,25 @@ YearView::Draw(BRect updateRect)
 	float fontHeight = _FontHeight(&ascent);
 
 	SetDrawingMode(B_OP_COPY);
-	SetHighColor(ui_color(B_DOCUMENT_BACKGROUND_COLOR));
-	FillRect(updateRect);
+	if (fStyle == CAL_STYLE_DESKTOP) {
+		if (fContext != NULL && fContext->locale != NULL) {
+			BFont plain;
+			GetFont(&plain);
+			BFont bold(plain);
+			bold.SetFace(B_BOLD_FACE);
+			SetFont(&bold, B_FONT_FACE);
+			BString title = CalPeriodTitle(*fContext->locale,
+				CAL_PERIOD_YEAR, fCursor);
+			float titleHeight = _TitleHeight();
+			_Label(title.String(), BPoint(Bounds().left + fLayout.gap,
+				floorf((titleHeight - fontHeight) / 2) + ascent),
+				fDesktopText);
+			SetFont(&plain, B_FONT_FACE);
+		}
+	} else {
+		SetHighColor(ui_color(B_DOCUMENT_BACKGROUND_COLOR));
+		FillRect(updateRect);
+	}
 	for (int32 i = 0; i < 12; i++) {
 		if (fLayout.months[i].frame.Intersects(updateRect))
 			_DrawMonth(fLayout.months[i], fontHeight, ascent);
@@ -256,6 +340,14 @@ YearView::FrameResized(float width, float height)
 
 
 void
+YearView::DoLayout()
+{
+	CalView::DoLayout();
+	CalPlaceDragger(this);
+}
+
+
+void
 YearView::MakeFocus(bool focus)
 {
 	CalView::MakeFocus(focus);
@@ -266,6 +358,10 @@ YearView::MakeFocus(bool focus)
 void
 YearView::MouseDown(BPoint where)
 {
+	if (fStyle == CAL_STYLE_DESKTOP) {
+		_DesktopClick(where);
+		return;
+	}
 	MakeFocus(true);
 	int32 clicks = 1;
 	int32 buttons = B_PRIMARY_MOUSE_BUTTON;
@@ -338,8 +434,23 @@ YearView::MessageReceived(BMessage* message)
 			_Reload();
 			break;
 		case kMsgTick:
-			if (_Today() != fShownToday)
+			if (fStyle == CAL_STYLE_DESKTOP)
+				_FollowToday();
+			else if (_Today() != fShownToday)
 				Invalidate();
+			break;
+		case B_WORKSPACE_ACTIVATED:
+			// Tracker forwards it after a new desktop background.
+			if (fStyle == CAL_STYLE_DESKTOP)
+				SetDesktopTextColour(CalDesktopTextColour(this));
+			CalView::MessageReceived(message);
+			break;
+		case B_ABOUT_REQUESTED:
+			// A replicant's host shows it, off Tracker's thread.
+			if (fTarget.IsValid())
+				fTarget.SendMessage(message, (BHandler*)NULL, 0);
+			else
+				CalShowAbout();
 			break;
 		default:
 			CalView::MessageReceived(message);
@@ -372,6 +483,91 @@ YearView::PreferredSize()
 
 
 // #pragma mark - private
+
+
+void
+YearView::_Init()
+{
+	fContext = NULL;
+	fHost = NULL;
+	fDesktopText = ui_color(B_PANEL_TEXT_COLOR);
+	fCursor = CalDate(1970, 1, 1);
+	fListening = false;
+	fTicker = NULL;
+	fLayoutValid = false;
+	fLayoutWidth = -1;
+	fLayoutFontSize = 0;
+}
+
+
+// The year's title row of the desktop style; none in the window.
+float
+YearView::_TitleHeight() const
+{
+	return fStyle == CAL_STYLE_DESKTOP
+		? CalReplicantTitleHeight(_FontHeight()) : 0;
+}
+
+
+// Desktop style: every click opens the Calendar (section 2 of
+// replicants.md).
+void
+YearView::_DesktopClick(BPoint where)
+{
+	int32 buttons = B_PRIMARY_MOUSE_BUTTON;
+	if (Window() != NULL && Window()->CurrentMessage() != NULL)
+		Window()->CurrentMessage()->FindInt32("buttons", &buttons);
+	if ((buttons & B_PRIMARY_MOUSE_BUTTON) == 0)
+		return;
+	_EnsureLayout();
+	if (where.y < _TitleHeight()) {
+		_PostShowDate(fCursor, CAL_VIEW_YEAR);
+		return;
+	}
+	CalYearHit hit = CalHitTestYear(fLayout, where);
+	if (hit.kind == CAL_MINI_HIT_DAY)
+		_PostShowDate(hit.date, CAL_VIEW_DAY);
+	else if (hit.kind == CAL_MINI_HIT_TITLE)
+		_PostShowDate(CalDate(fLayout.year, hit.month, 1), CAL_VIEW_MONTH);
+}
+
+
+// Desktop style, every minute: the current year (and its events again,
+// which also makes good a notification the store dropped).
+void
+YearView::_FollowToday()
+{
+	CalDate today = _Today();
+	if (today.IsValid() && today != fCursor) {
+		SetCursor(today);
+		if (fHost != NULL)
+			fHost->ViewChanged(this);
+	}
+	_Reload();
+}
+
+
+// Text that is not on a mark: as it is in the window, with the Desktop's
+// halo in desktop style.
+void
+YearView::_Label(const char* text, BPoint where, rgb_color colour)
+{
+	if (fStyle == CAL_STYLE_DESKTOP) {
+		CalDrawLabel(this, text, where, colour);
+		return;
+	}
+	SetHighColor(colour);
+	DrawString(text, where);
+}
+
+
+void
+YearView::_LabelCentred(const BFont& font, BString text, BRect frame,
+	float fontHeight, float ascent, rgb_color colour)
+{
+	BPoint where = centred(font, &text, frame, fontHeight, ascent);
+	_Label(text.String(), where, colour);
+}
 
 
 void
@@ -449,6 +645,12 @@ YearView::_EnsureLayout() const
 	input.today = today;
 	input.eventDays = &fEventDays;
 	CalLayoutYear(input, &fLayout);
+	float titleHeight = _TitleHeight();
+	if (titleHeight > 0) {
+		for (int32 i = 0; i < 12; i++)
+			offset_frames(&fLayout.months[i], titleHeight);
+		fLayout.height += titleHeight;
+	}
 
 	fLayoutValid = true;
 	fLayoutWidth = width;
@@ -486,14 +688,16 @@ YearView::_Today() const
 void
 YearView::_PostShowDate(const CalDate& date, int32 view)
 {
-	if (Window() == NULL)
-		return;
 	BMessage message(kCalMsgShowDate);
 	message.AddInt32(kCalFieldYear, date.year);
 	message.AddInt32(kCalFieldMonth, date.month);
 	message.AddInt32(kCalFieldDay, date.day);
 	message.AddInt32(kCalFieldView, view);
-	Window()->PostMessage(&message);
+	// Never wait on the target: a replicant runs on Tracker's thread.
+	if (fTarget.IsValid())
+		fTarget.SendMessage(&message, (BHandler*)NULL, 0);
+	else if (Window() != NULL)
+		Window()->PostMessage(&message);
 }
 
 
@@ -512,7 +716,10 @@ void
 YearView::_DrawMonth(const CalMiniMonthLayout& month, float fontHeight,
 	float ascent)
 {
-	rgb_color text = ui_color(B_DOCUMENT_TEXT_COLOR);
+	bool desktop = fStyle == CAL_STYLE_DESKTOP;
+	rgb_color text = desktop ? fDesktopText : ui_color(B_DOCUMENT_TEXT_COLOR);
+	rgb_color faint = desktop ? text : dimmed(text);
+	faint.alpha = desktop ? kDesktopDimAlpha : 255;
 	rgb_color highlight = ui_color(B_CONTROL_HIGHLIGHT_COLOR);
 	BFont plain;
 	GetFont(&plain);
@@ -522,17 +729,15 @@ YearView::_DrawMonth(const CalMiniMonthLayout& month, float fontHeight,
 		BFont bold(plain);
 		bold.SetFace(B_BOLD_FACE);
 		SetFont(&bold);
-		SetHighColor(text);
-		draw_centred(this, bold,
+		_LabelCentred(bold,
 			fContext->locale->MonthName(month.month, CAL_NAME_FULL),
-			month.titleFrame, fontHeight, ascent);
+			month.titleFrame, fontHeight, ascent, text);
 		SetFont(&plain);
 
-		SetHighColor(dimmed(text));
 		for (int32 column = 0; column < 7; column++) {
-			draw_centred(this, plain, fContext->locale->WeekdayName(
+			_LabelCentred(plain, fContext->locale->WeekdayName(
 					month.weekdays[column], CAL_NAME_NARROW),
-				month.weekdayFrames[column], fontHeight, ascent);
+				month.weekdayFrames[column], fontHeight, ascent, faint);
 		}
 	}
 
@@ -553,15 +758,21 @@ YearView::_DrawMonth(const CalMiniMonthLayout& month, float fontHeight,
 			SetDrawingMode(B_OP_OVER);
 			number = contrast_text(highlight);
 		}
-		if (cell.date == fCursor) {
+		// A replicant has no cursor to show.
+		if (cell.date == fCursor && !desktop) {
 			SetHighColor(IsFocus() ? ui_color(B_KEYBOARD_NAVIGATION_COLOR)
 				: highlight);
 			StrokeEllipse(centre, radius, radius);
 		}
 		BString label;
 		label << cell.date.day;
-		SetHighColor(number);
-		draw_centred(this, plain, label, frame, fontHeight, ascent);
+		if (cell.today) {
+			// On the opaque circle: no halo.
+			SetHighColor(number);
+			BPoint where = centred(plain, &label, frame, fontHeight, ascent);
+			DrawString(label.String(), where);
+		} else
+			_LabelCentred(plain, label, frame, fontHeight, ascent, number);
 		if (cell.hasEvents) {
 			float dot = std::max(1.0f, floorf(fontHeight / 8));
 			SetHighColor(cell.today ? number : highlight);

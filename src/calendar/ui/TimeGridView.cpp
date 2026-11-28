@@ -494,13 +494,6 @@ TimeGridView::SetKind(CalViewKind kind)
 
 
 void
-TimeGridView::SetTarget(const BMessenger& target)
-{
-	fTarget = target;
-}
-
-
-void
 TimeGridView::Reload()
 {
 	fEvents.clear();
