@@ -14,6 +14,7 @@
 #include <vector>
 
 #include <Application.h>
+#include <Bitmap.h>
 #include <Locker.h>
 #include <Button.h>
 #include <CardLayout.h>
@@ -176,35 +177,56 @@ MainWindow::MainWindow(const MainWindowContext& context)
 		new BMessage(kMsgNext));
 	fTodayButton = new BButton(kUiMainToolbarToday, B_TRANSLATE("Today"),
 		new BMessage(kMsgToday));
+	fTodayButton->SetToolTip(B_TRANSLATE("Today"));
 	fTitle = new BStringView(kUiMainToolbarTitle, "");
 	BFont titleFont(be_plain_font);
 	titleFont.SetSize(be_plain_font->Size() * 1.6f);
 	fTitle->SetFont(&titleFont);
 	fTitle->SetTruncation(B_TRUNCATE_MIDDLE);
-	// Room for a year title; longer titles elide in the middle so that the
-	// window fits small screens (the tool tip carries the whole title).
-	fTitle->SetExplicitMinSize(BSize(ceilf(fTitle->StringWidth("0000")) + 2,
-		B_SIZE_UNSET));
+	// Room for the longest month title and a week within one month; longer
+	// titles elide in the middle so that the window fits small screens (the
+	// tool tip carries the whole title).
+	const CalLocale& locale = *fContext.calendar->locale;
+	float titleWidth = std::max(
+		fTitle->StringWidth(CalPeriodTitle(locale, CAL_PERIOD_MONTH,
+			CalDate(2026, 9, 1)).String()),
+		fTitle->StringWidth(CalPeriodTitle(locale, CAL_PERIOD_WEEK,
+			CalDate(2026, 11, 25)).String()));
+	fTitle->SetExplicitMinSize(BSize(ceilf(titleWidth) + 2, B_SIZE_UNSET));
 	fTitle->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
 	fSegments = new SegmentedControl(kUiMainToolbarViews,
 		new BMessage(kMsgSegment));
-	fSegments->AddSegment(B_TRANSLATE("Day"));
-	fSegments->AddSegment(B_TRANSLATE("Week"));
-	fSegments->AddSegment(B_TRANSLATE("Month"));
-	fSegments->AddSegment(B_TRANSLATE("Year"));
+	// The segments show icons, their labels are their tool tips.
+	const char* const segmentLabels[] = { B_TRANSLATE("Day"),
+		B_TRANSLATE("Week"), B_TRANSLATE("Month"), B_TRANSLATE("Year") };
+	const char* const segmentIcons[] = { kCalIconDay, kCalIconWeek,
+		kCalIconMonth, kCalIconYear };
+	bool segmentsHaveIcons = true;
+	for (int32 i = 0; i < 4; i++) {
+		BBitmap* icon = CalLoadIcon(segmentIcons[i], CalIconSize());
+		segmentsHaveIcons = segmentsHaveIcons && icon != NULL;
+		fSegments->AddSegment(segmentLabels[i], icon);
+	}
 	fNewButton = new BButton(kUiMainToolbarNew, B_TRANSLATE("+"),
 		new BMessage(kMsgNewEvent));
 	fNewButton->SetToolTip(B_TRANSLATE("New event"));
-	// Icons (docs/design/note-event-apps.md 3.1); the tooltips name the
-	// icon-only buttons (Previous and Next get theirs in _UpdateToolbar).
-	CalSetButtonIcon(fSidebarButton, kCalIconSidebar, false);
-	CalSetButtonIcon(fPreviousButton, kCalIconPrevious, true);
-	CalSetButtonIcon(fNextButton, kCalIconNext, true);
-	CalSetButtonIcon(fNewButton, kCalIconNewEvent, true);
-	// Square once the icon sets the preferred height.
-	make_square(fPreviousButton);
-	make_square(fNextButton);
-	make_square(fNewButton);
+	// Icons only (docs/design/calendar-app.md section 2.1); the tooltips
+	// name the buttons (Previous and Next get theirs in _UpdateToolbar). A
+	// button whose icon is missing keeps its label and its width.
+	BButton* const iconButtons[] = { fSidebarButton, fPreviousButton,
+		fNextButton, fTodayButton, fNewButton };
+	const char* const buttonIcons[] = { kCalIconSidebar, kCalIconPrevious,
+		kCalIconNext, kCalIconToday, kCalIconNewEvent };
+	for (int32 i = 0; i < 5; i++) {
+		// Square once the icon sets the preferred height.
+		if (CalSetButtonIcon(iconButtons[i], buttonIcons[i], true))
+			make_square(iconButtons[i]);
+	}
+	// Square segments as tall as the buttons, so the toolbar lines up.
+	if (segmentsHaveIcons) {
+		float side = fTodayButton->PreferredSize().height;
+		fSegments->SetExplicitSize(BSize(4 * side, side));
+	}
 	// The Interface Kit has no placeholder text: the field is labelled.
 	fSearch = new BTextControl(kUiMainToolbarSearch, B_TRANSLATE("Search:"),
 		"", new BMessage(kMsgSearch));

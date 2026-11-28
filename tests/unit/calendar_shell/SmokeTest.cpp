@@ -256,16 +256,18 @@ TEST(CalendarAppDrivenThroughTheHook)
 	CHECK_STR_EQ(control.GetString("text", ""), CalPeriodTitle(locale,
 		CAL_PERIOD_WEEK, CalDate(2026, 11, 10)).String());
 	// The toolbar icons (CB-2): the real binary carries them, so the
-	// icon-only buttons have no label and a tooltip; Calendars keeps its.
-	const char* const iconOnly[] = { kUiMainToolbarPrevious,
-		kUiMainToolbarNext, kUiMainToolbarNew };
+	// buttons have no label and a tooltip.
+	const char* const iconOnly[] = { kUiMainToolbarSidebar,
+		kUiMainToolbarPrevious, kUiMainToolbarNext, kUiMainToolbarToday,
+		kUiMainToolbarNew };
 	for (size_t i = 0; i < sizeof(iconOnly) / sizeof(iconOnly[0]); i++) {
 		CHECK(find_control(dump, iconOnly[i], &control));
 		CHECK_STR_EQ(control.GetString("text", "?"), "");
 		CHECK(control.GetBool("tooltip", false));
 	}
-	CHECK(find_control(dump, kUiMainToolbarSidebar, &control));
-	CHECK_STR_EQ(control.GetString("text", ""), "Calendars");
+	// The segments are icons; the control's text is still its segment.
+	CHECK(find_control(dump, kUiMainToolbarViews, &control));
+	CHECK_STR_EQ(control.GetString("text", ""), "Week");
 	CHECK(find_control(dump, kUiMainSidebarCalendars, &control));
 	BMessage row;
 	CHECK_STATUS(control.FindMessage("row", 0, &row), B_OK);

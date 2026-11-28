@@ -26,6 +26,11 @@ resource(304, "cal:sidebar") #'VICN' import "CalSidebar.hvif";
 resource(305, "cal:save") #'VICN' import "CalSave.hvif";
 resource(306, "cal:cancel") #'VICN' import "CalCancel.hvif";
 resource(307, "cal:delete") #'VICN' import "CalDelete.hvif";
+resource(308, "cal:today") #'VICN' import "CalToday.hvif";
+resource(309, "cal:day") #'VICN' import "CalDay.hvif";
+resource(310, "cal:week") #'VICN' import "CalWeek.hvif";
+resource(311, "cal:month") #'VICN' import "CalMonth.hvif";
+resource(312, "cal:year") #'VICN' import "CalYear.hvif";
 
 /*
  * The calendar files the application opens, for Tracker's Open With

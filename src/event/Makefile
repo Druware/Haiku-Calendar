@@ -75,7 +75,8 @@ $(RDEF): $(SRC_DIR)/Event.rdef.in $(BUILD_CONFIG_H) \
 # The application icon and the button icons; rc fails if one is missing.
 EVENT_HVIFS := $(addprefix $(ARTWORK_HVIF_DIR)/,Event.hvif CalPrevious.hvif \
 	CalNext.hvif CalNewEvent.hvif CalSidebar.hvif CalSave.hvif \
-	CalCancel.hvif CalDelete.hvif)
+	CalCancel.hvif CalDelete.hvif CalToday.hvif CalDay.hvif \
+	CalWeek.hvif CalMonth.hvif CalYear.hvif)
 $(RSRC): $(RDEF) $(EVENT_HVIFS)
 	@mkdir -p $(dir $@)
 	$(RC) -I $(ARTWORK_HVIF_DIR) -o $@ $<

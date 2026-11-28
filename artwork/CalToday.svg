@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="64" height="64" viewBox="0 0 64 64">
+<title>Calendar: Today</title>
+<rect x="4" y="8" width="56" height="48" rx="5" fill="#f6f5f0" stroke="#4a5258" stroke-width="3"/>
+<path d="M4.00,21.00 L4.00,13.00 A5.00,5.00 0 0 1 9.00,8.00 L55.00,8.00 A5.00,5.00 0 0 1 60.00,13.00 L60.00,21.00 Z" fill="#2aa6a0" stroke="#4a5258" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="32" cy="38" r="11" fill="#e8743b" stroke="#9c4a1f" stroke-width="3"/>
+</svg>

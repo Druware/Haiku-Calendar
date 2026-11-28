@@ -9,6 +9,7 @@
 // application's options.
 
 
+#include <Bitmap.h>
 #include <InterfaceDefs.h>
 #include <Window.h>
 
@@ -59,6 +60,41 @@ same_colour(rgb_color a, uint8 red, uint8 green, uint8 blue)
 
 
 }	// namespace
+
+
+// A segment with an icon draws the icon, is square at the icon's size and
+// has its label as a tool tip; one without draws its label and has none.
+TEST(SegmentedControlIcons)
+{
+	SegmentedControl* control = new SegmentedControl("test.icons", NULL);
+	BBitmap* icon = new BBitmap(BRect(0, 0, 23, 23), B_RGBA32);
+	control->AddSegment("A", icon);
+	control->AddSegment("B", new BBitmap(BRect(0, 0, 23, 23), B_RGBA32));
+	BSize size = control->PreferredSize();
+	CHECK(size.height >= 24);
+	CHECK_EQ(size.width, 2 * size.height);
+	BWindow* window = host(control);
+	CHECK(window->Lock());
+	control->ResizeTo(size.width, size.height);
+	BToolTip* tip = NULL;
+	CHECK(control->GetToolTipAt(BPoint(2, 2), &tip));
+	CHECK(tip != NULL);
+	CHECK(control->ToolTip() == tip);
+	tip = NULL;
+	CHECK(!control->GetToolTipAt(BPoint(size.width + 5, 2), &tip));
+	CHECK_STR_EQ(control->Label(), "A");
+	window->Unlock();
+	quit(window);
+
+	SegmentedControl* plain = new SegmentedControl("test.plain", NULL);
+	plain->AddSegment("A");
+	window = host(plain);
+	CHECK(window->Lock());
+	plain->ResizeTo(99, 19);
+	CHECK(!plain->GetToolTipAt(BPoint(2, 2), &tip));
+	window->Unlock();
+	quit(window);
+}
 
 
 TEST(SegmentedControlSegments)

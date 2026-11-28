@@ -46,7 +46,7 @@ TEST(CalendarButtonIconsRender)
 	CHECK_STATUS(file.InitCheck(), B_OK);
 	BResources resources;
 	CHECK_STATUS(resources.SetTo(&file), B_OK);
-	CHECK_EQ(kCalIconCount, 7);
+	CHECK_EQ(kCalIconCount, 12);
 	const float sizes[] = { 16, 24 };
 	for (int i = 0; i < kCalIconCount; i++) {
 		for (int s = 0; s < 2; s++) {

@@ -76,7 +76,8 @@ $(RDEF): $(SRC_DIR)/Calendar.rdef.in $(BUILD_CONFIG_H) \
 # $(ARTWORK_HVIF_DIR); rc fails if one is missing.
 CAL_ICON_HVIFS := $(addprefix $(ARTWORK_HVIF_DIR)/,CalPrevious.hvif \
 	CalNext.hvif CalNewEvent.hvif CalSidebar.hvif CalSave.hvif \
-	CalCancel.hvif CalDelete.hvif)
+	CalCancel.hvif CalDelete.hvif CalToday.hvif CalDay.hvif \
+	CalWeek.hvif CalMonth.hvif CalYear.hvif)
 $(RSRC): $(RDEF) $(ARTWORK_HVIF_DIR)/Calendar.hvif $(CAL_ICON_HVIFS)
 	@mkdir -p $(dir $@)
 	$(RC) -I $(ARTWORK_HVIF_DIR) -o $@ $<

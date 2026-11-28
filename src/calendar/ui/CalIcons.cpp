@@ -23,10 +23,16 @@ const char* const kCalIconSidebar = "cal:sidebar";
 const char* const kCalIconSave = "cal:save";
 const char* const kCalIconCancel = "cal:cancel";
 const char* const kCalIconDelete = "cal:delete";
+const char* const kCalIconToday = "cal:today";
+const char* const kCalIconDay = "cal:day";
+const char* const kCalIconWeek = "cal:week";
+const char* const kCalIconMonth = "cal:month";
+const char* const kCalIconYear = "cal:year";
 
 const char* const kCalIconNames[] = {
 	kCalIconPrevious, kCalIconNext, kCalIconNewEvent, kCalIconSidebar,
-	kCalIconSave, kCalIconCancel, kCalIconDelete
+	kCalIconSave, kCalIconCancel, kCalIconDelete, kCalIconToday, kCalIconDay,
+	kCalIconWeek, kCalIconMonth, kCalIconYear
 };
 const int kCalIconCount = sizeof(kCalIconNames) / sizeof(kCalIconNames[0]);
 

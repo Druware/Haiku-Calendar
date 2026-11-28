@@ -9,7 +9,9 @@
 # window tests exercise exactly that code. main.cpp, which makes the real
 # views, is not linked: the tests host a placeholder view. The
 # cross-process tests start the dev application itself,
-# $(BIN_DIR)/Calendar, built by "make all".
+# $(BIN_DIR)/Calendar, built by "make all". The runner carries the
+# button icons of that application's rdef (only those, not its signature or
+# flags), so the in-process windows show them.
 
 CAL_SHELL_SRC := $(TOP)/src/calendar
 CAL_SHELL_OUT := $(FIXTURE_OUT_DIR)
@@ -29,3 +31,11 @@ $(CAL_SHELL_OUT)/obj/%.o: $(CAL_SHELL_SRC)/%.cpp $(BUILD_CONFIG_H)
 
 $(BIN_DIR)/UnitTests-calendar_shell: $(CAL_SHELL_OBJECTS)
 UNIT_LIBS_calendar_shell += $(CAL_SHELL_OBJECTS) -ltracker -llocalestub
+
+CAL_SHELL_ICONS := $(CAL_SHELL_OUT)/Icons.rsrc
+$(CAL_SHELL_ICONS): $(CAL_SHELL_SRC)/Calendar.rdef.in \
+		$(wildcard $(ARTWORK_HVIF_DIR)/Cal*.hvif)
+	@mkdir -p $(dir $@)
+	grep "#'VICN'" $< > $(@:.rsrc=.rdef)
+	$(RC) -I $(ARTWORK_HVIF_DIR) -o $@ $(@:.rsrc=.rdef)
+UNIT_RSRC_calendar_shell := $(CAL_SHELL_ICONS)

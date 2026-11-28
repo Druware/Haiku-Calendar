@@ -14,6 +14,7 @@
 
 #include <algorithm>
 
+#include <Bitmap.h>
 #include <Button.h>
 #include <CardLayout.h>
 #include <InterfaceDefs.h>
@@ -32,6 +33,7 @@
 
 #include "ShellSupport.h"
 #include "../../../src/calendar/model/CalSubscriptionIo.h"
+#include "../../../src/calendar/ui/CalIcons.h"
 #include "../../../src/calendar/ui/CalendarListItem.h"
 #include "../../../src/calendar/ui/MiniMonthView.h"
 #include "../../../src/calendar/ui/SegmentedControl.h"
@@ -188,6 +190,19 @@ TEST(MainWindowLaysOutAtFontSizes)
 			CHECK(rig.Open());
 			CHECK(rig.Locked([&]() {
 				rig.window->ResizeToPreferred();
+				// The icons follow the font: a button is at least as tall
+				// as its icon, and the segments line up with it.
+				BButton* today = dynamic_cast<BButton*>(
+					rig.window->FindView(kUiMainToolbarToday));
+				CHECK(today != NULL);
+				CHECK(today->IconBitmap(B_INACTIVE_ICON_BITMAP) != NULL);
+				CHECK_EQ(today->IconBitmap(B_INACTIVE_ICON_BITMAP)->Bounds().Width() + 1,
+					CalIconSize());
+				CHECK(today->Bounds().Height() + 1 >= CalIconSize());
+				BView* segments = rig.window->FindView(kUiMainToolbarViews);
+				CHECK(segments != NULL);
+				CHECK_EQ(segments->Bounds().Height(),
+					today->Bounds().Height());
 				for (int32 j = 0; j < rig.window->CountChildren(); j++) {
 					BView* child = rig.window->ChildAt(j);
 					bad_frames(child, &bad);
@@ -432,8 +447,11 @@ TEST(MainWindowTitleFitsAtTheDefaultSize)
 }
 
 
-// The window fits a small screen (902 px wide) at the default size: the
-// title elides instead of widening the window, and has a tool tip.
+// The window fits a small screen (800 px wide) at 12 pt with the sidebar
+// shown: the toolbar buttons and the view segments are square icons with
+// tool tips, and a long title elides instead of widening the window, with
+// a tool tip. At the minimum width the longest month title and a week
+// within one month are still whole.
 TEST(MainWindowFitsASmallScreen)
 {
 	CalSystemLocale english("en", "en_US");
@@ -451,13 +469,72 @@ TEST(MainWindowFitsASmallScreen)
 		float minHeight;
 		float maxHeight;
 		rig.window->GetSizeLimits(&shown, &maxWidth, &minHeight, &maxHeight);
-		CHECK(shown <= 880);
+		CHECK(shown <= 800);
 		BStringView* title = dynamic_cast<BStringView*>(
 			rig.window->FindView(kUiMainToolbarTitle));
 		CHECK(title != NULL);
 		// BTextToolTip is a private header: only its presence is checked.
 		CHECK(title->ToolTip() != NULL);
+		const char* const buttons[] = { kUiMainToolbarSidebar,
+			kUiMainToolbarPrevious, kUiMainToolbarNext, kUiMainToolbarToday,
+			kUiMainToolbarNew };
+		for (size_t i = 0; i < sizeof(buttons) / sizeof(buttons[0]); i++) {
+			BButton* button = dynamic_cast<BButton*>(
+				rig.window->FindView(buttons[i]));
+			CHECK(button != NULL);
+			CHECK(button->Label() == NULL || button->Label()[0] == '\0');
+			CHECK(button->IconBitmap(B_INACTIVE_ICON_BITMAP) != NULL);
+			CHECK(button->ToolTip() != NULL);
+			CHECK_EQ(button->Bounds().Width(), button->Bounds().Height());
+		}
+		SegmentedControl* segments = dynamic_cast<SegmentedControl*>(
+			rig.window->FindView(kUiMainToolbarViews));
+		CHECK(segments != NULL);
+		BToolTip* tip = NULL;
+		CHECK(segments->GetToolTipAt(
+			segments->SegmentFrame(2).LeftTop() + BPoint(2, 2), &tip));
+		CHECK(tip != NULL);
+		CHECK_STR_EQ(segments->Label(), "Week");
 	}));
+	const struct {
+		CalDate		date;
+		const char*	item;
+	} cases[] = {
+		{ CalDate(2026, 9, 15), kUiMainViewMonth },
+		{ CalDate(2026, 11, 25), kUiMainViewWeek }
+	};
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		CHECK(post(rig, show_date(cases[i].date)));
+		CHECK(invoke_item(rig, cases[i].item));
+		CHECK(rig.Locked([&]() {
+			rig.window->ResizeTo(shown, rig.window->Frame().Height());
+			rig.window->Layout(true);
+			CHECK_EQ(rig.window->Frame().Width(), shown);
+			BStringView* title = dynamic_cast<BStringView*>(
+				rig.window->FindView(kUiMainToolbarTitle));
+			CHECK(title != NULL);
+			if (title->Bounds().Width() + 1
+					< title->StringWidth(title->Text()))
+				fprintf(stderr, "\"%s\" truncated\n", title->Text());
+			CHECK(title->Bounds().Width() + 1
+				>= title->StringWidth(title->Text()));
+			if (i == 0) {
+				// The width breakdown of the toolbar, for the record.
+				const char* const parts[] = { kUiMainToolbarSidebar,
+					kUiMainToolbarPrevious, kUiMainToolbarNext,
+					kUiMainToolbarToday, kUiMainToolbarTitle,
+					kUiMainToolbarViews, kUiMainToolbarNew,
+					kUiMainToolbarSearch };
+				for (size_t j = 0; j < sizeof(parts) / sizeof(parts[0]);
+						j++) {
+					BView* view = rig.window->FindView(parts[j]);
+					fprintf(stderr, "toolbar %s %g\n", parts[j],
+						view != NULL ? view->Frame().Width() + 1 : -1);
+				}
+				fprintf(stderr, "toolbar minimum %g\n", shown + 1);
+			}
+		}));
+	}
 	CHECK(click_button(rig, kUiMainToolbarSidebar));
 	CHECK(rig.Locked([&]() {
 		rig.window->Layout(true);

@@ -14,7 +14,8 @@
 // invokes the control's message (with "be:value"); SetValue does not
 // invoke. The control's label is the label of the segment that is on, so
 // that whoever reads the control by its name (the test hook) sees which
-// one it is.
+// one it is. A segment with an icon shows the icon instead of its label,
+// and its label as its tool tip.
 
 
 #include <vector>
@@ -23,13 +24,17 @@
 #include <String.h>
 
 
+class BBitmap;
+
 class SegmentedControl : public BControl {
 public:
 								SegmentedControl(const char* name,
 									BMessage* message);
 	virtual						~SegmentedControl();
 
-			void				AddSegment(const char* label);
+	// Takes \a icon (may be NULL: the label is drawn).
+			void				AddSegment(const char* label,
+									BBitmap* icon = NULL);
 			int32				CountSegments() const;
 			const char*			SegmentLabel(int32 index) const;
 
@@ -42,6 +47,9 @@ public:
 
 	virtual	void				Draw(BRect updateRect);
 	virtual	void				MouseDown(BPoint where);
+	virtual	void				MouseMoved(BPoint where, uint32 transit,
+									const BMessage* dragMessage);
+	virtual	bool				GetToolTipAt(BPoint where, BToolTip** _tip);
 	virtual	void				KeyDown(const char* bytes, int32 numBytes);
 	virtual	void				FrameResized(float width, float height);
 
@@ -56,6 +64,8 @@ private:
 			void				_Select(int32 index, bool invoke);
 
 			std::vector<BString> fLabels;
+			std::vector<BBitmap*> fIcons;
+			int32				fToolTipSegment;
 };
 
 

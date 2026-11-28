@@ -13,7 +13,9 @@
 # FIXTURE_OUT_DIR (under the build directory; also passed to the area's
 # tests as EM_TEST_FIXTURE_DIR). It adds its outputs to FIXTURES_<area>,
 # which the runner's run target depends on, and may append libraries to
-# UNIT_LIBS_<area> and compiler flags to UNIT_CXXFLAGS_<area>.
+# UNIT_LIBS_<area> and compiler flags to UNIT_CXXFLAGS_<area>, and set
+# UNIT_RSRC_<area> to a resource file that xres adds to the runner (so that
+# be_app->AppResources() of the in-process tests holds it).
 #
 #   make run              all runners; every runner runs even if one fails
 #   make run-<area>       one runner; TEST_ARGS="<name or pattern> ..."
@@ -66,16 +68,19 @@ FIXTURE_OUT_DIR := $(BUILD_DIR)/tests/fixtures/$(1)
 FIXTURES_$(1) :=
 UNIT_LIBS_$(1) :=
 UNIT_CXXFLAGS_$(1) :=
+UNIT_RSRC_$(1) :=
 -include $(TESTS_DIR)/unit/$(1)/fixtures/fixtures.mk
 
 OBJECTS_$(1) := $$(patsubst $(TESTS_DIR)/unit/$(1)/%.cpp,\
 	$(OBJ_ROOT)/unit/$(1)/%.o,\
 	$$(sort $$(wildcard $(TESTS_DIR)/unit/$(1)/*.cpp)))
 
-$(BIN_DIR)/UnitTests-$(1): $$(OBJECTS_$(1)) $(HARNESS_OBJ) $(LIBCAL)
+$(BIN_DIR)/UnitTests-$(1): $$(OBJECTS_$(1)) $(HARNESS_OBJ) $(LIBCAL) \
+		$$(UNIT_RSRC_$(1))
 	@mkdir -p $$(dir $$@)
 	$(CXX) -o $$@ $$(OBJECTS_$(1)) $(HARNESS_OBJ) $$(UNIT_LIBS_$(1)) \
 		$(TEST_LIBS)
+	$$(if $$(UNIT_RSRC_$(1)),$(XRES) -o $$@ $$(UNIT_RSRC_$(1)))
 
 $(OBJ_ROOT)/unit/$(1)/%.o: $(TESTS_DIR)/unit/$(1)/%.cpp $(BUILD_CONFIG_H)
 	@mkdir -p $$(dir $$@)

@@ -24,6 +24,12 @@ extern const char* const kCalIconSidebar;
 extern const char* const kCalIconSave;
 extern const char* const kCalIconCancel;
 extern const char* const kCalIconDelete;
+extern const char* const kCalIconToday;
+// The segments of the main window's Day, Week, Month, Year control.
+extern const char* const kCalIconDay;
+extern const char* const kCalIconWeek;
+extern const char* const kCalIconMonth;
+extern const char* const kCalIconYear;
 
 // Every name above, kCalIconCount of them, for the tests.
 extern const char* const kCalIconNames[];

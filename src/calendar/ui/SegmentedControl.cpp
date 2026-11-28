@@ -10,6 +10,7 @@
 
 #include <algorithm>
 
+#include <Bitmap.h>
 #include <ControlLook.h>
 #include <Font.h>
 #include <InterfaceDefs.h>
@@ -29,20 +30,24 @@ const float kCornerRadius = 3.0f;
 SegmentedControl::SegmentedControl(const char* name, BMessage* message)
 	:
 	BControl(name, "", message,
-		B_WILL_DRAW | B_NAVIGABLE | B_FRAME_EVENTS)
+		B_WILL_DRAW | B_NAVIGABLE | B_FRAME_EVENTS),
+	fToolTipSegment(-1)
 {
 }
 
 
 SegmentedControl::~SegmentedControl()
 {
+	for (size_t i = 0; i < fIcons.size(); i++)
+		delete fIcons[i];
 }
 
 
 void
-SegmentedControl::AddSegment(const char* label)
+SegmentedControl::AddSegment(const char* label, BBitmap* icon)
 {
 	fLabels.push_back(BString(label));
+	fIcons.push_back(icon);
 	if (fLabels.size() == 1)
 		SetLabel(fLabels[0].String());
 	InvalidateLayout();
@@ -138,9 +143,14 @@ SegmentedControl::Draw(BRect updateRect)
 			rightRadius, leftRadius, rightRadius, base, background, flags);
 		be_control_look->DrawButtonBackground(this, frame, updateRect,
 			leftRadius, rightRadius, leftRadius, rightRadius, base, flags);
-		be_control_look->DrawLabel(this, fLabels[i].String(), frame,
-			updateRect, base, flags,
-			BAlignment(B_ALIGN_CENTER, B_ALIGN_MIDDLE));
+		BAlignment center(B_ALIGN_CENTER, B_ALIGN_MIDDLE);
+		if (fIcons[i] != NULL) {
+			be_control_look->DrawLabel(this, NULL, fIcons[i], frame,
+				updateRect, base, flags, center);
+		} else {
+			be_control_look->DrawLabel(this, fLabels[i].String(), frame,
+				updateRect, base, flags, center);
+		}
 	}
 }
 
@@ -153,6 +163,32 @@ SegmentedControl::MouseDown(BPoint where)
 	int32 index = SegmentAt(where);
 	if (index >= 0)
 		_Select(index, true);
+}
+
+
+void
+SegmentedControl::MouseMoved(BPoint where, uint32 transit,
+	const BMessage* dragMessage)
+{
+	// One tool tip per segment: a new segment hides the old segment's tip,
+	// and GetToolTipAt shows the new one.
+	int32 index = transit == B_EXITED_VIEW ? -1 : SegmentAt(where);
+	if (index != fToolTipSegment) {
+		fToolTipSegment = index;
+		HideToolTip();
+	}
+	BControl::MouseMoved(where, transit, dragMessage);
+}
+
+
+bool
+SegmentedControl::GetToolTipAt(BPoint where, BToolTip** _tip)
+{
+	int32 index = SegmentAt(where);
+	if (index < 0 || fIcons[index] == NULL)
+		return false;
+	SetToolTip(fLabels[index].String());
+	return BControl::GetToolTipAt(where, _tip);
 }
 
 
@@ -221,25 +257,36 @@ SegmentedControl::GetPreferredSize(float* _width, float* _height)
 {
 	font_height fontHeight;
 	GetFontHeight(&fontHeight);
-	float textHeight = ceilf(fontHeight.ascent + fontHeight.descent);
+	float contentHeight = ceilf(fontHeight.ascent + fontHeight.descent);
+	for (size_t i = 0; i < fIcons.size(); i++) {
+		if (fIcons[i] != NULL)
+			contentHeight = std::max(contentHeight,
+				fIcons[i]->Bounds().Height() + 1);
+	}
 	float spacing = ceilf(be_control_look->DefaultLabelSpacing());
 	if (_width != NULL)
 		*_width = ceilf(_SegmentWidth() * std::max(CountSegments(), (int32)1));
 	if (_height != NULL)
-		*_height = textHeight + 2 * spacing + 4;
+		*_height = contentHeight + 2 * spacing + 4;
 }
 
 
 float
 SegmentedControl::_SegmentWidth() const
 {
-	float widest = 0;
-	for (size_t i = 0; i < fLabels.size(); i++)
-		widest = std::max(widest, StringWidth(fLabels[i].String()));
 	font_height fontHeight;
 	GetFontHeight(&fontHeight);
 	float textHeight = ceilf(fontHeight.ascent + fontHeight.descent);
-	return ceilf(widest + 2 * textHeight);
+	float spacing = ceilf(be_control_look->DefaultLabelSpacing());
+	float widest = 0;
+	for (size_t i = 0; i < fLabels.size(); i++) {
+		// An icon gets the spacing a label gets above and below it.
+		float width = fIcons[i] != NULL
+			? fIcons[i]->Bounds().Width() + 1 + 2 * spacing + 4
+			: StringWidth(fLabels[i].String()) + 2 * textHeight;
+		widest = std::max(widest, width);
+	}
+	return ceilf(widest);
 }
 
 
