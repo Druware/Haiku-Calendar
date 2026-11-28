@@ -432,6 +432,46 @@ TEST(MainWindowTitleFitsAtTheDefaultSize)
 }
 
 
+// The window fits a small screen (902 px wide) at the default size: the
+// title elides instead of widening the window, and has a tool tip.
+TEST(MainWindowFitsASmallScreen)
+{
+	CalSystemLocale english("en", "en_US");
+	PlainFontSize font(12);
+	ShellRig rig;
+	CHECK(rig.Make("small"));
+	rig.context.locale = &english;
+	CHECK(rig.Open());
+	CHECK(post(rig, show_date(CalDate(2026, 12, 30))));
+	CHECK(invoke_item(rig, kUiMainViewWeek));
+	float shown = 0;
+	CHECK(rig.Locked([&]() {
+		rig.window->Layout(true);
+		float maxWidth;
+		float minHeight;
+		float maxHeight;
+		rig.window->GetSizeLimits(&shown, &maxWidth, &minHeight, &maxHeight);
+		CHECK(shown <= 880);
+		BStringView* title = dynamic_cast<BStringView*>(
+			rig.window->FindView(kUiMainToolbarTitle));
+		CHECK(title != NULL);
+		// BTextToolTip is a private header: only its presence is checked.
+		CHECK(title->ToolTip() != NULL);
+	}));
+	CHECK(click_button(rig, kUiMainToolbarSidebar));
+	CHECK(rig.Locked([&]() {
+		rig.window->Layout(true);
+		float hidden;
+		float maxWidth;
+		float minHeight;
+		float maxHeight;
+		rig.window->GetSizeLimits(&hidden, &maxWidth, &minHeight,
+			&maxHeight);
+		CHECK(hidden <= shown);
+	}));
+}
+
+
 TEST(MainWindowMenusCarryTheShortcuts)
 {
 	ShellRig rig;

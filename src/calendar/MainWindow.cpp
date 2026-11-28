@@ -181,6 +181,10 @@ MainWindow::MainWindow(const MainWindowContext& context)
 	titleFont.SetSize(be_plain_font->Size() * 1.6f);
 	fTitle->SetFont(&titleFont);
 	fTitle->SetTruncation(B_TRUNCATE_MIDDLE);
+	// Room for a year title; longer titles elide in the middle so that the
+	// window fits small screens (the tool tip carries the whole title).
+	fTitle->SetExplicitMinSize(BSize(ceilf(fTitle->StringWidth("0000")) + 2,
+		B_SIZE_UNSET));
 	fTitle->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
 	fSegments = new SegmentedControl(kUiMainToolbarViews,
 		new BMessage(kMsgSegment));
@@ -205,10 +209,9 @@ MainWindow::MainWindow(const MainWindowContext& context)
 	fSearch = new BTextControl(kUiMainToolbarSearch, B_TRANSLATE("Search:"),
 		"", new BMessage(kMsgSearch));
 	fSearch->SetToolTip(B_TRANSLATE("Find events by title or location"));
-	fSearch->SetExplicitMinSize(
-		BSize(plain_font_height() * 8, B_SIZE_UNSET));
-	fSearch->SetExplicitPreferredSize(
-		BSize(plain_font_height() * 12, B_SIZE_UNSET));
+	// A fixed width: the layout shares spare width by weight, not up to the
+	// preferred widths, so all of it goes to the title until it is whole.
+	fSearch->SetExplicitSize(BSize(plain_font_height() * 8, B_SIZE_UNSET));
 
 	fSidebar = new SidebarView(kUiMainSidebar);
 	fSidebar->MiniMonth()->SetLocale(fContext.calendar->locale);
@@ -814,10 +817,7 @@ MainWindow::_UpdateToolbar()
 {
 	fTitle->SetText(CalPeriodTitle(*fContext.calendar->locale,
 		(CalPeriod)fKind, fCursor).String());
-	// The whole title is the minimum: it truncates only below the window's
-	// minimum width. Setting it invalidates the layout.
-	fTitle->SetExplicitMinSize(BSize(ceilf(fTitle->StringWidth(
-		fTitle->Text())) + 2, B_SIZE_UNSET));
+	fTitle->SetToolTip(fTitle->Text());
 	const char* previous = NULL;
 	const char* next = NULL;
 	switch (fKind) {
