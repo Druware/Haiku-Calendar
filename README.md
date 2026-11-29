@@ -16,7 +16,7 @@ A calendar for Haiku and RenkuOS. It shows your events in day, week, month and y
 
 ## Requirements
 
-- Haiku R1/beta6 or RenkuOS, revision hrev60072_799 or newer
+- Haiku R1/beta6 or RenkuOS, revision hrev59866_79 or newer
 - 64-bit: x86_64 or arm64
 - Internet access, only for subscriptions
 

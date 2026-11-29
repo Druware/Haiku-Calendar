@@ -20,7 +20,7 @@ This is a PRE-RELEASE, and the package is new: nobody except the author has inst
 WHAT YOU NEED
 -------------
 
-- Haiku R1/beta6 or RenkuOS, revision hrev60072_799 or newer, 64-bit (x86_64 or arm64).
+- Haiku R1/beta6 or RenkuOS, revision hrev59866_79 or newer, 64-bit (x86_64 or arm64).
 - The hpkg file of your machine: haiku_calendar-0.1.0~test1-1-x86_64.hpkg or haiku_calendar-0.1.0~test1-1-arm64.hpkg.
 - The enhanced_mail package is not needed and not recommended for the Calendar. The Calendar no longer shows the ~/calendar folder that the Enhanced Mail daemon syncs. Its files are left alone (the daemon, if still installed, keeps syncing them on its own), and you can copy events from it into ~/Calendar/Local/Calendar in Tracker if you want them: they are plain .ics files, and Tracker keeps their attributes.
 - For subscriptions: internet access. Nothing else.
