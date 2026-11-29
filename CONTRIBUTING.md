@@ -28,6 +28,16 @@ There is no `make install`: the package is the only way to install. `tools/sync-
 
 The package version comes from `config.mk` (`<HC_VERSION>~test<counter>-<revision>`, for example `0.1.0~test1-1`); raise the counter with `make package HC_PACKAGE_TEST_COUNTER=2`.
 
+## Building from HiLo
+
+`Calendar.hiloproj` opens the tree in the HiLo Developer Studio IDE, whose own generated Makefiles build `cal` (libcal.a), `Calendar`, `Event`, `calendar_sync` and `ical` into `build/<target>-<Debug|Release>/`. It duplicates the make build, which stays the canonical one: packages, tests, catkeys and the checks come from `make` only, and a source added or removed under `src/` must be added to the project file too.
+
+- Run `make` once first (and after a version or signature change in `config.mk` or the top-level `Makefile`): HiLo cannot generate `build/dev/gen/HaikuCalendar/BuildConfig.h` or the `calendar_sync` rdef (`build/dev/obj/sync/calendar_sync.rdef`) that it reads. The Release configuration reads `build/release/gen`, so it also needs `make RELEASE=1 gen`.
+- Build `cal` before the other targets, and again after a change in `src/libcal`: HiLo builds one target at a time, has no dependencies between targets, and does not relink a program when libcal.a changes.
+- `Calendar` and `Event` are built without their resources: their rdefs import the icons from `artwork/hvif`, and HiLo runs `rc` without `-I`. They have no icons, no app flags and no supported types, and mimeset gives them none. `calendar_sync` gets the dev rdef in both configurations.
+- `ical` comes out as `build/ical-<config>/libical.so`, not `addons/sources/ical`, so the dev `calendar_sync` (which loads its add-ons from `build/dev/addons`) does not see it.
+- HiLo keeps the file in its canonical form and drops comments when it saves, so put notes about it here, not in the file.
+
 ## Dev and release builds
 
 A dev build (`make`) uses `-dev` signatures and names and its own settings folder (`HaikuCalendar-dev`), so it can run beside an installed release. A release build (`make RELEASE=1`) has the real signatures. `tools/build-package.sh` (run by `make package`) refuses anything that is not a complete release build and checks the staged tree for dev-only strings (`tools/check-release-clean.sh`). A dev build's Desktop replicants carry the `-dev` signature, so remove them from a Desktop that is not a test box.

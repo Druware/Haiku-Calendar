@@ -1,0 +1,410 @@
+# HiLo project file
+project Calendar
+format 1
+
+configuration Debug
+	setting OPTIMIZE 0
+	setting DEBUG 1
+	setting CXXFLAGS -std=gnu++17 -Wall -Wextra -Werror -pipe -idirafter /boot/system/develop/headers/private/interface -I$(SRCDIR)/build/dev/gen
+	setting LIBPATHS build/cal-Debug
+end
+
+configuration Release
+	setting OPTIMIZE 2
+	setting DEBUG 0
+	setting CXXFLAGS -std=gnu++17 -Wall -Wextra -Werror -pipe -idirafter /boot/system/develop/headers/private/interface -I$(SRCDIR)/build/release/gen
+	setting LIBPATHS build/cal-Release
+end
+
+target cal
+	type static-library
+	source src/libcal/EventAttributes.cpp
+	source src/libcal/ICalendar.cpp
+	source src/libcal/Log.cpp
+	source src/libcal/Paths.cpp
+	source src/libcal/PimFiles.cpp
+	source src/libcal/PimTypes.cpp
+	source src/libcal/Recurrence.cpp
+	source src/libcal/Subscriptions.cpp
+	source src/libcal/Util.cpp
+	header src/libcal/headers/HaikuCalendar/EventAttributes.h
+	header src/libcal/headers/HaikuCalendar/ICalendar.h
+	header src/libcal/headers/HaikuCalendar/Log.h
+	header src/libcal/headers/HaikuCalendar/Paths.h
+	header src/libcal/headers/HaikuCalendar/PimFiles.h
+	header src/libcal/headers/HaikuCalendar/PimTypes.h
+	header src/libcal/headers/HaikuCalendar/Recurrence.h
+	header src/libcal/headers/HaikuCalendar/SourceAbi.h
+	header src/libcal/headers/HaikuCalendar/Subscriptions.h
+	header src/libcal/headers/HaikuCalendar/SyncProtocol.h
+	header src/libcal/headers/HaikuCalendar/Util.h
+	include src/libcal/headers
+	include src/libcal
+	setting CXXFLAGS -fPIC
+end
+
+target Calendar
+	type application
+	source src/calendar/CalReplicantHost.cpp
+	source src/calendar/CalendarApp.cpp
+	source src/calendar/MainWindow.cpp
+	source src/calendar/layout/CalGridLayout.cpp
+	source src/calendar/layout/EventPacking.cpp
+	source src/calendar/layout/HitTest.cpp
+	source src/calendar/layout/MiniMonthLayout.cpp
+	source src/calendar/layout/MonthLayout.cpp
+	source src/calendar/layout/YearLayout.cpp
+	source src/calendar/main.cpp
+	source src/calendar/model/CalClock.cpp
+	source src/calendar/model/CalEvent.cpp
+	source src/calendar/model/CalEventDraft.cpp
+	source src/calendar/model/CalEventReader.cpp
+	source src/calendar/model/CalEventStore.cpp
+	source src/calendar/model/CalEventWriter.cpp
+	source src/calendar/model/CalImport.cpp
+	source src/calendar/model/CalLocale.cpp
+	source src/calendar/model/CalMove.cpp
+	source src/calendar/model/CalQuery.cpp
+	source src/calendar/model/CalRoot.cpp
+	source src/calendar/model/CalSearch.cpp
+	source src/calendar/model/CalSettings.cpp
+	source src/calendar/model/CalSources.cpp
+	source src/calendar/model/CalSubscriptionIo.cpp
+	source src/calendar/model/CalSyncClient.cpp
+	source src/calendar/model/CalTime.cpp
+	source src/calendar/model/CalUndo.cpp
+	source src/calendar/ui/CalIcons.cpp
+	source src/calendar/ui/CalPrintJob.cpp
+	source src/calendar/ui/CalReplicant.cpp
+	source src/calendar/ui/CalendarListItem.cpp
+	source src/calendar/ui/ColourMenuItem.cpp
+	source src/calendar/ui/EventWindow.cpp
+	source src/calendar/ui/MiniMonthView.cpp
+	source src/calendar/ui/MonthView.cpp
+	source src/calendar/ui/SearchResultsView.cpp
+	source src/calendar/ui/SegmentedControl.cpp
+	source src/calendar/ui/SidebarView.cpp
+	source src/calendar/ui/SubscriptionsWindow.cpp
+	source src/calendar/ui/TimeGridView.cpp
+	source src/calendar/ui/YearView.cpp
+	header src/calendar/CalReplicantHost.h
+	header src/calendar/CalendarApp.h
+	header src/calendar/MainWindow.h
+	header src/calendar/UiNames.h
+	header src/calendar/ViewInterface.h
+	header src/calendar/layout/CalGridLayout.h
+	header src/calendar/layout/EventPacking.h
+	header src/calendar/layout/HitTest.h
+	header src/calendar/layout/MiniMonthLayout.h
+	header src/calendar/layout/MonthLayout.h
+	header src/calendar/layout/YearLayout.h
+	header src/calendar/model/CalClock.h
+	header src/calendar/model/CalColour.h
+	header src/calendar/model/CalEvent.h
+	header src/calendar/model/CalEventDraft.h
+	header src/calendar/model/CalEventReader.h
+	header src/calendar/model/CalEventStore.h
+	header src/calendar/model/CalEventWriter.h
+	header src/calendar/model/CalImport.h
+	header src/calendar/model/CalLocale.h
+	header src/calendar/model/CalMove.h
+	header src/calendar/model/CalQuery.h
+	header src/calendar/model/CalRoot.h
+	header src/calendar/model/CalSearch.h
+	header src/calendar/model/CalSettings.h
+	header src/calendar/model/CalSources.h
+	header src/calendar/model/CalSubscriptionIo.h
+	header src/calendar/model/CalSyncClient.h
+	header src/calendar/model/CalTime.h
+	header src/calendar/model/CalUndo.h
+	header src/calendar/ui/CalIcons.h
+	header src/calendar/ui/CalPrintJob.h
+	header src/calendar/ui/CalReplicant.h
+	header src/calendar/ui/CalendarListItem.h
+	header src/calendar/ui/ColourMenuItem.h
+	header src/calendar/ui/EventWindow.h
+	header src/calendar/ui/MiniMonthView.h
+	header src/calendar/ui/MonthView.h
+	header src/calendar/ui/SearchResultsView.h
+	header src/calendar/ui/SegmentedControl.h
+	header src/calendar/ui/SidebarView.h
+	header src/calendar/ui/SubscriptionsWindow.h
+	header src/calendar/ui/TimeGridView.h
+	header src/calendar/ui/YearView.h
+	header src/testhook/SettingsTestHook.h
+	library cal
+	library be
+	library tracker
+	library localestub
+	library root
+	include src/calendar
+	include src/calendar/model
+	include src/calendar/layout
+	include src/calendar/ui
+	include src/libcal/headers
+end
+
+target Event
+	type application
+	source src/event/EventApp.cpp
+	source src/event/main.cpp
+	source src/calendar/model/CalClock.cpp
+	source src/calendar/model/CalEvent.cpp
+	source src/calendar/model/CalEventDraft.cpp
+	source src/calendar/model/CalEventReader.cpp
+	source src/calendar/model/CalEventStore.cpp
+	source src/calendar/model/CalEventWriter.cpp
+	source src/calendar/model/CalImport.cpp
+	source src/calendar/model/CalLocale.cpp
+	source src/calendar/model/CalQuery.cpp
+	source src/calendar/model/CalRoot.cpp
+	source src/calendar/model/CalSettings.cpp
+	source src/calendar/model/CalSources.cpp
+	source src/calendar/model/CalSyncClient.cpp
+	source src/calendar/model/CalTime.cpp
+	source src/calendar/model/CalUndo.cpp
+	source src/calendar/ui/EventWindow.cpp
+	source src/calendar/ui/CalIcons.cpp
+	header src/event/EventApp.h
+	library cal
+	library be
+	library tracker
+	library localestub
+	library root
+	include src/event
+	include src/calendar
+	include src/calendar/model
+	include src/calendar/ui
+	include src/libcal/headers
+end
+
+target calendar_sync
+	type application
+	source src/sync/AddOnLoader.cpp
+	source src/sync/IcuZoneResolver.cpp
+	source src/sync/LogFile.cpp
+	source src/sync/Mirror.cpp
+	source src/sync/Reconciler.cpp
+	source src/sync/Scheduler.cpp
+	source src/sync/SyncApp.cpp
+	source src/sync/Worker.cpp
+	source src/sync/main.cpp
+	source src/calendar/model/CalClock.cpp
+	header src/sync/AddOnLoader.h
+	header src/sync/IcuZoneResolver.h
+	header src/sync/LogFile.h
+	header src/sync/Mirror.h
+	header src/sync/Reconciler.h
+	header src/sync/Scheduler.h
+	header src/sync/SyncApp.h
+	header src/sync/Worker.h
+	resource build/dev/obj/sync/calendar_sync.rdef
+	library cal
+	library be
+	library root
+	include src/sync
+	include src/calendar/model
+	include src/libcal/headers
+end
+
+target ical
+	type shared-library
+	source src/addons/sources/ical/IcalFetch.cpp
+	source src/addons/sources/ical/IcalHttp.cpp
+	source src/addons/sources/ical/IcalSource.cpp
+	header src/addons/sources/ical/IcalFetch.h
+	header src/addons/sources/ical/IcalHttp.h
+	library cal
+	library netservices
+	library shared
+	library bnetapi
+	library network
+	library be
+	library root
+	include src/libcal/headers
+	setting CXXFLAGS -fvisibility=hidden -isystem /boot/system/develop/headers/private/netservices -isystem /boot/system/develop/headers/private/shared
+	setting LDFLAGS -Wl,--exclude-libs=libcal.a -Wl,--exclude-libs=libnetservices.a:libshared.a
+end
+
+scheme Calendar
+	target Calendar
+	configuration Debug
+end
+
+scheme Event
+	target Event
+	configuration Debug
+end
+
+scheme calendar_sync
+	target calendar_sync
+	configuration Debug
+end
+
+group libcal
+	file src/libcal/EventAttributes.cpp
+	file src/libcal/ICalendar.cpp
+	file src/libcal/Log.cpp
+	file src/libcal/Makefile
+	file src/libcal/Paths.cpp
+	file src/libcal/PimFiles.cpp
+	file src/libcal/PimTypes.cpp
+	file src/libcal/Recurrence.cpp
+	file src/libcal/Subscriptions.cpp
+	file src/libcal/Util.cpp
+	group headers/HaikuCalendar
+		file src/libcal/headers/HaikuCalendar/EventAttributes.h
+		file src/libcal/headers/HaikuCalendar/ICalendar.h
+		file src/libcal/headers/HaikuCalendar/Log.h
+		file src/libcal/headers/HaikuCalendar/Paths.h
+		file src/libcal/headers/HaikuCalendar/PimFiles.h
+		file src/libcal/headers/HaikuCalendar/PimTypes.h
+		file src/libcal/headers/HaikuCalendar/Recurrence.h
+		file src/libcal/headers/HaikuCalendar/SourceAbi.h
+		file src/libcal/headers/HaikuCalendar/Subscriptions.h
+		file src/libcal/headers/HaikuCalendar/SyncProtocol.h
+		file src/libcal/headers/HaikuCalendar/Util.h
+	end
+end
+
+group Calendar
+	file src/calendar/CalReplicantHost.cpp
+	file src/calendar/CalReplicantHost.h
+	file src/calendar/Calendar.rdef.in
+	file src/calendar/CalendarApp.cpp
+	file src/calendar/CalendarApp.h
+	file src/calendar/MainWindow.cpp
+	file src/calendar/MainWindow.h
+	file src/calendar/Makefile
+	file src/calendar/UiNames.h
+	file src/calendar/ViewInterface.h
+	file src/calendar/main.cpp
+	file src/calendar/shared.mk
+	group model
+		file src/calendar/model/CalClock.cpp
+		file src/calendar/model/CalClock.h
+		file src/calendar/model/CalColour.h
+		file src/calendar/model/CalEvent.cpp
+		file src/calendar/model/CalEvent.h
+		file src/calendar/model/CalEventDraft.cpp
+		file src/calendar/model/CalEventDraft.h
+		file src/calendar/model/CalEventReader.cpp
+		file src/calendar/model/CalEventReader.h
+		file src/calendar/model/CalEventStore.cpp
+		file src/calendar/model/CalEventStore.h
+		file src/calendar/model/CalEventWriter.cpp
+		file src/calendar/model/CalEventWriter.h
+		file src/calendar/model/CalImport.cpp
+		file src/calendar/model/CalImport.h
+		file src/calendar/model/CalLocale.cpp
+		file src/calendar/model/CalLocale.h
+		file src/calendar/model/CalMove.cpp
+		file src/calendar/model/CalMove.h
+		file src/calendar/model/CalQuery.cpp
+		file src/calendar/model/CalQuery.h
+		file src/calendar/model/CalRoot.cpp
+		file src/calendar/model/CalRoot.h
+		file src/calendar/model/CalSearch.cpp
+		file src/calendar/model/CalSearch.h
+		file src/calendar/model/CalSettings.cpp
+		file src/calendar/model/CalSettings.h
+		file src/calendar/model/CalSources.cpp
+		file src/calendar/model/CalSources.h
+		file src/calendar/model/CalSubscriptionIo.cpp
+		file src/calendar/model/CalSubscriptionIo.h
+		file src/calendar/model/CalSyncClient.cpp
+		file src/calendar/model/CalSyncClient.h
+		file src/calendar/model/CalTime.cpp
+		file src/calendar/model/CalTime.h
+		file src/calendar/model/CalUndo.cpp
+		file src/calendar/model/CalUndo.h
+	end
+	group layout
+		file src/calendar/layout/CalGridLayout.cpp
+		file src/calendar/layout/CalGridLayout.h
+		file src/calendar/layout/EventPacking.cpp
+		file src/calendar/layout/EventPacking.h
+		file src/calendar/layout/HitTest.cpp
+		file src/calendar/layout/HitTest.h
+		file src/calendar/layout/MiniMonthLayout.cpp
+		file src/calendar/layout/MiniMonthLayout.h
+		file src/calendar/layout/MonthLayout.cpp
+		file src/calendar/layout/MonthLayout.h
+		file src/calendar/layout/YearLayout.cpp
+		file src/calendar/layout/YearLayout.h
+	end
+	group ui
+		file src/calendar/ui/CalIcons.cpp
+		file src/calendar/ui/CalIcons.h
+		file src/calendar/ui/CalPrintJob.cpp
+		file src/calendar/ui/CalPrintJob.h
+		file src/calendar/ui/CalReplicant.cpp
+		file src/calendar/ui/CalReplicant.h
+		file src/calendar/ui/CalendarListItem.cpp
+		file src/calendar/ui/CalendarListItem.h
+		file src/calendar/ui/ColourMenuItem.cpp
+		file src/calendar/ui/ColourMenuItem.h
+		file src/calendar/ui/EventWindow.cpp
+		file src/calendar/ui/EventWindow.h
+		file src/calendar/ui/MiniMonthView.cpp
+		file src/calendar/ui/MiniMonthView.h
+		file src/calendar/ui/MonthView.cpp
+		file src/calendar/ui/MonthView.h
+		file src/calendar/ui/SearchResultsView.cpp
+		file src/calendar/ui/SearchResultsView.h
+		file src/calendar/ui/SegmentedControl.cpp
+		file src/calendar/ui/SegmentedControl.h
+		file src/calendar/ui/SidebarView.cpp
+		file src/calendar/ui/SidebarView.h
+		file src/calendar/ui/SubscriptionsWindow.cpp
+		file src/calendar/ui/SubscriptionsWindow.h
+		file src/calendar/ui/TimeGridView.cpp
+		file src/calendar/ui/TimeGridView.h
+		file src/calendar/ui/YearView.cpp
+		file src/calendar/ui/YearView.h
+	end
+end
+
+group Event
+	file src/event/Event.rdef.in
+	file src/event/EventApp.cpp
+	file src/event/EventApp.h
+	file src/event/Makefile
+	file src/event/main.cpp
+end
+
+group calendar_sync
+	file src/sync/AddOnLoader.cpp
+	file src/sync/AddOnLoader.h
+	file src/sync/IcuZoneResolver.cpp
+	file src/sync/IcuZoneResolver.h
+	file src/sync/LogFile.cpp
+	file src/sync/LogFile.h
+	file src/sync/Makefile
+	file src/sync/Mirror.cpp
+	file src/sync/Mirror.h
+	file src/sync/Reconciler.cpp
+	file src/sync/Reconciler.h
+	file src/sync/Scheduler.cpp
+	file src/sync/Scheduler.h
+	file src/sync/SyncApp.cpp
+	file src/sync/SyncApp.h
+	file src/sync/Worker.cpp
+	file src/sync/Worker.h
+	file src/sync/calendar_sync.rdef.in
+	file src/sync/main.cpp
+end
+
+group ical
+	file src/addons/sources/ical/IcalFetch.cpp
+	file src/addons/sources/ical/IcalFetch.h
+	file src/addons/sources/ical/IcalHttp.cpp
+	file src/addons/sources/ical/IcalHttp.h
+	file src/addons/sources/ical/IcalSource.cpp
+	file src/addons/sources/ical/Makefile
+end
+
+group testhook
+	file src/testhook/SettingsTestHook.cpp
+	file src/testhook/SettingsTestHook.h
+end
