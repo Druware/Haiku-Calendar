@@ -63,3 +63,7 @@ HTTP_PRIVATE_INCLUDES := -isystem $(HAIKU_PRIVATE_HEADERS)/netservices \
 	-isystem $(HAIKU_PRIVATE_HEADERS)/shared
 KIT_HTTP_LIBS := -Wl,--exclude-libs=libnetservices.a:libshared.a \
 	-lnetservices -lshared -lbnetapi -lnetwork
+
+# <AboutWindow.h> (BAboutWindow, in libbe) is a private header on some Haiku
+# builds; -idirafter so a public copy, where there is one, still wins.
+CXXFLAGS += -idirafter $(HAIKU_PRIVATE_HEADERS)/interface
